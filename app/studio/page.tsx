@@ -9,6 +9,7 @@ function loadImg(src?: string | null): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     if (!src) return resolve(null);
     const img = new Image();
+    if (/^https?:/.test(src)) img.crossOrigin = "anonymous"; // lets cards with a cloud photo be exported
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
     img.src = src;

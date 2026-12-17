@@ -171,7 +171,7 @@ export default function Feed() {
             <a className="fmain" href={pathFor(it)} onClick={remember}>
               <div className="ftop">
                 {it.image
-                  ? <img className={`tile ${it.kind}`} src={process.env.NEXT_PUBLIC_API_URL + it.image} alt="" loading="lazy" />
+                  ? <img className={`tile ${it.kind}`} src={it.image.startsWith("http") ? it.image : process.env.NEXT_PUBLIC_API_URL + it.image} alt="" loading="lazy" />
                   : <span className={`tile ${it.kind}`} aria-hidden="true">{(it.title.trim()[0] || "?").toUpperCase()}</span>}
                 <div style={{ minWidth: 0 }}>
                   <span className={`kind ${it.kind}`}>{KIND_LABEL[it.kind]}</span>
