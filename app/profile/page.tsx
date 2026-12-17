@@ -50,8 +50,8 @@ export default function ProfilePage() {
             : <input value={p[f] || ""} onChange={(e) => set(f, e.target.value)} />}
         </label>
       ))}
-      {["show_phone", "show_location"].map((f) => (
-        <label key={f}><input type="checkbox" checked={!!p[f]} onChange={(e) => set(f, e.target.checked)} />{f.replace("_", " ")} on my public page</label>
+      {["listed", "show_phone", "show_location"].map((f) => (
+        <label key={f}><input type="checkbox" checked={!!p[f]} onChange={(e) => set(f, e.target.checked)} />{({ listed: "Show me in the public feed so people can find and hire me", show_phone: "Show my phone number on my public page", show_location: "Show my location on my public page" } as Record<string, string>)[f]}</label>
       ))}
       <button>Save profile</button>
       <p role="status">{note}</p>
