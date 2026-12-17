@@ -1,8 +1,10 @@
 "use client";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../../../../lib/api";
 
-export default function NewCompanyLetter({ params }: { params: { id: string } }) {
+export default function NewCompanyLetter() {
+  const params = useParams() as { id: string };
   const [members, setMembers] = useState<any[]>([]);
   const [to, setTo] = useState("");
   const [subject, setSubject] = useState("");

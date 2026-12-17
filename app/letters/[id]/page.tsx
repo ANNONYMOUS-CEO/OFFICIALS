@@ -1,8 +1,10 @@
 "use client";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
 
-export default function ViewLetter({ params }: { params: { id: string } }) {
+export default function ViewLetter() {
+  const params = useParams() as { id: string };
   const [l, setL] = useState<any>(null);
   const [error, setError] = useState("");
   useEffect(() => { api(`/letters/${params.id}`).then(setL).catch((e) => setError(e.message)); }, [params.id]);

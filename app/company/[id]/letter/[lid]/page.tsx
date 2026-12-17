@@ -1,9 +1,11 @@
 "use client";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { api } from "../../../../../lib/api";
 
-export default function LetterPage({ params }: { params: { id: string; lid: string } }) {
+export default function LetterPage() {
+  const params = useParams() as { id: string; lid: string };
   const base = `/companies/${params.id}/letters/${params.lid}`;
   const [l, setL] = useState<any>(null);
   const [qr, setQr] = useState("");

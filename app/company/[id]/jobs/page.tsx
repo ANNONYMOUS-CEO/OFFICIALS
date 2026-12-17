@@ -1,11 +1,13 @@
 "use client";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../../../../lib/api";
 import { JOB_TYPES, typeLabel } from "../../../../lib/jobs";
 
 const blank = { title: "", description: "", city: "", state: "", type: "full-time", pay: "" };
 
-export default function CompanyJobs({ params }: { params: { id: string } }) {
+export default function CompanyJobs() {
+  const params = useParams() as { id: string };
   const [jobs, setJobs] = useState<any[] | null>(null);
   const [f, setF] = useState(blank);
   const [note, setNote] = useState("");

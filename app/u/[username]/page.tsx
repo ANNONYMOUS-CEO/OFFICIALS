@@ -1,4 +1,5 @@
 "use client";
+import { useParams } from "next/navigation";
 import ReportButton from "../../../components/ReportButton";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
@@ -7,7 +8,8 @@ import MessageBox from "../../../components/MessageBox";
 import PortfolioGrid from "../../../components/PortfolioGrid";
 import VerifiedBadge from "../../../components/VerifiedBadge";
 
-export default function PublicPage({ params }: { params: { username: string } }) {
+export default function PublicPage() {
+  const params = useParams() as { username: string };
   const [p, setP] = useState<any>(null);
   const [photo, setPhoto] = useState("");
   const [verified, setVerified] = useState(false);

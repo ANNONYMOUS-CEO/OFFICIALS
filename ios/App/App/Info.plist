@@ -48,6 +48,8 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Officials uses the microphone for voice and video calls.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Officials uses the camera to take your profile and passport photos and to photograph your signature.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

@@ -1,4 +1,5 @@
 "use client";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../../../../lib/api";
 import { downloadDoc } from "../../../../components/DocCard";
@@ -6,7 +7,8 @@ import { downloadDoc } from "../../../../components/DocCard";
 type Item = { desc: string; qty: number | string; price: number | string };
 const blank = () => ({ kind: "quote", customer_name: "", customer_contact: "", request: "", items: [{ desc: "", qty: 1, price: 0 }] as Item[], vat: 0, notes: "", due: "" });
 
-export default function Docs({ params }: { params: { slug: string } }) {
+export default function Docs() {
+  const params = useParams() as { slug: string };
   const slug = params.slug;
   const [rows, setRows] = useState<any[] | null>(null); const [reqs, setReqs] = useState<any[]>([]);
   const [form, setForm] = useState<(ReturnType<typeof blank> & { id?: string }) | null>(null); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [filter, setFilter] = useState("");

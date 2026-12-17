@@ -1,8 +1,10 @@
 "use client";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
 
-export default function Verify({ params }: { params: { ref: string } }) {
+export default function Verify() {
+  const params = useParams() as { ref: string };
   const [v, setV] = useState<any>(null);
   const [error, setError] = useState("");
   useEffect(() => { api(`/verify/${params.ref}`).then(setV).catch((e) => setError(e.message)); }, [params.ref]);

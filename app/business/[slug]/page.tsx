@@ -1,4 +1,5 @@
 "use client";
+import { useParams } from "next/navigation";
 import BusinessRequests from "../../../components/BusinessRequests";
 import AnnounceComposer from "../../../components/AnnounceComposer";
 import GetVerified from "../../../components/GetVerified";
@@ -13,7 +14,8 @@ const TEXT: [string, string][] = [
   ["instagram", "Instagram username"], ["facebook", "Facebook username"], ["tiktok", "TikTok username"], ["x", "X username"],
 ];
 
-export default function EditBusiness({ params }: { params: { slug: string } }) {
+export default function EditBusiness() {
+  const params = useParams() as { slug: string };
   const [b, setB] = useState<any>(null);
   const [note, setNote] = useState("");
   useEffect(() => { api(`/b/${params.slug}`).then(setB).catch((e) => setNote(e.message)); }, [params.slug]);

@@ -1,10 +1,12 @@
 "use client";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
 import VerifiedBadge from "../../../components/VerifiedBadge";
 
 const WHY: Record<string, string> = { revoked: "This card has been cancelled.", expired: "This card has expired.", left: "This person is no longer staff here.", not_found: "We do not know this card." };
-export default function VerifyCard({ params }: { params: { token: string } }) {
+export default function VerifyCard() {
+  const params = useParams() as { token: string };
   const [v, setV] = useState<any>(null); const [err, setErr] = useState("");
   useEffect(() => { api(`/verify/card/${params.token}`).then(setV).catch((e) => setErr(e.message)); }, [params.token]);
   if (err) return <div className="wide"><p className="err" role="alert">{err}</p></div>;

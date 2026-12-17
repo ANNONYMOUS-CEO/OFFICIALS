@@ -1,4 +1,5 @@
 "use client";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../../../../lib/api";
 import { fileToDataUrl } from "../../../../lib/img";
@@ -8,7 +9,8 @@ import PackMaker from "../../../../components/PackMaker";
 import VerifiedBadge from "../../../../components/VerifiedBadge";
 
 type P = any;
-export default function CompanyProfile({ params }: { params: { id: string } }) {
+export default function CompanyProfile() {
+  const params = useParams() as { id: string };
   const id = params.id;
   const [tab, setTab] = useState<"profile" | "docs" | "pack">("profile");
   const [extra, setExtra] = useState<{ look: any; stamp: string | null; docs: any[] } | null>(null);

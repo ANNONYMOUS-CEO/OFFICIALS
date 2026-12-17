@@ -1,10 +1,12 @@
 "use client";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
 import { kindName, openData } from "../../../lib/vault";
 
 const DUES: Record<string, string> = { none: "Not applicable", paid: "Paid", owing: "Owing" };
-export default function LinkHome({ params }: { params: { lid: string } }) {
+export default function LinkHome() {
+  const params = useParams() as { lid: string };
   const lid = params.lid; const [h, setH] = useState<any>(null); const [err, setErr] = useState("");
   const load = () => api(`/links/${lid}/home`).then(setH).catch((e) => setErr(e.message));
   useEffect(() => { try { if (!localStorage.getItem("token")) { location.replace(`/login?next=/link/${lid}`); return; } } catch { /* storage blocked */ } load(); /* eslint-disable-next-line */ }, [lid]);

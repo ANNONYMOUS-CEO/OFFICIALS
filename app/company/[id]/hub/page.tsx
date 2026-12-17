@@ -1,4 +1,5 @@
 "use client";
+import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../../lib/api";
 import { buildLetter, type LetterBrand } from "../../../../lib/letter";
@@ -6,7 +7,8 @@ import { buildLetter, type LetterBrand } from "../../../../lib/letter";
 type Tab = "news" | "chat" | "meet";
 const when = (s: string) => s.replace("T", " at ");
 
-export default function Hub({ params }: { params: { id: string } }) {
+export default function Hub() {
+  const params = useParams() as { id: string };
   const id = params.id; const [tab, setTab] = useState<Tab>("news"); const [err, setErr] = useState("");
   const [me, setMe] = useState<{ manager: boolean; company: string } | null>(null); const [brand, setBrand] = useState<LetterBrand | null>(null);
   useEffect(() => {

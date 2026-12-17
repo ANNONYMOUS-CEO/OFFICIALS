@@ -1,4 +1,5 @@
 "use client";
+import { useParams } from "next/navigation";
 import ReportButton from "../../../components/ReportButton";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
@@ -10,7 +11,8 @@ import Stars from "../../../components/Stars";
 import FollowAnnounce from "../../../components/FollowAnnounce";
 import MessageBox from "../../../components/MessageBox";
 
-export default function BusinessPage({ params }: { params: { slug: string } }) {
+export default function BusinessPage() {
+  const params = useParams() as { slug: string };
   const [b, setB] = useState<any>(null);
   const [qr, setQr] = useState("");
   const [error, setError] = useState("");

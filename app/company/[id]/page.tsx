@@ -1,4 +1,5 @@
 "use client";
+import { useParams } from "next/navigation";
 import GetVerified from "../../../components/GetVerified";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../lib/api";
@@ -8,7 +9,8 @@ const ROLE: Record<string, string> = { admin: "Admin", hr: "HR", approver: "Appr
 const ROLE_HELP = "HR can post jobs, review applicants and invite people. Approvers can add the company stamp when approving letters.";
 const STATUS: Record<string, string> = { pending: "Waiting", approved: "Approved", rejected: "Rejected", withdrawn: "Withdrawn" };
 
-export default function CompanyPage({ params }: { params: { id: string } }) {
+export default function CompanyPage() {
+  const params = useParams() as { id: string };
   const id = params.id;
   const [c, setC] = useState<any>(null);
   const [box, setBox] = useState<"inbox" | "sent">("inbox");

@@ -1,11 +1,13 @@
 "use client";
+import { useParams } from "next/navigation";
 import VerifiedBadge from "../../../components/VerifiedBadge";
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
 import ReportButton from "../../../components/ReportButton";
 import { typeLabel } from "../../../lib/jobs";
 
-export default function JobPage({ params }: { params: { id: string } }) {
+export default function JobPage() {
+  const params = useParams() as { id: string };
   const [j, setJ] = useState<any>(null);
   const [error, setError] = useState("");
   const [signedIn, setSignedIn] = useState(false);

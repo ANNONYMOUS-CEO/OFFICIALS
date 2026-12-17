@@ -1,8 +1,10 @@
 "use client";
+import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../lib/api";
 
-export default function Chat({ params }: { params: { id: string } }) {
+export default function Chat() {
+  const params = useParams() as { id: string };
   const [title, setTitle] = useState("");
   const [msgs, setMsgs] = useState<any[]>([]);
   const [blocked, setBlocked] = useState({ blocked: false, i_blocked: false });

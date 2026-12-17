@@ -1,8 +1,10 @@
 "use client";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../../../../lib/api";
 
-export default function CompanyLinks({ params }: { params: { id: string } }) {
+export default function CompanyLinks() {
+  const params = useParams() as { id: string };
   const id = params.id; const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState(""); const [ok, setOk] = useState("");
   const [f, setF] = useState({ username: "", type: "member", label: "", org: "" }); const [edit, setEdit] = useState<any>(null);
   const load = () => api(`/companies/${id}/links`).then((r) => setRows(Array.isArray(r) ? r : [])).catch((e) => { setErr(e.message); setRows([]); });

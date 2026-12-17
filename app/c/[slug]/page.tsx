@@ -1,4 +1,5 @@
 "use client";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { api } from "../../../lib/api";
@@ -6,7 +7,8 @@ import { kindName, openData } from "../../../lib/vault";
 import VerifiedBadge from "../../../components/VerifiedBadge";
 import PackMaker from "../../../components/PackMaker";
 
-export default function PublicCompany({ params }: { params: { slug: string } }) {
+export default function PublicCompany() {
+  const params = useParams() as { slug: string };
   const [c, setC] = useState<any>(null); const [err, setErr] = useState(""); const [qr, setQr] = useState("");
   useEffect(() => { api(`/c/${params.slug}`).then(setC).catch((e) => setErr(e.message)); QRCode.toDataURL(location.href, { width: 200 }).then(setQr).catch(() => {}); }, [params.slug]);
   async function open(id: string) { try { const r = await api(`/c/${params.slug}/docs/${id}`); if (r.file) openData(r.file); } catch (e) { setErr((e as Error).message); } }

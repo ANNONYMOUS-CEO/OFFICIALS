@@ -25,7 +25,9 @@ npx cap sync
 1. `npx cap open ios`. Set your team under Signing.
 2. Add the capabilities **Push Notifications** and **Background Modes > Remote notifications**.
 3. Upload an APNs key to the same Firebase project. Push on iPhone additionally needs the Firebase iOS SDK added to the app and the APNs token passed to it (`Messaging.messaging().apnsToken = deviceToken` in `AppDelegate.swift`). Until that is done, iPhones simply get no push alerts; everything else works, and the server skips raw APNs tokens on purpose.
-4. The camera, photo, location and Face ID reasons are already written in `Info.plist`. Apple rejected CARSTRIMS over missing location text, so keep them.
+4. The camera, microphone (for calls), photo, location and Face ID reasons are already written in `Info.plist`. Apple rejected CARSTRIMS over missing location text, so keep them.
+
+The Android app already asks for the microphone and camera for calls (`RECORD_AUDIO` is in the manifest).
 
 ## 4. Push alerts on the server
 In Firebase: Project settings > Service accounts > generate a key. Paste the whole JSON on one line into `FIREBASE_SERVICE_ACCOUNT_JSON` in the backend environment (see `backend/.env.example`). Leave it empty and push stays off, nothing breaks.

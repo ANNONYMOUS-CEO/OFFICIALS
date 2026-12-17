@@ -1,11 +1,13 @@
 "use client";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../../../../lib/api";
 
 type S = { username: string; name: string; photo: string | null; position: string; department: string; manager: string | null; joined: string; staff_no: string; role: string; card?: string | null; card_expires?: string | null };
 const CARD: Record<string, string> = { active: "Card active", expired: "Card expired", revoked: "Card revoked" };
 
-export default function Staff({ params }: { params: { id: string } }) {
+export default function Staff() {
+  const params = useParams() as { id: string };
   const id = params.id;
   const [rows, setRows] = useState<S[] | null>(null); const [can, setCan] = useState(false); const [company, setCompany] = useState("");
   const [tab, setTab] = useState<"list" | "chart">("list"); const [edit, setEdit] = useState<S | null>(null);

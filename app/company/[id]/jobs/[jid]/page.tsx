@@ -1,9 +1,11 @@
 "use client";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../../../../../lib/api";
 import { APP_STATUS } from "../../../../../lib/jobs";
 
-export default function Applicants({ params }: { params: { id: string; jid: string } }) {
+export default function Applicants() {
+  const params = useParams() as { id: string; jid: string };
   const [job, setJob] = useState<any>(null);
   const [apps, setApps] = useState<any[] | null>(null);
   const [note, setNote] = useState("");
