@@ -44,7 +44,7 @@ export default function CompanyPage({ params }: { params: { id: string } }) {
   return (
     <>
       <h1>{c.name}</h1>
-      <nav><a href={`/company/${id}/staff`}>Staff and ID cards</a><a href={`/company/${id}/profile`}>Profile and documents</a><a href="/company">All companies</a><a href="/signature">My signature</a></nav>
+      <nav><a href={`/company/${id}/hub`}>Company hub</a><a href={`/company/${id}/staff`}>Staff and ID cards</a><a href={`/company/${id}/profile`}>Profile and documents</a><a href="/company">All companies</a><a href="/signature">My signature</a></nav>
       <a className="btn" href={`/company/${id}/new`}>Write a letter for approval</a>
       {c.can_hire && <a className="btn" href={`/company/${id}/jobs`}>Jobs and hiring</a>}
       <p>
