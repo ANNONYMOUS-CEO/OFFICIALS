@@ -1,0 +1,32 @@
+"use client";
+import { useEffect, useState } from "react";
+import QRCode from "qrcode";
+import { api } from "../../../lib/api";
+import MessageBox from "../../../components/MessageBox";
+
+export default function PublicPage({ params }: { params: { username: string } }) {
+  const [p, setP] = useState<any>(null);
+  const [photo, setPhoto] = useState("");
+  const [qr, setQr] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api(`/u/${params.username}`).then((d) => { setP(d.profile); setPhoto(d.photo || ""); }).catch((e) => setError(e.message));
+    QRCode.toDataURL(location.href, { width: 240 }).then(setQr);
+  }, [params.username]);
+  if (error) return <p>{error}</p>;
+  if (!p) return <p>Loading page</p>;
+  return (
+    <div className="card">
+      {photo && <img src={photo} alt={`${p.full_name || params.username}`} width={120} height={120} style={{ borderRadius: "50%", objectFit: "cover" }} />}
+      <h1>{p.full_name || params.username}</h1>
+      <p><strong>{p.headline}</strong></p>
+      <p>{p.bio}</p>
+      {p.skills && <p>Skills: {p.skills}</p>}
+      {p.location && <p>Location: {p.location}</p>}
+      {p.phone && <p><a href={`tel:${p.phone}`}>{p.phone}</a></p>}
+      {p.website && <p><a href={p.website} rel="noopener noreferrer">{p.website}</a></p>}
+      <MessageBox path="/conversations" extra={{ username: params.username }} label="Send a message" />
+      {qr && <img className="qr" src={qr} alt="QR code for this page" />}
+    </div>
+  );
+}

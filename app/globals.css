@@ -1,0 +1,31 @@
+:root{--ink:#12312b;--paper:#f3f6f4;--card:#fff;--seal:#0f6b56;--gold:#c99a2e}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--paper);color:var(--ink)}
+main{max-width:30rem;margin:0 auto;padding:1.5rem}
+h1{font-family:Georgia,serif;border-bottom:3px double var(--gold);padding-bottom:.4rem}
+label{display:block;margin-top:.8rem;text-transform:capitalize}
+input,textarea,select{width:100%;padding:.7rem;font:inherit;border:1px solid #b8c8c2;border-radius:6px}
+input[type=checkbox]{width:auto;margin-right:.5rem}
+button{margin-top:1rem;padding:.75rem 1.2rem;font:inherit;background:var(--seal);color:#fff;border:0;border-radius:6px}
+button.link{background:none;color:var(--seal);text-decoration:underline}
+.card{background:var(--card);padding:1.5rem;border-radius:10px;border-top:6px solid var(--seal)}
+img.qr{display:block;margin:1rem auto;max-width:100%}
+nav{display:flex;flex-wrap:wrap;gap:.5rem 1rem;margin:1rem 0}
+.row{border:1px solid #b8c8c2;border-radius:8px;padding:.8rem;margin-top:1rem}
+.paper{background:#fff;padding:1.5rem;border-radius:6px;white-space:pre-wrap}
+@media print{.noprint{display:none}body{background:#fff}main{max-width:none;padding:0}.paper{padding:0}}
+.btn{display:inline-block;margin:.3rem .3rem 0 0;padding:.6rem 1rem;background:var(--seal);color:#fff;border-radius:6px;text-decoration:none}
+.grid{display:grid;gap:1rem}
+.thumb{width:100%;border-radius:6px;display:block}
+.logo{width:80px;height:80px;border-radius:12px;object-fit:cover}
+.muted{opacity:.7}
+html.locked body>*:not(.lock-screen){visibility:hidden}
+.lock-screen{position:fixed;inset:0;z-index:99;background:var(--seal);color:#fff;display:grid;align-content:center;justify-items:center;gap:.5rem;text-align:center;padding:2rem}
+.lock-screen h1{border:0;font-family:Georgia,serif}
+.lock-screen button:not(.link){background:#fff;color:var(--seal);font-weight:700}
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:.6rem 1rem;background:var(--seal)}
+.topbar a{color:#fff;text-decoration:none;font-weight:600;margin-left:1rem}
+.topbar a:first-child{margin-left:0;font-family:Georgia,serif;font-size:1.1rem}
+
+.badge{display:inline-block;padding:.1rem .6rem;border-radius:99px;background:#e3ece8;font-size:.85rem}
+.pad{touch-action:none;width:100%;background:#fff;border:1px dashed #8aa;border-radius:6px}

@@ -1,0 +1,83 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { api } from "../../../lib/api";
+import { drawStamp } from "../../../lib/stamp";
+
+const STATUS: Record<string, string> = { pending: "Waiting", approved: "Approved", rejected: "Rejected", withdrawn: "Withdrawn" };
+
+export default function CompanyPage({ params }: { params: { id: string } }) {
+  const id = params.id;
+  const [c, setC] = useState<any>(null);
+  const [box, setBox] = useState<"inbox" | "sent">("inbox");
+  const [letters, setLetters] = useState<any[] | null>(null);
+  const [invite, setInvite] = useState("");
+  const [centre, setCentre] = useState("");
+  const [note, setNote] = useState("");
+  const stamp = useRef<HTMLCanvasElement>(null);
+  const load = () => api(`/companies/${id}`).then(setC).catch((e) => setNote(e.message));
+  useEffect(() => { load(); }, [id]);
+  useEffect(() => { setLetters(null); api(`/companies/${id}/letters?box=${box}`).then(setLetters).catch(() => setLetters([])); }, [id, box]);
+  useEffect(() => { if (c?.is_admin && stamp.current) drawStamp(stamp.current, c.name, centre); }, [c, centre]);
+  if (!c) return <p>{note || "Loading company"}</p>;
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    try { await api(`/companies/${id}/invite`, "POST", { username: invite.trim().toLowerCase() }); setInvite(""); setNote("Invitation sent"); load(); }
+    catch (err) { setNote((err as Error).message); }
+  }
+  async function remove(username: string) {
+    if (!confirm(`Remove ${username}?`)) return;
+    try { await api(`/companies/${id}/members/${username}`, "DELETE"); load(); } catch (err) { setNote((err as Error).message); }
+  }
+  async function saveStamp() {
+    try { await api(`/companies/${id}/stamp`, "PUT", { data: stamp.current!.toDataURL("image/png") }); setNote("Stamp saved"); load(); }
+    catch (err) { setNote((err as Error).message); }
+  }
+
+  return (
+    <>
+      <h1>{c.name}</h1>
+      <nav><a href="/company">All companies</a><a href="/signature">My signature</a></nav>
+      <a className="btn" href={`/company/${id}/new`}>Write a letter for approval</a>
+      {c.is_admin && <a className="btn" href={`/company/${id}/jobs`}>Jobs and hiring</a>}
+      <p>
+        <button className={box === "inbox" ? "" : "link"} onClick={() => setBox("inbox")}>Waiting for me</button>{" "}
+        <button className={box === "sent" ? "" : "link"} onClick={() => setBox("sent")}>Sent by me</button>
+      </p>
+      {letters === null && <p>Loading letters</p>}
+      {letters?.length === 0 && <p>{box === "inbox" ? "No letters have been sent to you." : "You have not sent any letters."}</p>}
+      {letters?.map((l) => (
+        <a key={l.id} href={`/company/${id}/letter/${l.id}`} style={{ textDecoration: "none", color: "inherit" }}>
+          <div className="row"><strong>{l.subject}</strong> <span className="badge">{STATUS[l.status]}</span><br />
+            <span className="muted">{box === "inbox" ? `From ${l.from_name}` : `To ${l.to_name}`} | {new Date(l.created).toLocaleDateString()}</span></div>
+        </a>
+      ))}
+
+      <h2>Members</h2>
+      {c.members.map((m: any) => (
+        <div className="row" key={m.username}>
+          {m.full_name || m.username} <span className="muted">@{m.username}</span> {m.owner && <span className="badge">Admin</span>} {m.status === "invited" && <span className="badge">Invited</span>}
+          {!m.owner && c.is_admin && <button className="link" onClick={() => remove(m.username)}>Remove</button>}
+        </div>
+      ))}
+      {c.is_admin && (
+        <form onSubmit={send}>
+          <label>Invite someone by username<input value={invite} onChange={(e) => setInvite(e.target.value)} placeholder="their Officials username" /></label>
+          <button>Send invitation</button>
+        </form>
+      )}
+
+      {c.is_admin && (
+        <>
+          <h2>Company stamp</h2>
+          <p className="muted">A digital stamp made from your company name. It is not a registered seal.</p>
+          <canvas ref={stamp} style={{ width: 180, height: 180 }} />
+          <label>Text in the middle (for example RC number or city)<textarea rows={2} value={centre} onChange={(e) => setCentre(e.target.value)} /></label>
+          <button onClick={saveStamp}>Save stamp</button>
+          {c.stamp && <p>A stamp is saved. Saving again replaces it.</p>}
+        </>
+      )}
+      <p role="status">{note}</p>
+    </>
+  );
+}

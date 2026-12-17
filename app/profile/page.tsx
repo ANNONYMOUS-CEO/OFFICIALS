@@ -1,0 +1,62 @@
+"use client";
+import { useEffect, useState } from "react";
+import { api } from "../../lib/api";
+import { squarePhoto } from "../../lib/photo";
+import AccountSettings from "../../components/AccountSettings";
+
+const FIELDS = ["full_name", "headline", "bio", "skills", "location", "phone", "website"];
+
+export default function ProfilePage() {
+  const [me, setMe] = useState<any>(null);
+  const [note, setNote] = useState("");
+  useEffect(() => { api("/me").then(setMe).catch(() => (location.href = "/")); }, []);
+  if (!me) return <p>Loading your profile</p>;
+  const p = me.profile;
+  const set = (k: string, v: unknown) => setMe({ ...me, profile: { ...p, [k]: v } });
+  async function pickPhoto(file?: File) {
+    if (!file) return;
+    try {
+      const data = await squarePhoto(file);
+      await api("/me/photo", "PUT", { data });
+      setMe({ ...me, photo: data });
+      setNote("Photo saved");
+    } catch (err) { setNote((err as Error).message); }
+  }
+  async function removePhoto() {
+    await api("/me/photo", "DELETE");
+    setMe({ ...me, photo: null });
+  }
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      await api("/me", "PUT", { ...p, website: p.website || null });
+      setNote("Saved");
+    } catch (err) { setNote((err as Error).message); }
+  }
+  return (
+    <form onSubmit={save}>
+      <h1>Your profile</h1>
+      <nav><a href="/cv">CV</a><a href="/letters">Letters</a><a href="/photo">Photo studio</a><a href="/business">My business pages</a><a href="/studio">Studio</a><a href="/company">Company</a><a href="/signature">Signature</a><a href="/jobs">Jobs</a><a href="/applications">My applications</a><a href="/find">Find services</a></nav>
+      <div>
+        {me.photo && <img src={me.photo} alt="Your profile photo" width={120} height={120} style={{ borderRadius: "50%", objectFit: "cover" }} />}
+        <label>Choose a photo<input type="file" accept="image/*" onChange={(e) => pickPhoto(e.target.files?.[0])} /></label>
+        <label>Take a photo<input type="file" accept="image/*" capture="user" onChange={(e) => pickPhoto(e.target.files?.[0])} /></label>
+        {me.photo && <button type="button" className="link" onClick={removePhoto}>Remove photo</button>}
+      </div>
+      {FIELDS.map((f) => (
+        <label key={f}>{f.replace("_", " ")}
+          {f === "bio"
+            ? <textarea rows={4} value={p[f] || ""} onChange={(e) => set(f, e.target.value)} />
+            : <input value={p[f] || ""} onChange={(e) => set(f, e.target.value)} />}
+        </label>
+      ))}
+      {["show_phone", "show_location"].map((f) => (
+        <label key={f}><input type="checkbox" checked={!!p[f]} onChange={(e) => set(f, e.target.checked)} />{f.replace("_", " ")} on my public page</label>
+      ))}
+      <button>Save profile</button>
+      <p role="status">{note}</p>
+      <a href={`/u/${me.username}`}>View my public page and QR code</a>
+      <AccountSettings />
+    </form>
+  );
+}

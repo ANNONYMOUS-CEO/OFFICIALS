@@ -1,0 +1,17 @@
+{
+  "name": "officials-desktop",
+  "version": "1.0.0",
+  "description": "Officials desktop app",
+  "main": "main.js",
+  "author": "UASE Tech Studio Ltd",
+  "private": true,
+  "scripts": { "start": "electron .", "dist": "electron-builder --win" },
+  "devDependencies": { "electron": "^45.0.0", "electron-builder": "^26.0.0" },
+  "build": {
+    "appId": "com.uasetechstudio.officials.desktop",
+    "productName": "Officials",
+    "files": ["main.js", "offline.html", "config.json"],
+    "win": { "target": "nsis", "icon": "build/icon.png" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+  }
+}

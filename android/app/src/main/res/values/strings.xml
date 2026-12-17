@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Officials</string>
+    <string name="title_activity_main">Officials</string>
+    <string name="package_name">com.uasetechstudio.officials</string>
+    <string name="custom_url_scheme">com.uasetechstudio.officials</string>
+</resources>

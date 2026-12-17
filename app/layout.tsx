@@ -1,0 +1,20 @@
+import "./globals.css";
+import type { Metadata, Viewport } from "next";
+import TopBar from "../components/TopBar";
+import AppLock from "../components/AppLock";
+import NativeInit from "../components/NativeInit";
+import SWRegister from "../components/SWRegister";
+export const metadata: Metadata = {
+  title: "Officials",
+  description: "Profiles, documents, jobs, business pages and company work in one app.",
+  manifest: "/manifest.webmanifest",
+  icons: { icon: "/favicon.png", apple: "/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "Officials" },
+};
+export const viewport: Viewport = { themeColor: "#0f6b56" };
+
+// Runs before the page paints so the app never flashes its contents while locked.
+const LOCK_GUARD = `(function(){try{var c=window.Capacitor;if(c&&c.isNativePlatform&&c.isNativePlatform()&&localStorage.getItem("officials_bio_lock")==="1"&&sessionStorage.getItem("officials_unlocked")!=="1"){document.documentElement.classList.add("locked")}}catch(e){}})();`;
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (<html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: LOCK_GUARD }} /></head><body><TopBar /><main>{children}</main><AppLock /><NativeInit /><SWRegister /></body></html>);
+}

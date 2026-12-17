@@ -1,0 +1,16 @@
+node_modules/
+.next/
+.env
+.env.local
+!.env.example
+next-env.d.ts
+*.tsbuildinfo
+desktop/node_modules/
+desktop/dist/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/google-services.json
+ios/App/Pods/
+ios/App/build/
