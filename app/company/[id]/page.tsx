@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../../lib/api";
 import { drawStamp } from "../../../lib/stamp";
 
+const ROLE: Record<string, string> = { admin: "Admin", hr: "HR", approver: "Approver", member: "Member" };
+const ROLE_HELP = "HR can post jobs, review applicants and invite people. Approvers can add the company stamp when approving letters.";
 const STATUS: Record<string, string> = { pending: "Waiting", approved: "Approved", rejected: "Rejected", withdrawn: "Withdrawn" };
 
 export default function CompanyPage({ params }: { params: { id: string } }) {
@@ -11,6 +13,7 @@ export default function CompanyPage({ params }: { params: { id: string } }) {
   const [box, setBox] = useState<"inbox" | "sent">("inbox");
   const [letters, setLetters] = useState<any[] | null>(null);
   const [invite, setInvite] = useState("");
+  const [inviteRole, setInviteRole] = useState("member");
   const [centre, setCentre] = useState("");
   const [note, setNote] = useState("");
   const stamp = useRef<HTMLCanvasElement>(null);
@@ -22,12 +25,15 @@ export default function CompanyPage({ params }: { params: { id: string } }) {
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
-    try { await api(`/companies/${id}/invite`, "POST", { username: invite.trim().toLowerCase() }); setInvite(""); setNote("Invitation sent"); load(); }
+    try { await api(`/companies/${id}/invite`, "POST", { username: invite.trim().toLowerCase(), role: inviteRole }); setInvite(""); setInviteRole("member"); setNote("Invitation sent"); load(); }
     catch (err) { setNote((err as Error).message); }
   }
   async function remove(username: string) {
     if (!confirm(`Remove ${username}?`)) return;
     try { await api(`/companies/${id}/members/${username}`, "DELETE"); load(); } catch (err) { setNote((err as Error).message); }
+  }
+  async function changeRole(username: string, role: string) {
+    try { await api(`/companies/${id}/members/${username}/role`, "PUT", { role }); setNote("Role saved"); load(); } catch (err) { setNote((err as Error).message); }
   }
   async function saveStamp() {
     try { await api(`/companies/${id}/stamp`, "PUT", { data: stamp.current!.toDataURL("image/png") }); setNote("Stamp saved"); load(); }
@@ -39,7 +45,7 @@ export default function CompanyPage({ params }: { params: { id: string } }) {
       <h1>{c.name}</h1>
       <nav><a href="/company">All companies</a><a href="/signature">My signature</a></nav>
       <a className="btn" href={`/company/${id}/new`}>Write a letter for approval</a>
-      {c.is_admin && <a className="btn" href={`/company/${id}/jobs`}>Jobs and hiring</a>}
+      {c.can_hire && <a className="btn" href={`/company/${id}/jobs`}>Jobs and hiring</a>}
       <p>
         <button className={box === "inbox" ? "" : "link"} onClick={() => setBox("inbox")}>Waiting for me</button>{" "}
         <button className={box === "sent" ? "" : "link"} onClick={() => setBox("sent")}>Sent by me</button>
@@ -56,13 +62,30 @@ export default function CompanyPage({ params }: { params: { id: string } }) {
       <h2>Members</h2>
       {c.members.map((m: any) => (
         <div className="row" key={m.username}>
-          {m.full_name || m.username} <span className="muted">@{m.username}</span> {m.owner && <span className="badge">Admin</span>} {m.status === "invited" && <span className="badge">Invited</span>}
-          {!m.owner && c.is_admin && <button className="link" onClick={() => remove(m.username)}>Remove</button>}
+          {m.full_name || m.username} <span className="muted">@{m.username}</span> {m.role !== "member" && <span className="badge">{ROLE[m.role]}</span>} {m.status === "invited" && <span className="badge">Invited</span>}
+          {!m.owner && c.is_admin && (
+            <>
+              <label style={{ display: "inline-block", margin: "0 .6rem" }}>
+                <select aria-label={`Role of ${m.username}`} value={m.role} onChange={(e) => changeRole(m.username, e.target.value)} style={{ width: "auto", display: "inline-block", padding: ".3rem .6rem" }}>
+                  <option value="member">Member</option><option value="hr">HR</option><option value="approver">Approver</option>
+                </select>
+              </label>
+              <button className="link" onClick={() => remove(m.username)}>Remove</button>
+            </>
+          )}
         </div>
       ))}
-      {c.is_admin && (
+      {c.can_hire && (
         <form onSubmit={send}>
           <label>Invite someone by username<input value={invite} onChange={(e) => setInvite(e.target.value)} placeholder="their Officials username" /></label>
+          {c.is_admin && (
+            <label>Their role
+              <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
+                <option value="member">Member</option><option value="hr">HR</option><option value="approver">Approver</option>
+              </select>
+            </label>
+          )}
+          {c.is_admin && <p className="muted" style={{ fontSize: ".85rem" }}>{ROLE_HELP}</p>}
           <button>Send invitation</button>
         </form>
       )}

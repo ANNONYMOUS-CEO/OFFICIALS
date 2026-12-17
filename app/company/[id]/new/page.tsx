@@ -26,7 +26,7 @@ export default function NewCompanyLetter({ params }: { params: { id: string } })
       {members.length === 0 ? <p>There is no one to send a letter to yet. Ask your admin to add more members.</p> : (
         <form onSubmit={send}>
           <label>Send to
-            <select value={to} onChange={(e) => setTo(e.target.value)}>{members.map((m) => <option key={m.username} value={m.username}>{m.full_name || m.username}</option>)}</select></label>
+            <select value={to} onChange={(e) => setTo(e.target.value)}>{members.map((m) => <option key={m.username} value={m.username}>{m.full_name || m.username}{m.role === "approver" ? " (Approver)" : m.role === "hr" ? " (HR)" : m.role === "admin" ? " (Admin)" : ""}</option>)}</select></label>
           <label>Subject<input value={subject} required minLength={2} onChange={(e) => setSubject(e.target.value)} /></label>
           <label>Letter<textarea rows={12} value={body} required minLength={2} onChange={(e) => setBody(e.target.value)} /></label>
           <button>Send for approval</button>

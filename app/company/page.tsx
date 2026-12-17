@@ -27,7 +27,7 @@ export default function Companies() {
       ))}
       {data.companies.length === 0 && <p>You are not in a company yet. Create one, or ask your admin to invite your username.</p>}
       {data.companies.map((c: any) => (
-        <div className="row" key={c.id}><a href={`/company/${c.id}`}><strong>{c.name}</strong></a> {c.is_admin && <span className="badge">Admin</span>}</div>
+        <div className="row" key={c.id}><a href={`/company/${c.id}`}><strong>{c.name}</strong></a> {c.role && c.role !== "member" && <span className="badge">{({ admin: "Admin", hr: "HR", approver: "Approver" } as Record<string, string>)[c.role]}</span>}</div>
       ))}
       <h2>Create a company</h2>
       <form onSubmit={create}>
