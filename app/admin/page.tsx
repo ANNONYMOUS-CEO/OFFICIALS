@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { pathFor } from "../../lib/feed";
 
-type Row = { kind: "b" | "u" | "jobs"; ref: string; title: string; count: number; reasons: string[]; hidden: boolean };
-const WHAT = { b: "Business page", u: "Person", jobs: "Job" } as const;
+type Row = { kind: "b" | "u" | "jobs" | "r"; ref: string; title: string; count: number; reasons: string[]; hidden: boolean };
+const WHAT = { b: "Business page", u: "Person", jobs: "Job", r: "Review" } as const;
 
 export default function Admin() {
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -30,7 +30,7 @@ export default function Admin() {
           <h2 style={{ margin: ".2rem 0" }}>{r.title}</h2>
           <p className="muted">{r.count} report{r.count > 1 ? "s" : ""}</p>
           <ul>{r.reasons.map((x, i) => <li key={i}>{x}</li>)}</ul>
-          <a className="bt ghost sm" href={pathFor({ kind: r.kind === "jobs" ? "job" : r.kind === "u" ? "person" : "business", id: r.ref } as never)}>Open</a>{" "}
+          {r.kind !== "r" && <a className="bt ghost sm" href={pathFor({ kind: r.kind === "jobs" ? "job" : r.kind === "u" ? "person" : "business", id: r.ref } as never)}>Open</a>}{" "}
           {r.hidden
             ? <button type="button" onClick={() => decide(r, "restore")}>Show again</button>
             : <button type="button" onClick={() => decide(r, "hide")}>Hide it</button>}{" "}

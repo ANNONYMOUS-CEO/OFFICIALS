@@ -3,6 +3,8 @@ import ReportButton from "../../../components/ReportButton";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { api } from "../../../lib/api";
+import Reviews from "../../../components/Reviews";
+import Stars from "../../../components/Stars";
 import MessageBox from "../../../components/MessageBox";
 
 export default function BusinessPage({ params }: { params: { slug: string } }) {
@@ -63,6 +65,7 @@ export default function BusinessPage({ params }: { params: { slug: string } }) {
       </div>
       {qr && <img className="qr" src={qr} alt="QR code for this page" />}
       <p role="status">{note}</p>
+      <Reviews slug={params.slug} onChange={() => api(`/b/${params.slug}`).then(setB).catch(() => undefined)} />
       <ReportButton kind="b" id={params.slug} />
     </div>
   );

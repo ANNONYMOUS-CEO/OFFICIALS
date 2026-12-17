@@ -1,4 +1,5 @@
 "use client";
+import Stars from "../../components/Stars";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 
@@ -61,6 +62,7 @@ export default function Find() {
           <div className="row">
             {r.logo && <img className="logo" src={r.logo} alt="" />}
             <div><strong>{r.name}</strong><br />
+              {r.rating != null && <><Stars value={r.rating} count={r.rating_count} size={14} /><br /></>}
               {r.category} {r.city && <span className="muted">| {r.city}</span>}
               {r.distance_km != null && <span className="muted"> | {r.distance_km} km away</span>}
               <p className="muted">{r.description}</p></div>

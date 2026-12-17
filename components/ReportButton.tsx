@@ -3,7 +3,7 @@ import { useState } from "react";
 import { api } from "../lib/api";
 
 /** "Report" link with a small form. Needs a signed-in person, so reports can be traced and cannot be spammed anonymously. */
-export default function ReportButton({ kind, id, label = "Report this page" }: { kind: "b" | "u" | "jobs"; id: string; label?: string }) {
+export default function ReportButton({ kind, id, label = "Report this page" }: { kind: "b" | "u" | "jobs" | "r"; id: string; label?: string }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");

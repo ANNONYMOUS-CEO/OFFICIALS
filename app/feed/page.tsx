@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { FeedItem, KIND_LABEL, pathFor, timeAgo } from "../../lib/feed";
+import Stars from "../../components/Stars";
 import Icon from "../../components/Icon";
 
 const KINDS = [["all", "All", "feed"], ["business", "Businesses", "store"], ["person", "People", "user"], ["job", "Jobs", "briefcase"]] as const;
@@ -190,6 +191,7 @@ export default function Feed() {
               {it.subtitle && <p className="fsub">{it.subtitle}</p>}
               {it.text && <p className="ftext">{it.text}</p>}
               <div className="fmeta">
+                {it.rating != null && <Stars value={it.rating} count={it.rating_count} size={14} />}
                 {it.place && <span><Icon name="pin" />{it.place}</span>}
                 {it.distance_km !== null && <span>{it.distance_km} km away</span>}
                 <span>{timeAgo(it.posted)}</span>
