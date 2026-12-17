@@ -5,7 +5,10 @@ import BottomNav from "../components/BottomNav";
 import AppLock from "../components/AppLock";
 import NativeInit from "../components/NativeInit";
 import SWRegister from "../components/SWRegister";
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
+  openGraph: { siteName: "Officials", type: "website", title: "Officials: find people, businesses and jobs", description: "Find trusted professionals, businesses and jobs near you." },
   title: { default: "Officials: find people, businesses and jobs", template: "%s | Officials" },
   description: "Find trusted professionals, businesses and jobs near you. Build your profile, CV and company in one app.",
   manifest: "/manifest.webmanifest",
