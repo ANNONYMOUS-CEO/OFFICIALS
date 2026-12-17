@@ -4,16 +4,20 @@ import { api } from "../../../../lib/api";
 import { fileToDataUrl } from "../../../../lib/img";
 import { SIZES } from "../../../../lib/vault";
 import Vault from "../../../../components/Vault";
+import PackMaker from "../../../../components/PackMaker";
 import VerifiedBadge from "../../../../components/VerifiedBadge";
 
 type P = any;
 export default function CompanyProfile({ params }: { params: { id: string } }) {
   const id = params.id;
-  const [tab, setTab] = useState<"profile" | "docs">("profile");
+  const [tab, setTab] = useState<"profile" | "docs" | "pack">("profile");
+  const [extra, setExtra] = useState<{ look: any; stamp: string | null; docs: any[] } | null>(null);
   const [p, setP] = useState<P>(null); const [err, setErr] = useState(""); const [ok, setOk] = useState(false); const [busy, setBusy] = useState(false);
   useEffect(() => {
     try { if (!localStorage.getItem("token")) { location.replace(`/login?next=/company/${id}/profile`); return; } } catch { /* storage blocked */ }
     api(`/companies/${id}/profile`).then(setP).catch((e) => setErr(e.message));
+    Promise.all([api(`/brand/${encodeURIComponent("company:" + id)}`).catch(() => null), api(`/companies/${id}`).catch(() => null), api(`/companies/${id}/vault`).catch(() => null)])
+      .then(([b, c, v]) => setExtra({ look: b || {}, stamp: c?.stamp || null, docs: Array.isArray(v?.items) ? v.items.filter((d: any) => d.visibility === "public") : [] }));
   }, [id]);
   if (err && !p) return <div className="wide"><p className="err" role="alert">{err}</p></div>;
   if (!p) return <div className="wide"><div className="skel" style={{ height: 160 }} /></div>;
@@ -39,9 +43,13 @@ export default function CompanyProfile({ params }: { params: { id: string } }) {
       <p style={{ margin: 0 }}><a href={`/company/${id}`}>← {p.name}</a></p>
       <h1>{p.name}<VerifiedBadge on={p.verified} /></h1>
       <div role="tablist" style={{ display: "flex", gap: ".4rem", margin: ".6rem 0" }}>
-        {(["profile", "docs"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "bt sm" : "bt ghost sm"} style={{ margin: 0 }} onClick={() => setTab(t)}>{t === "profile" ? "Company profile" : "Documents"}</button>)}
+        {(["profile", "docs", "pack"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "bt sm" : "bt ghost sm"} style={{ margin: 0 }} onClick={() => setTab(t)}>{{ profile: "Company profile", docs: "Documents", pack: "PDF pack" }[t]}</button>)}
       </div>
       {tab === "docs" && <Vault cid={id} />}
+      {tab === "pack" && extra && <PackMaker title="Company profile PDF (with your stamp)" data={{ name: p.name, tagline: p.tagline, logo: p.logo || extra.look.logo, primary: extra.look.primary || "#0f6b56", secondary: extra.look.secondary || "#c99a2e", font: extra.look.font,
+        founded: p.founded, industry: p.industry, size: p.size, rc: p.rc_number, address: [p.address, p.city, p.state].filter(Boolean).join(", "), phone: p.phone, email: p.email, website: p.website,
+        url: p.public && p.slug ? `${location.origin}/c/${p.slug}` : "", about: p.about, mission: p.mission, vision: p.vision, leaders: p.leaders, services: p.services, projects: p.projects, awards: p.awards, clients: p.clients,
+        documents: extra.docs.map((d: any) => ({ title: d.title, kind: d.kind, number: d.number, expires: d.expires })), stamp: extra.stamp }} />}
       {tab === "profile" && (p.can_edit ? (
         <div>
           <div className="card">

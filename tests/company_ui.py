@@ -54,7 +54,7 @@ with sync_playwright() as p:
     ck("delete sent", any(c[0] == "DELETE" and c[1].endswith("/vault/d1") for c in calls))
     pg.goto("http://localhost:3100/c/acme"); pg.wait_for_selector("h1")
     ck("public page shows sections and document", pg.get_by_text("Roads").count() == 1 and pg.get_by_text("CAC certificate").count() >= 1 and pg.locator("h1").get_by_text("Verified").count() == 1)
-    ck("empty sections hidden", pg.get_by_text("Projects done").count() == 0 and pg.get_by_text("Awards").count() == 0)
+    ck("empty sections hidden", pg.get_by_role("heading", name="Projects done").count() == 0 and pg.get_by_role("heading", name="Awards").count() == 0)
     pg.goto("http://localhost:3100/c"); pg.wait_for_selector("text=Acme Ltd")
     ck("directory lists company", pg.get_by_role("link", name="Acme Ltd").count() == 1)
     ck("no page errors", errs == [] or print(errs) is None and False)

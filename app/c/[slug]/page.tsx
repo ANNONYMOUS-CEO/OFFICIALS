@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import { api } from "../../../lib/api";
 import { kindName, openData } from "../../../lib/vault";
 import VerifiedBadge from "../../../components/VerifiedBadge";
+import PackMaker from "../../../components/PackMaker";
 
 export default function PublicCompany({ params }: { params: { slug: string } }) {
   const [c, setC] = useState<any>(null); const [err, setErr] = useState(""); const [qr, setQr] = useState("");
@@ -31,6 +32,9 @@ export default function PublicCompany({ params }: { params: { slug: string } }) 
       <Sec title="Clients" show={arr("clients").length > 0}><p>{arr("clients").join(" · ")}</p></Sec>
       <Sec title="Documents" show={arr("documents").length > 0}>{arr("documents").map((d: any) => (
         <p key={d.id}><b>{d.title}</b> <span className="muted">{kindName(d.kind)}{d.number && ` · ${d.number}`}{d.status === "expired" && " · expired"}</span> {d.has_file && <button type="button" className="link" onClick={() => open(d.id)}>View</button>}</p>))}</Sec>
+      <PackMaker data={{ name: c.name, tagline: c.tagline, logo: c.logo, primary: c.look?.primary || "#0f6b56", secondary: c.look?.secondary || "#c99a2e", font: c.look?.font, founded: c.founded, industry: c.industry, size: c.size, rc: c.rc_number,
+        address: place, phone: c.phone, email: c.email, website: c.website, url: typeof location !== "undefined" ? location.href : "", about: c.about, mission: c.mission, vision: c.vision, leaders: arr("leaders"), services: arr("services"),
+        projects: arr("projects"), awards: arr("awards"), clients: arr("clients"), documents: arr("documents").map((d: any) => ({ title: d.title, kind: d.kind, number: d.number })) }} />
       <Sec title="Contact" show={!!(place || c.phone || c.email || c.website)}>
         {place && <p>{place}</p>}{c.phone && <p><a href={`tel:${c.phone}`}>{c.phone}</a></p>}{c.email && <p><a href={`mailto:${c.email}`}>{c.email}</a></p>}{c.website && <p>{c.website}</p>}
         {qr && <img src={qr} alt="QR code for this page" width={110} height={110} />}</Sec>
