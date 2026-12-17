@@ -4,6 +4,9 @@ import { usePathname } from "next/navigation";
 import { api } from "../lib/api";
 import Icon from "./Icon";
 import QrScan from "./QrScan";
+import SpaceSwitcher from "./SpaceSwitcher";
+import { useSpace } from "./useSpace";
+import { KIND_ICON, shownName } from "../lib/spaces";
 
 const NAV = [["/", "Feed"], ["/find", "Find"], ["/jobs", "Jobs"]] as const;
 
@@ -16,6 +19,7 @@ export default function TopBar() {
   const { path, hidden } = useAuthChrome();
   const [signedIn, setSignedIn] = useState(false);
   const [scan, setScan] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const [counts, setCounts] = useState<{ notifications: number; messages: number } | null>(null);
   useEffect(() => {
     async function poll() {
@@ -29,9 +33,11 @@ export default function TopBar() {
     const timer = setInterval(poll, 30000);
     return () => clearInterval(timer);
   }, [path]);
+  const space = useSpace(signedIn);
   if (hidden) return null;
   const on = (p: string) => (p === "/" ? path === "/" || path === "/feed" : path.startsWith(p));
   return (
+    <>
     <header className="hdr noprint">
       <div className="hdr-in">
         <a className="brand" href="/" aria-label="Officials home">
@@ -45,6 +51,11 @@ export default function TopBar() {
           <button type="button" className="ib show-d" onClick={() => setScan(true)} aria-label="Scan QR code"><Icon name="qr" /></button>
           {signedIn ? (
             <>
+              <button type="button" className="bt ghost sm" onClick={() => setSwitching(true)} aria-label="Switch account" title="Switch account"
+                style={{ margin: 0, padding: ".4rem .65rem", gap: ".35rem" }}>
+                <Icon name={space ? KIND_ICON[space.kind] : "user"} className="" />
+                <span className="show-d" style={{ maxWidth: "10rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{space ? shownName(space) : "Switch account"}</span>
+              </button>
               <a className="ib" href="/messages" aria-label="Messages"><Icon name="chat" />{!!counts?.messages && <span className="dot">{counts.messages}</span>}</a>
               <a className="ib" href="/notifications" aria-label="Alerts"><Icon name="bell" />{!!counts?.notifications && <span className="dot">{counts.notifications}</span>}</a>
               <a className="bt sm show-d" href="/account" style={{ marginLeft: ".3rem" }}><Icon name="user" className="" />My account</a>
@@ -57,7 +68,9 @@ export default function TopBar() {
           )}
         </div>
       </div>
-      {scan && <QrScan onClose={() => setScan(false)} />}
     </header>
+    {scan && <QrScan onClose={() => setScan(false)} />}
+    {switching && <SpaceSwitcher onClose={() => setSwitching(false)} />}
+    </>
   );
 }

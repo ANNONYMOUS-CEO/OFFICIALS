@@ -56,6 +56,7 @@ export default function Account() {
           <span className="badge">{LABEL[type]}</span> <span className="muted">@{me.username}</span>
         </div>
         <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}>
+          <a className="bt ghost sm" href="/spaces"><Icon name="building" className="" />My accounts</a>
           <a className="bt ghost sm" href={`/u/${me.username}`}><Icon name="eye" className="" />My public page</a>
           <button type="button" className="bt ghost sm" onClick={logout}><Icon name="logout" className="" />Log out</button>
         </div>
