@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 import Stars from "./Stars";
 import ReportButton from "./ReportButton";
 
-type Review = { id: string; rating: number; text: string; at: string; edited: boolean; name: string; mine: boolean };
+type Review = { id: string; rating: number; text: string; at: string; edited: boolean; verified_job?: boolean; name: string; mine: boolean };
 type Data = { average: number | null; count: number; items: Review[]; mine: { id: string; rating: number; text: string; hidden: boolean } | null; next: number | null };
 
 export default function Reviews({ slug, onChange }: { slug: string; onChange?: () => void }) {
@@ -42,7 +42,7 @@ export default function Reviews({ slug, onChange }: { slug: string; onChange?: (
   if (!d) return null;
   const showForm = signedIn && (!d.mine || editing) && !(d.mine?.hidden);
   return (
-    <section aria-labelledby="rev-h" style={{ marginTop: "1.6rem" }}>
+    <section id="reviews" aria-labelledby="rev-h" style={{ marginTop: "1.6rem" }}>
       <h2 id="rev-h">Reviews</h2>
       {d.count > 0 ? <p><Stars value={d.average} count={d.count} size={20} /></p> : <p className="muted">No reviews yet.</p>}
 
@@ -72,7 +72,7 @@ export default function Reviews({ slug, onChange }: { slug: string; onChange?: (
 
       {d.items.map((r) => (
         <article className="card" key={r.id} style={{ marginBottom: ".7rem" }}>
-          <p style={{ margin: 0 }}><Stars value={r.rating} size={15} /> <span className="muted">{r.mine ? "You" : r.name} · {new Date(r.at).toLocaleDateString()}{r.edited ? " · edited" : ""}</span></p>
+          <p style={{ margin: 0 }}><Stars value={r.rating} size={15} /> <span className="muted">{r.mine ? "You" : r.name} · {new Date(r.at).toLocaleDateString()}{r.edited ? " · edited" : ""}</span>{r.verified_job && <span className="badge" style={{ marginLeft: ".4rem" }}>Verified job</span>}</p>
           {r.text && <p style={{ whiteSpace: "pre-wrap", margin: ".4rem 0 0" }}>{r.text}</p>}
           {!r.mine && <ReportButton kind="r" id={r.id} label="Report this review" />}
         </article>

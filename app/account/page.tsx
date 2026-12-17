@@ -19,6 +19,7 @@ const TOOLS: { href: string; icon: string; title: string; desc: string; first: T
   { href: "/photo", icon: "camera", title: "Photo studio", desc: "Passport and profile photos", first: ["individual"] },
   { href: "/jobs", icon: "briefcase", title: "Find jobs", desc: "Search and apply with your profile", first: ["individual"] },
   { href: "/applications", icon: "check", title: "My applications", desc: "Track jobs you applied for", first: ["individual"] },
+  { href: "/requests", icon: "check", title: "My requests", desc: "Work you asked businesses to do", first: [] },
   { href: "/saved", icon: "bookmark", title: "Saved", desc: "Businesses, people and jobs you bookmarked", first: [] },
   { href: "/find", icon: "search", title: "Find services", desc: "Plumbers, cleaners, dealers near you", first: [] },
   { href: "/messages", icon: "chat", title: "Messages", desc: "Chats with customers and teams", first: ["business"] },

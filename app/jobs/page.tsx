@@ -1,4 +1,5 @@
 "use client";
+import VerifiedBadge from "../../components/VerifiedBadge";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { JOB_TYPES, typeLabel } from "../../lib/jobs";
@@ -52,7 +53,7 @@ export default function Jobs() {
       {rows?.map((j) => (
         <a key={j.id} href={`/jobs/${j.id}`} style={{ textDecoration: "none", color: "inherit" }}>
           <div className="row"><strong>{j.title}</strong><br />
-            {j.company_name} <span className="muted">| {[j.city, j.state].filter(Boolean).join(", ")} | {typeLabel(j.type)}{j.pay && ` | ${j.pay}`}</span>
+            {j.company_name}<VerifiedBadge on={j.company_verified} /> <span className="muted">| {[j.city, j.state].filter(Boolean).join(", ")} | {typeLabel(j.type)}{j.pay && ` | ${j.pay}`}</span>
             <p className="muted">{j.description}</p></div>
         </a>
       ))}

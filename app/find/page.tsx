@@ -1,5 +1,6 @@
 "use client";
 import Stars from "../../components/Stars";
+import VerifiedBadge from "../../components/VerifiedBadge";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 
@@ -61,7 +62,7 @@ export default function Find() {
         <a key={r.slug} href={`/b/${r.slug}`} style={{ textDecoration: "none", color: "inherit" }}>
           <div className="row">
             {r.logo && <img className="logo" src={r.logo} alt="" />}
-            <div><strong>{r.name}</strong><br />
+            <div><strong>{r.name}</strong><VerifiedBadge on={r.verified} /><br />
               {r.rating != null && <><Stars value={r.rating} count={r.rating_count} size={14} /><br /></>}
               {r.category} {r.city && <span className="muted">| {r.city}</span>}
               {r.distance_km != null && <span className="muted"> | {r.distance_km} km away</span>}

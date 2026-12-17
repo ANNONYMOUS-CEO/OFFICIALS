@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { api } from "../../../lib/api";
 import Reviews from "../../../components/Reviews";
+import VerifiedBadge from "../../../components/VerifiedBadge";
+import RequestWork from "../../../components/RequestWork";
 import Stars from "../../../components/Stars";
 import MessageBox from "../../../components/MessageBox";
 
@@ -40,7 +42,8 @@ export default function BusinessPage({ params }: { params: { slug: string } }) {
   return (
     <div className="card">
       {b.logo && <img className="logo" src={b.logo} alt={`${b.name} logo`} />}
-      <h1>{b.name}</h1>
+      <h1>{b.name}<VerifiedBadge on={b.verified} /></h1>
+      {b.jobs_done > 0 && <p className="muted" style={{ margin: 0 }}>{b.jobs_done} job{b.jobs_done > 1 ? "s" : ""} done through Officials</p>}
       <p><strong>{b.category}</strong>{place && <span className="muted"> | {place}</span>}</p>
       <p style={{ whiteSpace: "pre-wrap" }}>{b.description}</p>
       <p>
@@ -52,6 +55,7 @@ export default function BusinessPage({ params }: { params: { slug: string } }) {
         <button type="button" onClick={share}>Share</button>
       </p>
       <p>{socials.filter(([, u]) => u).map(([n, u]) => <a key={n} href={u} rel="noopener noreferrer" style={{ marginRight: 12 }}>{n}</a>)}</p>
+      <RequestWork slug={params.slug} name={b.name} />
       <MessageBox path={`/b/${params.slug}/message`} label="Message this business" />
       {b.items.length > 0 && <h2>Products and services</h2>}
       <div className="grid">

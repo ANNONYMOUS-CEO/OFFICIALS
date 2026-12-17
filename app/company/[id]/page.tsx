@@ -1,4 +1,5 @@
 "use client";
+import GetVerified from "../../../components/GetVerified";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../lib/api";
 import { drawStamp } from "../../../lib/stamp";
@@ -100,6 +101,7 @@ export default function CompanyPage({ params }: { params: { id: string } }) {
           {c.stamp && <p>A stamp is saved. Saving again replaces it.</p>}
         </>
       )}
+      {c.is_admin && <GetVerified kind="c" refId={id} verified={!!c.verified} />}
       <p role="status">{note}</p>
     </>
   );

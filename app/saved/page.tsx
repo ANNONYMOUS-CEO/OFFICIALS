@@ -1,4 +1,5 @@
 "use client";
+import VerifiedBadge from "../../components/VerifiedBadge";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import Icon from "../../components/Icon";
@@ -40,7 +41,7 @@ export default function Saved() {
                   : <span className={`tile ${it.kind}`} aria-hidden="true">{(it.title.trim()[0] || "?").toUpperCase()}</span>}
                 <div style={{ minWidth: 0 }}>
                   <span className={`kind ${it.kind}`}>{KIND_LABEL[it.kind]}</span>
-                  <h3 className="ftitle">{it.title}</h3>
+                  <h3 className="ftitle">{it.title}<VerifiedBadge on={it.verified} /></h3>
                 </div>
               </div>
               {it.subtitle && <p className="fsub">{it.subtitle}</p>}

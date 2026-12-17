@@ -1,4 +1,5 @@
 "use client";
+import GetVerified from "../../components/GetVerified";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { squarePhoto } from "../../lib/photo";
@@ -35,6 +36,7 @@ export default function ProfilePage() {
     } catch (err) { setNote((err as Error).message); }
   }
   return (
+    <>
     <form onSubmit={save}>
       <h1>Your profile</h1>
       <VerifyBanner me={me} />
@@ -60,5 +62,7 @@ export default function ProfilePage() {
       <a href={`/u/${me.username}`}>View my public page and QR code</a>
       <AccountSettings />
     </form>
+    <GetVerified kind="u" refId="" verified={!!me.verified} />
+    </>
   );
 }

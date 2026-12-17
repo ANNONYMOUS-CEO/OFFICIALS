@@ -6,6 +6,40 @@ import { pathFor } from "../../lib/feed";
 type Row = { kind: "b" | "u" | "jobs" | "r"; ref: string; title: string; count: number; reasons: string[]; hidden: boolean };
 const WHAT = { b: "Business page", u: "Person", jobs: "Job", r: "Review" } as const;
 
+type Trust = { id: string; kind: "b" | "c" | "u"; name: string; by: string; rc_number: string; note: string; document: string | null };
+const TWHAT = { b: "Business page", c: "Company", u: "Person" } as const;
+
+function TrustQueue() {
+  const [rows, setRows] = useState<Trust[]>([]);
+  const [err, setErr] = useState("");
+  const [why, setWhy] = useState<Record<string, string>>({});
+  const load = () => api("/admin/trust").then((r) => setRows(Array.isArray(r) ? r : [])).catch((e) => setErr(e.message));
+  useEffect(() => { load(); }, []);
+  async function decide(t: Trust, approve: boolean) {
+    try { await api("/admin/trust/decide", "POST", { id: t.id, approve, note: why[t.id] || "" }); load(); } catch (e) { setErr((e as Error).message); }
+  }
+  return (
+    <section aria-label="Verification requests" style={{ marginBottom: "2rem" }}>
+      <h1>Verification requests</h1>
+      {err && <p className="err" role="alert">{err}</p>}
+      {!rows.length && <p className="muted">No requests waiting.</p>}
+      {rows.map((t) => (
+        <div className="card" key={t.id} style={{ marginBottom: ".8rem" }}>
+          <p style={{ margin: 0 }}><span className="badge">{TWHAT[t.kind]}</span> <b>{t.name}</b> <span className="muted">asked by @{t.by}</span></p>
+          {t.rc_number && <p style={{ margin: ".3rem 0" }}>CAC number: <b>{t.rc_number}</b></p>}
+          {t.note && <p style={{ margin: ".3rem 0", whiteSpace: "pre-wrap" }}>{t.note}</p>}
+          {t.document && <p><a href={t.document} target="_blank" rel="noopener noreferrer">Open certificate photo</a></p>}
+          <label>Note to the person (shown if you reject)<input value={why[t.id] || ""} maxLength={300} onChange={(e) => setWhy({ ...why, [t.id]: e.target.value })} /></label>
+          <div style={{ display: "flex", gap: ".5rem", marginTop: ".8rem" }}>
+            <button type="button" className="bt sm" onClick={() => decide(t, true)}>Approve</button>
+            <button type="button" className="bt ghost sm" onClick={() => decide(t, false)}>Reject</button>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export default function Admin() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState("");
@@ -22,6 +56,7 @@ export default function Admin() {
   if (!rows) return <div className="wide"><div className="skel" style={{ height: 120 }} /></div>;
   return (
     <div>
+      <TrustQueue />
       <h1>Reports to review</h1>
       {!rows.length && <p className="muted">Nothing to review. All clear.</p>}
       {rows.map((r) => (

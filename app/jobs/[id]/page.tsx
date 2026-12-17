@@ -1,4 +1,5 @@
 "use client";
+import VerifiedBadge from "../../../components/VerifiedBadge";
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
 import ReportButton from "../../../components/ReportButton";
@@ -27,7 +28,7 @@ export default function JobPage({ params }: { params: { id: string } }) {
   return (
     <div className="card">
       <h1>{j.title}</h1>
-      <p><strong>{j.company_name}</strong><br /><span className="muted">{[j.city, j.state].filter(Boolean).join(", ")} | {typeLabel(j.type)}{j.pay && ` | ${j.pay}`}</span></p>
+      <p><strong>{j.company_name}</strong><VerifiedBadge on={j.company_verified} /><br /><span className="muted">{[j.city, j.state].filter(Boolean).join(", ")} | {typeLabel(j.type)}{j.pay && ` | ${j.pay}`}</span></p>
       <p style={{ whiteSpace: "pre-wrap" }}>{j.description}</p>
       {j.status !== "open" ? <p><span className="badge">This job is closed</span></p>
         : done ? <p><strong>Your application was sent.</strong> <a href="/applications">See your applications</a></p>

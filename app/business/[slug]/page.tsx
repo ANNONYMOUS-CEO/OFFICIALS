@@ -1,4 +1,6 @@
 "use client";
+import BusinessRequests from "../../../components/BusinessRequests";
+import GetVerified from "../../../components/GetVerified";
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
 import { resizeJpeg, squarePhoto } from "../../../lib/photo";
@@ -43,6 +45,7 @@ export default function EditBusiness({ params }: { params: { slug: string } }) {
   }
 
   return (
+    <>
     <form onSubmit={save}>
       <h1>Edit {b.name}</h1>
       <nav><a href="/business">All pages</a><a href={`/b/${params.slug}`}>View public page</a></nav>
@@ -80,5 +83,8 @@ export default function EditBusiness({ params }: { params: { slug: string } }) {
       <p role="status">{note}</p>
       <button type="button" className="link" onClick={remove}>Delete this page</button>
     </form>
+    <BusinessRequests slug={params.slug} />
+    <GetVerified kind="b" refId={params.slug} verified={!!b.verified} />
+    </>
   );
 }
