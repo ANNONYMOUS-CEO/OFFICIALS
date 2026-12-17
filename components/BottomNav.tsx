@@ -18,6 +18,7 @@ export default function BottomNav() {
       <nav className="bnav noprint" aria-label="Main" style={{ margin: 0 }}>
         <a href="/" className={cls("/")}><Icon name="feed" />Feed</a>
         {space?.kind === "business" ? <a href={`/business/${space.slug}`} className={cls("/business")}><Icon name="store" />My page</a>
+          : space && (space.kind === "member" || space.kind === "partner") ? <a href={`/link/${space.link_id}`} className={cls("/link")}><Icon name="building" />Home</a>
           : space && (space.kind === "company" || space.kind === "staff") ? <a href={`/company/${space.company_id}`} className={cls("/company")}><Icon name="building" />{space.kind === "staff" ? "Work" : "Company"}</a>
           : <a href="/find" className={cls("/find")}><Icon name="search" />Find</a>}
         <button type="button" className="qr" onClick={() => setScan(true)} aria-label="Scan QR code"><Icon name="qr" /></button>

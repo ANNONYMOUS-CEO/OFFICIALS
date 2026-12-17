@@ -47,7 +47,7 @@ with sync_playwright() as p:
     ck("memo PDF on letterhead", d.value.suggested_filename == "works-safety-rules.pdf" and "MEMO" in t and "Acme Works Ltd" in t and "Wear boots on site." in t and "Works department" in t)
     pg.get_by_role("button", name="New memo").click(); pg.get_by_label("Title").fill("New dress code"); pg.get_by_label("Message", exact=True).fill("Smart casual"); pg.get_by_role("button", name="Send to staff").click(); pg.wait_for_timeout(400)
     body = json.loads([c for c in calls if c[0] == "POST" and c[1].endswith("/posts")][-1][2])
-    ck("memo posted with kind and read-confirmation", body == {"kind": "memo", "title": "New dress code", "body": "Smart casual", "department": None, "requires_ack": True})
+    ck("memo posted with kind and read-confirmation", body == {"kind": "memo", "title": "New dress code", "body": "Smart casual", "department": None, "requires_ack": True, "to_members": False, "to_partners": False})
     pg.get_by_role("tab", name="Channels").click(); pg.wait_for_selector("text=Good morning")
     pg.get_by_label("Message", exact=True).fill("Hello team"); pg.get_by_role("button", name="Send", exact=True).click(); pg.wait_for_selector("text=Hello team")
     ck("chat message sent and shown", True)

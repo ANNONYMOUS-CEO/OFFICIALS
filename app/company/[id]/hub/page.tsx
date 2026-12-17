@@ -37,7 +37,7 @@ function News({ id, manager, setErr, pdf, company }: { id: string; manager: bool
   const [rows, setRows] = useState<any[] | null>(null); const [f, setF] = useState<any>(null);
   const load = () => api(`/companies/${id}/posts`).then((r) => setRows(Array.isArray(r) ? r : [])).catch((e) => { setErr(e.message); setRows([]); });
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [id]);
-  async function send() { try { await api(`/companies/${id}/posts`, "POST", { kind: f.kind, title: f.title, body: f.body, department: f.department || null, requires_ack: !!f.ack }); setF(null); setErr(""); load(); } catch (e) { setErr((e as Error).message); } }
+  async function send() { try { await api(`/companies/${id}/posts`, "POST", { kind: f.kind, title: f.title, body: f.body, department: f.department || null, requires_ack: !!f.ack, to_members: !!f.members, to_partners: !!f.partners }); setF(null); setErr(""); load(); } catch (e) { setErr((e as Error).message); } }
   async function read(p: any) { try { await api(`/companies/${id}/posts/${p.id}/read`, "POST"); load(); } catch (e) { setErr((e as Error).message); } }
   async function del(p: any) { if (confirm("Delete this post for everyone?")) try { await api(`/companies/${id}/posts/${p.id}`, "DELETE"); load(); } catch (e) { setErr((e as Error).message); } }
   if (!rows) return <div className="skel" style={{ height: 100 }} />;
@@ -49,6 +49,8 @@ function News({ id, manager, setErr, pdf, company }: { id: string; manager: bool
         <label>Title<input value={f.title} maxLength={120} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
         <label>Message<textarea rows={6} maxLength={5000} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></label>
         <label>Department (leave empty for everyone)<input value={f.department} maxLength={80} onChange={(e) => setF({ ...f, department: e.target.value })} /></label>
+        <label style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><input type="checkbox" style={{ width: "auto" }} checked={!!f.members} onChange={(e) => setF({ ...f, members: e.target.checked })} />Also send to our members</label>
+        <label style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><input type="checkbox" style={{ width: "auto" }} checked={!!f.partners} onChange={(e) => setF({ ...f, partners: e.target.checked })} />Also send to our partners</label>
         <label style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><input type="checkbox" style={{ width: "auto" }} checked={f.ack} onChange={(e) => setF({ ...f, ack: e.target.checked })} />Ask staff to confirm they have read it</label>
         <div style={{ display: "flex", gap: ".5rem", marginTop: ".6rem" }}><button type="button" className="bt" disabled={f.title.trim().length < 3 || !f.body.trim()} onClick={send}>Send to staff</button><button type="button" className="bt ghost" onClick={() => setF(null)}>Cancel</button></div>
       </div>}

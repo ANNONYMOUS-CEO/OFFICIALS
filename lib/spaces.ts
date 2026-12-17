@@ -1,8 +1,8 @@
 // One login, many accounts ("spaces"). The list comes from the server; this file remembers which one is open
 // and which PINs were entered in this browser session.
 export type Space = {
-  id: string; kind: "personal" | "business" | "company" | "staff"; label: string; sub: string;
-  slug?: string; company_id?: string; role?: string; has_pin: boolean; pin_required: boolean;
+  id: string; kind: "personal" | "business" | "company" | "staff" | "member" | "partner"; label: string; sub: string;
+  slug?: string; company_id?: string; link_id?: string; no_pin?: boolean; role?: string; has_pin: boolean; pin_required: boolean;
   details: { display_name?: string; title?: string; phone?: string; email?: string; bio?: string };
 };
 const ACTIVE = "officials_space";
@@ -34,6 +34,7 @@ export function spaceOfPath(path: string): string | null {
 export function homeOf(s: Space): string {
   if (s.kind === "business") return `/business/${s.slug}`;
   if (s.kind === "company" || s.kind === "staff") return `/company/${s.company_id}`;
+  if (s.kind === "member" || s.kind === "partner") return `/link/${s.link_id}`;
   return "/account";
 }
 /** The name of the account itself: your own name for Personal, otherwise the business or company. */
@@ -55,5 +56,5 @@ export async function loadSpaces(force = false): Promise<Space[]> {
   return r.spaces;
 }
 export function dropSpaceCache() { cache = null; }
-export const KIND_ICON: Record<Space["kind"], string> = { personal: "user", business: "store", company: "building", staff: "briefcase" };
+export const KIND_ICON: Record<Space["kind"], string> = { personal: "user", business: "store", company: "building", staff: "briefcase", member: "user", partner: "check" };
 export function announceSpace() { window.dispatchEvent(new Event("officials:space")); }

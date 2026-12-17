@@ -4,7 +4,7 @@ export const KINDS: [string, string][] = [
   ["operating_licence", "Operating licence or permit"], ["insurance", "Insurance"], ["financial_statement", "Financial statement"], ["award", "Award or recognition letter"], ["contract", "Contract"], ["other", "Other"],
 ];
 export const kindName = (k: string) => KINDS.find((x) => x[0] === k)?.[1] || "Other";
-export const VIS: [string, string][] = [["private", "Only admin and HR"], ["staff", "All staff"], ["public", "Anyone (shown on the public page)"]];
+export const VIS: [string, string][] = [["private", "Only admin and HR"], ["staff", "All staff"], ["members", "Members only"], ["partners", "Partners only"], ["public", "Anyone (shown on the public page)"]];
 export const SIZES = ["1-10", "11-50", "51-200", "201-500", "500+"];
 
 /** Reads a PDF, JPEG or PNG into a data URL. Pictures are shrunk; PDFs are limited to 1.8 MB. */

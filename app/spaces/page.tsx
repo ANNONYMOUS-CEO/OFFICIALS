@@ -35,7 +35,7 @@ function Card({ s, refresh }: { s: Space; refresh: () => void }) {
         <label>Short bio<textarea rows={3} value={d.bio} maxLength={500} onChange={(e) => set("bio", e.target.value)} /></label>
         <button type="button" className="bt" style={{ marginTop: ".8rem" }} onClick={() => run(() => api(`/spaces/${id}/details`, "PUT", d), "Saved")}>Save details</button>
       </div>
-      {s.kind !== "personal" && (
+      {s.kind !== "personal" && !s.no_pin && (
         <>
           <h3>PIN</h3>
           <p className="muted" style={{ marginTop: 0 }}>
