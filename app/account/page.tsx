@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import Icon from "../../components/Icon";
 import { logout } from "../../lib/session";
+import VerifyBanner from "../../components/VerifyBanner";
 
 type Type = "individual" | "business" | "company";
 const LABEL: Record<Type, string> = { individual: "Individual", business: "Business or professional", company: "Company" };
@@ -30,7 +31,7 @@ const NEXT: Record<Type, { title: string; text: string; href: string; cta: strin
 };
 
 export default function Account() {
-  const [me, setMe] = useState<{ username: string; photo: string | null; account_type: Type; profile: { full_name?: string } } | null>(null);
+  const [me, setMe] = useState<{ username: string; photo: string | null; account_type: Type; email_verified?: boolean; verification_required?: boolean; profile: { full_name?: string } } | null>(null);
   useEffect(() => {
     try { if (!localStorage.getItem("token")) { location.replace("/login?next=/account"); return; } } catch { /* storage blocked */ }
     api("/me").then(setMe).catch(() => location.replace("/login?next=/account"));
@@ -58,6 +59,7 @@ export default function Account() {
           <button type="button" className="bt ghost sm" onClick={logout}><Icon name="logout" className="" />Log out</button>
         </div>
       </div>
+      <VerifyBanner me={me} />
       <div className="next">
         <div><b>{n.title}</b><p className="muted" style={{ margin: ".2rem 0 0" }}>{n.text}</p></div>
         <a className="bt gold" href={n.href}>{n.cta} <Icon name="arrow" className="" /></a>

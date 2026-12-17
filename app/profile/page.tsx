@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { squarePhoto } from "../../lib/photo";
 import AccountSettings from "../../components/AccountSettings";
+import VerifyBanner from "../../components/VerifyBanner";
 
 const FIELDS = ["full_name", "headline", "bio", "skills", "location", "phone", "website"];
 
@@ -36,6 +37,7 @@ export default function ProfilePage() {
   return (
     <form onSubmit={save}>
       <h1>Your profile</h1>
+      <VerifyBanner me={me} />
       <nav><a href="/cv">CV</a><a href="/letters">Letters</a><a href="/photo">Photo studio</a><a href="/business">My business pages</a><a href="/studio">Studio</a><a href="/company">Company</a><a href="/signature">Signature</a><a href="/jobs">Jobs</a><a href="/applications">My applications</a><a href="/find">Find services</a></nav>
       <div>
         {me.photo && <img src={me.photo} alt="Your profile photo" width={120} height={120} style={{ borderRadius: "50%", objectFit: "cover" }} />}

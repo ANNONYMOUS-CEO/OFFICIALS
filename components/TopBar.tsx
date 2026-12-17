@@ -9,7 +9,7 @@ const NAV = [["/", "Feed"], ["/find", "Find"], ["/jobs", "Jobs"]] as const;
 
 export function useAuthChrome() {
   const path = usePathname() || "/";
-  return { path, hidden: ["/login", "/register", "/forgot", "/reset"].includes(path) };
+  return { path, hidden: ["/login", "/register", "/forgot", "/reset", "/confirm-email"].includes(path) };
 }
 
 export default function TopBar() {
