@@ -108,7 +108,7 @@ export default function Studio() {
   return (
     <>
       <h1>Studio</h1>
-      <nav><a href="/profile">Profile</a><a href="/business">My business pages</a></nav>
+      <nav><a href="/studio/designs">Design editor (letters, invoices, ID cards)</a><a href="/profile">Profile</a><a href="/business">My business pages</a></nav>
       <label>Make it for
         <select value={source} onChange={(e) => pick(e.target.value)}>{sources.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select>
       </label>

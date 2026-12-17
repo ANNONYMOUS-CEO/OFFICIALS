@@ -13,7 +13,7 @@ const TOOLS: { href: string; icon: string; title: string; desc: string; first: T
   { href: "/cv", icon: "doc", title: "My CV", desc: "Build it once, print or send it", first: ["individual"] },
   { href: "/letters", icon: "mail", title: "Letters", desc: "Application, resignation and more", first: ["individual"] },
   { href: "/business", icon: "store", title: "Business pages", desc: "Your public page, items and QR code", first: ["business"] },
-  { href: "/studio", icon: "palette", title: "Studio", desc: "Business cards, flyers and logos with QR", first: ["business", "company"] },
+  { href: "/studio", icon: "palette", title: "Studio", desc: "Letters, invoices, ID cards, cards, flyers and logos", first: ["business", "company"] },
   { href: "/company", icon: "building", title: "Company", desc: "Team, letters for approval, jobs", first: ["company"] },
   { href: "/signature", icon: "pen", title: "Signature", desc: "Scan or draw once, sign anywhere", first: ["company"] },
   { href: "/photo", icon: "camera", title: "Photo studio", desc: "Passport and profile photos", first: ["individual"] },
