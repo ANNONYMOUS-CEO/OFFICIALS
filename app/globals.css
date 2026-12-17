@@ -143,6 +143,8 @@ html.locked body>*:not(.lock-screen){visibility:hidden}
 .fact svg{width:18px;height:18px}
 .fact.liked{color:#c2382d}
 .fact.liked svg{fill:#c2382d}
+.fact.saved{color:var(--seal)}
+.fact.saved svg{fill:var(--seal)}
 .fgo{margin-left:auto;color:var(--seal);font-weight:700;font-size:.88rem;text-decoration:none;display:inline-flex;align-items:center;gap:.25rem;padding:.45rem .65rem}
 .fgo svg{width:16px;height:16px}
 .skel{height:230px;border-radius:22px;background:linear-gradient(100deg,#ecece6 30%,#f6f5f1 50%,#ecece6 70%);background-size:300% 100%;animation:sh 1.3s infinite}

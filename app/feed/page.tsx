@@ -107,6 +107,15 @@ export default function Feed() {
     } catch { flip(it.liked, it.likes); say("Could not save that. Try again."); }
   }
 
+  async function save(i: number) {
+    if (!signedIn) { location.href = "/login?next=/"; return; }
+    const it = items[i];
+    const flip = (saved: boolean) => setItems((all) => all.map((x, k) => (k === i ? { ...x, saved } : x)));
+    flip(!it.saved);
+    try { const r = await api("/saves", "POST", { kind: it.kind, id: it.id }); flip(r.saved); say(r.saved ? "Saved" : "Removed from saved"); }
+    catch (e) { flip(!!it.saved); say((e as Error).message || "Could not save that. Try again."); }
+  }
+
   async function share(it: FeedItem) {
     const url = location.origin + pathFor(it);
     try {
@@ -190,6 +199,7 @@ export default function Feed() {
               <button type="button" className={`fact ${it.liked ? "liked" : ""}`} onClick={() => like(i)} aria-pressed={it.liked} aria-label={it.liked ? "Unlike" : "Like"}>
                 <Icon name="heart" />{it.likes > 0 ? it.likes : ""}
               </button>
+              <button type="button" className={`fact ${it.saved ? "liked saved" : ""}`} onClick={() => save(i)} aria-pressed={!!it.saved} aria-label={it.saved ? "Remove from saved" : "Save"}><Icon name="bookmark" /></button>
               <button type="button" className="fact" onClick={() => share(it)} aria-label="Share"><Icon name="share" /></button>
               <a className="fgo" href={pathFor(it)} onClick={remember}>{it.kind === "job" ? "View job" : "View page"} <Icon name="arrow" /></a>
             </div>

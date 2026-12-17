@@ -1,6 +1,6 @@
 export type FeedItem = {
   kind: "business" | "person" | "job"; id: string; title: string; subtitle: string; text: string;
-  place: string; image: string | null; likes: number; views: number; liked: boolean;
+  place: string; image: string | null; likes: number; views: number; liked: boolean; saved?: boolean;
   distance_km: number | null; posted: string;
 };
 
