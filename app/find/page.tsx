@@ -47,7 +47,7 @@ export default function Find() {
   return (
     <>
       <h1>Find services</h1>
-      <nav><a href="/">Home</a></nav>
+      <nav><a href="/">Home</a><a href="/c">Companies</a></nav>
       <form onSubmit={(e) => { e.preventDefault(); run(); }}>
         <label>What do you need?<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Plumber, car dealer, caterer" /></label>
         {canVoice && <button type="button" onClick={speak} disabled={listening}>{listening ? "Listening" : "Speak your search"}</button>}
