@@ -28,6 +28,7 @@ export default function Login() {
         <form onSubmit={submit}>
           <label>Email<input name="email" type="email" autoComplete="email" required /></label>
           <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+          <p style={{ textAlign: "right", margin: ".4rem 0 0", fontSize: ".9rem" }}><a href="/forgot" style={{ color: "var(--seal)", fontWeight: 600 }}>Forgot password?</a></p>
           {error && <div className="err" role="alert">{error}</div>}
           <button className="fullbtn" disabled={busy}>{busy ? "Signing in" : "Sign in"}</button>
         </form>
