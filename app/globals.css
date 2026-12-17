@@ -228,3 +228,10 @@ main a:not(.btn):not(.bt):not(.tl):not(.fmain):not(.fgo){color:var(--seal)}
 .rate-pick button{margin:0;background:none;color:#d9d4c7;font-size:2rem;line-height:1;padding:.1rem .25rem;border-radius:10px;min-width:44px;min-height:44px}
 .rate-pick button.on{color:var(--gold)}
 .rate-pick button:hover{background:var(--seal-soft)}
+
+.site-foot{text-align:center;color:var(--ink-2);font-size:.82rem;padding:0 1rem calc(5.5rem + var(--sab))}
+.site-foot a{color:inherit}
+@media(min-width:900px){.site-foot{padding-bottom:2rem}}
+.doc h2{margin-top:1.6rem}
+.doc p,.doc li{line-height:1.6}
+.draft{background:var(--gold-soft);border:1px solid var(--gold);border-radius:12px;padding:.7rem .9rem;font-size:.9rem}

@@ -25,6 +25,15 @@ export default function AccountSettings() {
     } catch { setNote("This phone would not save the setting."); return; }
     setOn(!on); setNote(on ? "Unlock turned off." : "Unlock turned on. Officials will ask for it when you open the app.");
   }
+  const [del, setDel] = useState({ open: false, pw: "", note: "", busy: false });
+  async function deleteAccount() {
+    setDel((d) => ({ ...d, busy: true, note: "" }));
+    try {
+      await api("/me", "DELETE", { password: del.pw });
+      try { localStorage.removeItem("token"); } catch { /* storage blocked */ }
+      location.href = "/";
+    } catch (err) { setDel((d) => ({ ...d, busy: false, note: (err as Error).message })); }
+  }
   async function changePassword() {
     setPwNote("");
     try {
@@ -47,6 +56,18 @@ export default function AccountSettings() {
       <button type="button" onClick={changePassword} disabled={!pw.current || pw.next.length < 8}>Change password</button>
       <p role="status">{pwNote}</p>
       <p><button type="button" className="link" onClick={logout}>Log out</button></p>
+      <h3>Delete my account</h3>
+      {!del.open
+        ? <p><button type="button" className="link" onClick={() => setDel({ ...del, open: true })}>Delete my account</button></p>
+        : (
+          <div className="card">
+            <p><strong>This cannot be undone.</strong> It removes your profile, photo, business pages, any company you own with its jobs and letters, your reviews, saved items, messages and alerts.</p>
+            <label>Type your password to confirm<input type="password" autoComplete="current-password" maxLength={72} value={del.pw} onChange={(e) => setDel({ ...del, pw: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} /></label>
+            <button type="button" onClick={deleteAccount} disabled={!del.pw || del.busy}>{del.busy ? "Deleting" : "Delete everything"}</button>{" "}
+            <button type="button" className="link" onClick={() => setDel({ open: false, pw: "", note: "", busy: false })}>Keep my account</button>
+            <p role="alert">{del.note}</p>
+          </div>
+        )}
     </>
   );
 }

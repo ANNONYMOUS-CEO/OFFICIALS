@@ -66,6 +66,7 @@ export default function Register() {
             <p className="muted" style={{ fontSize: ".82rem", margin: ".3rem 0 0" }}>At least 8 characters.</p>
             {error && <div className="err" role="alert">{error}</div>}
             <button className="fullbtn" disabled={busy}>{busy ? "Creating your account" : "Create account"}</button>
+            <p className="muted" style={{ fontSize: ".82rem", textAlign: "center" }}>By creating an account you agree to the <a href="/terms">Terms</a> and the <a href="/privacy">Privacy Policy</a>.</p>
             <button type="button" className="link" onClick={() => setStep(1)} style={{ display: "block", margin: "1rem auto 0" }}>Back</button>
           </form>
         )}
