@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
 import { SIZES, TEMPLATES, type Brand, type SizeKey } from "../../../lib/templates";
 import BrandForm, { EMPTY_BRAND } from "../../../components/BrandForm";
-import Editor, { type Loaded } from "../../../components/Editor";
+import Editor, { type Loaded, type Person } from "../../../components/Editor";
 
 export default function EditorPage() {
-  const [state, setState] = useState<{ space: string; loaded: Loaded; brand: Brand; stamp: string | null; sig: string | null; tpl?: string } | null>(null);
+  const [state, setState] = useState<{ space: string; loaded: Loaded; brand: Brand; stamp: string | null; sig: string | null; tpl?: string; people?: Person[] } | null>(null);
   const [needBrand, setNeedBrand] = useState(false); const [err, setErr] = useState("");
   async function start() {
     const p = new URLSearchParams(location.search); let space = p.get("space") || "personal"; const id = p.get("id"); const tpl = p.get("tpl");
@@ -19,7 +19,9 @@ export default function EditorPage() {
       const m = /^company:([0-9a-f]{24})$/.exec(space);
       if (m) { try { stamp = (await api(`/companies/${m[1]}`)).stamp || null; } catch { /* no access to stamp */ } }
       try { sig = (await api("/me/signature")).signature || null; } catch { /* none */ }
-      setState({ space, loaded, brand: b, stamp, sig, tpl: id ? undefined : (tpl || "blank") });
+      let people: Person[] | undefined;
+      if (p.get("people")) { try { people = JSON.parse(sessionStorage.getItem("officials_cards") || "[]"); } catch { people = undefined; } if (people?.length) loaded = { ...loaded, name: people.length === 1 ? `ID card ${people[0].name}` : "Staff ID cards", size: "id", w: SIZES.id.w, h: SIZES.id.h }; }
+      setState({ space, loaded, brand: b, stamp, sig, tpl: id ? undefined : (tpl || "blank"), people });
       if (!id && !b.name) setNeedBrand(true);
     } catch (e) { setErr((e as Error).message); }
   }
@@ -37,7 +39,7 @@ export default function EditorPage() {
     <div className="wide">
       <p style={{ margin: 0 }}><a href="/studio/designs">← My designs</a></p>
       <Editor key={state.brand.name + state.brand.primary + (state.brand.logo ? 1 : 0)} space={state.space} initial={state.loaded} brand={state.brand}
-        defaults={{ url: location.origin }} stamp={state.stamp} signature={state.sig} onBrand={() => setNeedBrand(true)} startTemplate={state.tpl} />
+        defaults={{ url: location.origin }} stamp={state.stamp} signature={state.sig} onBrand={() => setNeedBrand(true)} startTemplate={state.tpl} people={state.people} />
     </div>
   );
 }

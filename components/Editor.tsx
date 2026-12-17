@@ -10,10 +10,11 @@ const PROPS = ["tpl", "role", "qrv"];            // our own settings kept inside
 const FONTS = ["DM Sans", "Fraunces", "Georgia", "Arial", "Times New Roman", "Courier New"];
 type FabricMod = typeof import("fabric");
 
+export type Person = { name: string; title: string; staff_id: string; expiry: string; url: string; photo?: string | null };
 export type Loaded = { id?: string; name: string; size: SizeKey; w: number; h: number; pages: string[] };
 
-export default function Editor({ space, initial, brand, defaults, stamp, signature, onBrand, startTemplate }: {
-  space: string; startTemplate?: string; initial: Loaded; brand: Brand; defaults: Fields; stamp?: string | null; signature?: string | null; onBrand: () => void;
+export default function Editor({ space, initial, brand, defaults, stamp, signature, onBrand, startTemplate, people }: {
+  space: string; startTemplate?: string; people?: Person[]; initial: Loaded; brand: Brand; defaults: Fields; stamp?: string | null; signature?: string | null; onBrand: () => void;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const el = useRef<HTMLCanvasElement>(null);
@@ -69,7 +70,7 @@ export default function Editor({ space, initial, brand, defaults, stamp, signatu
       const pick = () => { setSel(c.getActiveObject() || null); tick((n) => n + 1); };
       c.on("selection:created", pick); c.on("selection:updated", pick); c.on("selection:cleared", pick); c.on("object:modified", pick);
       await load(pages[0] || null);
-      if (startTemplate) await applyTemplate(startTemplate);
+      if (people?.length) await buildPeople(people); else if (startTemplate) await applyTemplate(startTemplate);
       hist.current = { stack: [snap()], at: 0 }; setReady(true);
     })();
     const onResize = () => { if (cv.current) { fit(dim.w, dim.h); cv.current.renderAll(); } };
@@ -90,7 +91,11 @@ export default function Editor({ space, initial, brand, defaults, stamp, signatu
     else if (e.t === "line") c.add(new m.Rect({ left: e.x, top: e.y, width: e.w, height: e.width || 1, fill: e.color }));
     else if (e.t === "qr") await addQr(fillText(e.value, f), e.x, e.y, e.size, e.value);
     else if (e.t === "logo") { if (brand.logo) await addImage(brand.logo, e.x, e.y, e.w, e.h, "logo"); else c.add(placeholder(m, e.x, e.y, e.w, e.h, "Logo")); }
-    else if (e.t === "photo") c.add(placeholder(m, e.x, e.y, e.w, e.h, "Photo"));
+    else if (e.t === "photo") {
+      let done = false;
+      if (f._photo) { try { await addImage(f._photo, e.x, e.y, e.w, e.h, "photo"); done = true; } catch { /* picture could not load */ } }
+      if (!done) c.add(placeholder(m, e.x, e.y, e.w, e.h, "Photo"));
+    }
   }
   function placeholder(m: FabricMod, x: number, y: number, w: number, h: number, label: string) {
     const r = new m.Rect({ width: w, height: h, fill: "#eef3f1", stroke: "#b8c8c2", strokeDashArray: [5, 4], strokeWidth: 1 });
@@ -115,6 +120,18 @@ export default function Editor({ space, initial, brand, defaults, stamp, signatu
     const built = t.build(brand);
     for (const e of built[0]) await addElement(e);
     quiet.current = false; cv.current.renderAll(); record(); setTab("design");
+  }
+  /** One ID card page per person, using the Staff ID card template. */
+  async function buildPeople(list: Person[]) {
+    const t = TEMPLATES.find((x) => x.id === "idcard")!; const sz = SIZES[t.size]; setSize(t.size); setDim({ w: sz.w, h: sz.h });
+    const out: string[] = [];
+    for (const p of list) {
+      quiet.current = true; cv.current.clear(); cv.current.backgroundColor = "#ffffff"; fit(sz.w, sz.h);
+      const f = { ...brandFields(brand), name: p.name, title: p.title, staff_id: p.staff_id, expiry: p.expiry, url: p.url, _photo: p.photo || "" } as Fields;
+      for (const e of t.build(brand)[0]) await addElement(e, f);
+      out.push(snap());
+    }
+    setPages(out); setPage(0); await load(out[0], sz.w, sz.h); quiet.current = false;
   }
   async function refill(f: Fields) {
     const all2 = { ...brandFields(brand), ...f };
