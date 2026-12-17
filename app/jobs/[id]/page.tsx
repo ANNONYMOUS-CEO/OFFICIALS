@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
+import ReportButton from "../../../components/ReportButton";
 import { typeLabel } from "../../../lib/jobs";
 
 export default function JobPage({ params }: { params: { id: string } }) {
@@ -41,6 +42,7 @@ export default function JobPage({ params }: { params: { id: string } }) {
           </form>
         )}
       <p role="alert">{note}</p>
+      <ReportButton kind="jobs" id={params.id} label="Report this job" />
       <nav><a href="/jobs">More jobs</a></nav>
     </div>
   );

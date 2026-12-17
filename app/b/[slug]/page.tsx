@@ -1,4 +1,5 @@
 "use client";
+import ReportButton from "../../../components/ReportButton";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { api } from "../../../lib/api";
@@ -8,7 +9,6 @@ export default function BusinessPage({ params }: { params: { slug: string } }) {
   const [b, setB] = useState<any>(null);
   const [qr, setQr] = useState("");
   const [error, setError] = useState("");
-  const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   useEffect(() => {
@@ -33,11 +33,6 @@ export default function BusinessPage({ params }: { params: { slug: string } }) {
       if (navigator.share) await navigator.share({ title: b.name, url: location.href });
       else { await navigator.clipboard.writeText(location.href); setNote("Link copied"); }
     } catch { /* cancelled */ }
-  }
-  async function report(e: React.FormEvent) {
-    e.preventDefault();
-    try { await api(`/b/${params.slug}/report`, "POST", { reason }); setNote("Thank you. We will look into it."); setReporting(false); setReason(""); }
-    catch (err) { setNote((err as Error).message); }
   }
 
   return (
@@ -68,9 +63,7 @@ export default function BusinessPage({ params }: { params: { slug: string } }) {
       </div>
       {qr && <img className="qr" src={qr} alt="QR code for this page" />}
       <p role="status">{note}</p>
-      {reporting
-        ? <form onSubmit={report}><label>What is wrong with this page?<textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} /></label><button>Send report</button></form>
-        : <button className="link" onClick={() => setReporting(true)}>Report this page</button>}
+      <ReportButton kind="b" id={params.slug} />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import ReportButton from "../../../components/ReportButton";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { api } from "../../../lib/api";
@@ -26,6 +27,7 @@ export default function PublicPage({ params }: { params: { username: string } })
       {p.phone && <p><a href={`tel:${p.phone}`}>{p.phone}</a></p>}
       {p.website && <p><a href={p.website} rel="noopener noreferrer">{p.website}</a></p>}
       <MessageBox path="/conversations" extra={{ username: params.username }} label="Send a message" />
+      <ReportButton kind="u" id={params.username} label="Report this person" />
       {qr && <img className="qr" src={qr} alt="QR code for this page" />}
     </div>
   );

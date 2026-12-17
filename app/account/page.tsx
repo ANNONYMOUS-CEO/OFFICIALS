@@ -31,7 +31,7 @@ const NEXT: Record<Type, { title: string; text: string; href: string; cta: strin
 };
 
 export default function Account() {
-  const [me, setMe] = useState<{ username: string; photo: string | null; account_type: Type; email_verified?: boolean; verification_required?: boolean; profile: { full_name?: string } } | null>(null);
+  const [me, setMe] = useState<{ username: string; photo: string | null; account_type: Type; email_verified?: boolean; verification_required?: boolean; is_admin?: boolean; profile: { full_name?: string } } | null>(null);
   useEffect(() => {
     try { if (!localStorage.getItem("token")) { location.replace("/login?next=/account"); return; } } catch { /* storage blocked */ }
     api("/me").then(setMe).catch(() => location.replace("/login?next=/account"));
@@ -68,6 +68,7 @@ export default function Account() {
       <div className="tiles">{mine.map(Tile)}</div>
       <h2>More</h2>
       <div className="tiles">{rest.map(Tile)}</div>
+      {me.is_admin && <p><a className="bt ghost sm" href="/admin">Review reports (admin)</a></p>}
     </div>
   );
 }
