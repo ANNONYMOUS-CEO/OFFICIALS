@@ -40,7 +40,11 @@ export default function Chat({ params }: { params: { id: string } }) {
   return (
     <>
       <h1>{title || "Chat"}</h1>
-      <nav><a href="/messages">All messages</a></nav>
+      <nav><a href="/messages">All messages</a>
+        {!blocked.blocked && <>
+          <button type="button" className="link" onClick={() => window.dispatchEvent(new CustomEvent("officials:call", { detail: { conv: params.id, kind: "audio", who: title } }))}>Voice call</button>
+          <button type="button" className="link" onClick={() => window.dispatchEvent(new CustomEvent("officials:call", { detail: { conv: params.id, kind: "video", who: title } }))}>Video call</button></>}
+      </nav>
       <div>
         {msgs.map((m) => (
           <div key={m.id} style={{ display: "flex", justifyContent: m.mine ? "flex-end" : "flex-start", margin: "6px 0" }}>
