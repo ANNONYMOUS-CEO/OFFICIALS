@@ -11,6 +11,8 @@ const LABEL: Record<Type, string> = { individual: "Individual", business: "Busin
 const TOOLS: { href: string; icon: string; title: string; desc: string; first: Type[] }[] = [
   { href: "/profile", icon: "user", title: "My profile", desc: "Photo, headline, contact and feed listing", first: ["individual"] },
   { href: "/cv", icon: "doc", title: "My CV", desc: "Build it once, print or send it", first: ["individual"] },
+  { href: "/portfolio", icon: "palette", title: "My portfolio", desc: "Show your best work on your public page", first: ["individual"] },
+  { href: "/vault", icon: "doc", title: "My vault", desc: "Certificates and papers, private to you", first: ["individual"] },
   { href: "/letters", icon: "mail", title: "Letters", desc: "Application, resignation and more", first: ["individual"] },
   { href: "/business", icon: "store", title: "Business pages", desc: "Your public page, items and QR code", first: ["business"] },
   { href: "/studio", icon: "palette", title: "Studio", desc: "Letters, invoices, ID cards, cards, flyers and logos", first: ["business", "company"] },

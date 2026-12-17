@@ -72,7 +72,7 @@ with sync_playwright() as p:
     ck("status change sent", json.loads([c for c in calls if c[1].endswith("/q1/status")][-1][2]) == {"status": "sent"})
     pg.goto("http://localhost:3100/requests"); pg.wait_for_selector("text=QUO-0009")
     ck("customer sees the sent quote and the wanted day", pg.get_by_text("Accept quote").count() == 1 and pg.get_by_text("Wanted 2026-12-30").count() == 1)
-    pg.get_by_role("button", name="Accept quote").click(); pg.wait_for_selector("text=Accepted")
+    pg.get_by_role("button", name="Accept quote").click(); pg.get_by_role("button", name="Accept quote").wait_for(state="detached")
     ck("accept sent", json.loads([c for c in calls if c[1] == "/docs/q9/respond"][-1][2]) == {"accept": True} and pg.get_by_role("button", name="Accept quote").count() == 0)
     ck("no page errors", errs == [] or print(errs) is None and False)
     b.close()

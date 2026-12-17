@@ -24,3 +24,5 @@ export function openData(dataUrl: string) {
   const url = URL.createObjectURL(new Blob([arr], { type })); window.open(url, "_blank"); setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 export const STATUS: Record<string, string> = { ok: "Valid", soon: "Expires soon", expired: "Expired", none: "No expiry" };
+
+export const PERSONAL_KINDS: [string, string][] = [["degree", "Degree or diploma"], ["certificate", "Certificate or training"], ["nysc", "NYSC certificate"], ["reference_letter", "Reference letter"], ["cv", "CV copy"], ["licence", "Licence or permit"], ["award", "Award"], ["other", "Other"]];

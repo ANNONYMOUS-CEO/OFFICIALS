@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { api } from "../../../lib/api";
 import MessageBox from "../../../components/MessageBox";
+import PortfolioGrid from "../../../components/PortfolioGrid";
 import VerifiedBadge from "../../../components/VerifiedBadge";
 
 export default function PublicPage({ params }: { params: { username: string } }) {
@@ -11,9 +12,11 @@ export default function PublicPage({ params }: { params: { username: string } })
   const [photo, setPhoto] = useState("");
   const [verified, setVerified] = useState(false);
   const [qr, setQr] = useState("");
+  const [works, setWorks] = useState<any[]>([]);
   const [error, setError] = useState("");
   useEffect(() => {
     api(`/u/${params.username}`).then((d) => { setP(d.profile); setPhoto(d.photo || ""); setVerified(!!d.verified); }).catch((e) => setError(e.message));
+    api(`/u/${params.username}/portfolio`).then((r) => setWorks(Array.isArray(r) ? r : [])).catch(() => setWorks([]));
     QRCode.toDataURL(location.href, { width: 240 }).then(setQr);
   }, [params.username]);
   if (error) return <p>{error}</p>;
@@ -28,6 +31,7 @@ export default function PublicPage({ params }: { params: { username: string } })
       {p.location && <p>Location: {p.location}</p>}
       {p.phone && <p><a href={`tel:${p.phone}`}>{p.phone}</a></p>}
       {p.website && <p><a href={p.website} rel="noopener noreferrer">{p.website}</a></p>}
+      <PortfolioGrid items={works} />
       <MessageBox path="/conversations" extra={{ username: params.username }} label="Send a message" />
       <ReportButton kind="u" id={params.username} label="Report this person" />
       {qr && <img className="qr" src={qr} alt="QR code for this page" />}
