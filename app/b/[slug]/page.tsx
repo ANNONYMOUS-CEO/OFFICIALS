@@ -7,6 +7,7 @@ import Reviews from "../../../components/Reviews";
 import VerifiedBadge from "../../../components/VerifiedBadge";
 import RequestWork from "../../../components/RequestWork";
 import Stars from "../../../components/Stars";
+import FollowAnnounce from "../../../components/FollowAnnounce";
 import MessageBox from "../../../components/MessageBox";
 
 export default function BusinessPage({ params }: { params: { slug: string } }) {
@@ -55,6 +56,7 @@ export default function BusinessPage({ params }: { params: { slug: string } }) {
         <button type="button" onClick={share}>Share</button>
       </p>
       <p>{socials.filter(([, u]) => u).map(([n, u]) => <a key={n} href={u} rel="noopener noreferrer" style={{ marginRight: 12 }}>{n}</a>)}</p>
+      <FollowAnnounce slug={params.slug} />
       <RequestWork slug={params.slug} name={b.name} />
       <MessageBox path={`/b/${params.slug}/message`} label="Message this business" />
       {b.items.length > 0 && <h2>Products and services</h2>}

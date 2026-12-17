@@ -53,7 +53,7 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="Request work").click()
     pg.get_by_label("What do you need done?").fill("Fix my kitchen sink")
     pg.get_by_role("button", name="Send request").click(); pg.wait_for_selector("text=Sent to Ada Shop")
-    ck("request posted with text", json.loads([c for c in calls if c[1] == "/b/ada-shop/requests" and c[0] == "POST"][-1][2]) == {"text": "Fix my kitchen sink"})
+    ck("request posted with text", json.loads([c for c in calls if c[1] == "/b/ada-shop/requests" and c[0] == "POST"][-1][2]) == {"text": "Fix my kitchen sink", "when": None})
     pg.goto("http://localhost:3100/requests"); pg.wait_for_selector("text=My requests")
     ck("my requests lists the done job with review link", pg.get_by_role("link", name="Leave a review").count() == 1)
     pg.goto("http://localhost:3100/business/ada-shop"); pg.wait_for_selector("text=Work requests")

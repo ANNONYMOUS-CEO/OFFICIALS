@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
+import RequestDocs from "../../components/RequestDocs";
 
-type Row = { id: string; slug: string; business: string; text: string; status: string; at: string };
+type Row = { id: string; when?: string | null; slug: string; business: string; text: string; status: string; at: string };
 const LABEL: Record<string, string> = { pending: "Waiting", accepted: "Accepted", declined: "Declined", done: "Done", cancelled: "Cancelled" };
 
 export default function Requests() {
@@ -26,7 +27,8 @@ export default function Requests() {
       {rows.map((r) => (
         <div className="card" key={r.id} style={{ marginBottom: ".8rem" }}>
           <p style={{ margin: 0 }}><a href={`/b/${r.slug}`}><b>{r.business}</b></a> <span className="badge">{LABEL[r.status] || r.status}</span></p>
-          <p style={{ margin: ".4rem 0", whiteSpace: "pre-wrap" }}>{r.text}</p>
+          <p style={{ margin: ".4rem 0", whiteSpace: "pre-wrap" }}>{r.text}{r.when && <span className="badge">Wanted {r.when}</span>}</p>
+          <RequestDocs rid={r.id} />
           {r.status === "done" && <a className="bt sm" href={`/b/${r.slug}#reviews`}>Leave a review</a>}
           {(r.status === "pending" || r.status === "accepted") && <button type="button" className="bt ghost sm" onClick={() => cancel(r.id)}>Cancel request</button>}
         </div>

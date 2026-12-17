@@ -1,5 +1,6 @@
 "use client";
 import BusinessRequests from "../../../components/BusinessRequests";
+import AnnounceComposer from "../../../components/AnnounceComposer";
 import GetVerified from "../../../components/GetVerified";
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
@@ -48,7 +49,7 @@ export default function EditBusiness({ params }: { params: { slug: string } }) {
     <>
     <form onSubmit={save}>
       <h1>Edit {b.name}</h1>
-      <nav><a href="/business">All pages</a><a href={`/b/${params.slug}`}>View public page</a></nav>
+      <nav><a href="/business">All pages</a><a href={`/business/${params.slug}/docs`}>Quotes and invoices</a><a href={`/b/${params.slug}`}>View public page</a></nav>
       <p className="muted">Everything on this page is public.</p>
       {b.logo && <img className="logo" src={b.logo} alt="Your logo" />}
       <label>Logo<input type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; if (f) set("logo", await squarePhoto(f, 200)); }} /></label>
@@ -84,6 +85,7 @@ export default function EditBusiness({ params }: { params: { slug: string } }) {
       <button type="button" className="link" onClick={remove}>Delete this page</button>
     </form>
     <BusinessRequests slug={params.slug} />
+    <AnnounceComposer slug={params.slug} />
     <GetVerified kind="b" refId={params.slug} verified={!!b.verified} />
     </>
   );
