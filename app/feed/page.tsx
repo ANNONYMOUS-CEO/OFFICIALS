@@ -102,6 +102,21 @@ export default function Feed() {
 
   return (
     <div className="wide">
+      <section className="hero compact">
+        <h1>Find anyone. Hire anyone. <em>Run everything.</em></h1>
+        <p>Trusted professionals, businesses and jobs near you, plus the tools to run your own profile, shop or company.</p>
+        <form className="sbox" role="search" onSubmit={(e) => { e.preventDefault(); setQ(typed.trim()); }}>
+          <Icon name="search" />
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={mode === "cv" ? "Search CVs and skills" : mode === "business" ? "Search shops and products" : "Search services"} aria-label="Search" enterKeyHint="search" />
+          {canSpeak && <button type="button" className={`ib ${listening ? "live" : ""}`} onClick={listen} aria-label="Search by voice"><Icon name="mic" /></button>}
+        </form>
+        <div className="hero-cta">
+          {signedIn
+            ? <a className="bt white" href="/account">Go to my account <Icon name="arrow" className="" /></a>
+            : <><a className="bt gold" href="/register">Create free account</a><a className="bt" href="/login" style={{ background: "rgba(255,255,255,.16)" }}>Sign in</a></>}
+        </div>
+      </section>
+
       <div className="seg" role="tablist" aria-label="What are you looking for?">
         <span className="pill" style={{ transform: `translateX(${idx * 100}%)` }} aria-hidden="true" />
         {MODES.map(([k, label, sub, icon]) => (
@@ -113,11 +128,6 @@ export default function Feed() {
       <WhereBar w={w} />
 
       <div className="bar">
-        <form className="sbox" role="search" onSubmit={(e) => { e.preventDefault(); setQ(typed.trim()); }}>
-          <Icon name="search" />
-          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={mode === "cv" ? "Search skill or job: accountant, designer" : mode === "business" ? "Search rice, laptop, furniture" : "Search plumber, mechanic, therapist"} aria-label="Search" enterKeyHint="search" />
-          {canSpeak && <button type="button" className={`ib ${listening ? "live" : ""}`} onClick={listen} aria-label="Search by voice"><Icon name="mic" /></button>}
-        </form>
         <button type="button" className="bt ghost" aria-expanded={showF} onClick={() => setShowF(!showF)}>Filters{nf ? ` (${nf})` : ""}</button>
       </div>
 
