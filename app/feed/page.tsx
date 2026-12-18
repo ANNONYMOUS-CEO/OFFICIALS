@@ -128,7 +128,7 @@ export default function Feed() {
       <WhereBar w={w} />
 
       <div className="bar">
-        <button type="button" className="bt ghost" aria-expanded={showF} onClick={() => setShowF(!showF)}>Filters{nf ? ` (${nf})` : ""}</button>
+        <button type="button" className="bt ghost sm" aria-expanded={showF} onClick={() => setShowF(!showF)}>Filters{nf ? ` (${nf})` : ""}</button>
       </div>
 
       {showF && (

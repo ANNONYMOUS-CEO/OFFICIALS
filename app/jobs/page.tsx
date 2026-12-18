@@ -1,5 +1,6 @@
 "use client";
 import VerifiedBadge from "../../components/VerifiedBadge";
+import Icon from "../../components/Icon";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { JOB_TYPES, typeLabel } from "../../lib/jobs";
@@ -46,8 +47,9 @@ export default function Jobs() {
       </div>
       <form onSubmit={(e) => { e.preventDefault(); run(); }} className="card">
         <div className="sbox" style={{ maxWidth: "none", boxShadow: "none", border: "1px solid #d9d4c7" }}>
+          <Icon name="search" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Driver, accountant, cleaner" aria-label="What job are you looking for?" />
-          {canVoice && <button type="button" className={`ib ${listening ? "live" : ""}`} onClick={speak} disabled={listening} aria-label="Search by voice">{listening ? "…" : "Speak"}</button>}
+          {canVoice && <button type="button" className={`ib ${listening ? "live" : ""}`} onClick={speak} disabled={listening} aria-label="Search by voice"><Icon name="mic" /></button>}
         </div>
         <div className="fgrid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(10rem,1fr))", margin: ".5rem 0" }}>
           <label>City or state<input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Abuja" /></label>
