@@ -25,10 +25,12 @@ export const GOALS: { id: Goal; title: string; text: string; icon: string; steps
     steps: [
       { title: "Browse people", text: "Open the feed on Find talent and read CVs.", href: "/?mode=cv" },
       { title: "Call or message", text: "Open a CV, then call or message the person.", href: "/?mode=cv" },
-      { title: "Post a job", text: "Needs a company account. Set it up if you have none.", href: "/company" },
+      { title: "Post a job", text: "Say what you need. People apply with their CV and you choose.", href: "/jobs/new" },
     ],
     tools: [
       { href: "/?mode=cv", icon: "search", title: "Browse CVs", desc: "People looking for work" },
+      { href: "/jobs/new", icon: "plus", title: "Post a job", desc: "Say what you need, people apply" },
+      { href: "/jobs/mine", icon: "briefcase", title: "Jobs I posted", desc: "See applicants and choose" },
       { href: "/saved", icon: "bookmark", title: "Saved", desc: "People and pages you bookmarked" },
       { href: "/company", icon: "building", title: "Company and jobs", desc: "Team, letters, job posts" },
       { href: "/messages", icon: "chat", title: "Messages", desc: "Chats with candidates" },
