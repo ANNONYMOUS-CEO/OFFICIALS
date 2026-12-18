@@ -27,7 +27,7 @@ export default function Register() {
       const { token } = await api("/register", "POST", { ...form, account_type: type });
       localStorage.setItem("token", token);
       const chosen = TYPES.find((t) => t.value === type)!;
-      location.href = safeNext(new URLSearchParams(location.search).get("next"), chosen.next);
+      const nx = new URLSearchParams(location.search).get("next"); location.href = nx ? safeNext(nx, chosen.next) : "/welcome?go=" + encodeURIComponent(chosen.next);
     } catch (err) { setError((err as Error).message); setBusy(false); }
   }
 

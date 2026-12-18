@@ -95,7 +95,7 @@ with sync_playwright() as p:
         pg.fill("input[autocomplete=name]","Zed Ltd Admin"); pg.fill("input[autocomplete=username]","Zed Admin!"); 
         ck(f"{label}: username auto-cleaned",pg.input_value("input[autocomplete=username]")=="zedadmin")
         pg.fill("input[type=email]","z@z.co"); pg.fill("input[autocomplete=new-password]","password1"); pg.screenshot(path=f"register2_{label}.png")
-        pg.get_by_role("button",name="Create account").click(); pg.wait_for_url("**/company/new",timeout=8000)
+        pg.get_by_role("button",name="Create account").click(); pg.wait_for_url("**/welcome?go=%2Fcompany%2Fnew",timeout=8000); pg.get_by_role("button",name="Skip for now").click(); pg.wait_for_url("**/company/new",timeout=8000)
         body=[l for l in log if l[1]=="/register"][-1][3]; d=json.loads(body)
         ck(f"{label}: register sends account_type=company + full_name",d["account_type"]=="company" and d["full_name"]=="Zed Ltd Admin")
         ctx.close()

@@ -36,6 +36,6 @@ with sync_playwright() as p:
     ck("saved page lists items", pg.locator(".fcard").count()==1 and pg.get_by_text("Cleaner").count()==1)
     pg.get_by_role("button",name="Remove from saved").click(); pg.wait_for_selector("text=Nothing saved yet")
     ck("remove updates list to empty state", pg.locator(".fcard").count()==0)
-    pg.goto("http://localhost:3100/account"); pg.wait_for_selector(".tl"); ck("account tile", pg.get_by_role("link",name="Saved").count()>=1)
+    pg.goto("http://localhost:3100/account"); pg.wait_for_selector(".tl"); pg.locator("details.more summary").click(); ck("account tile", pg.get_by_role("link",name="Saved").count()>=1)
     b.close()
 print("SAVE UI OK")
