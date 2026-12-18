@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { api } from "../../../lib/api";
 import { timeAgo } from "../../../lib/feed";
 import MessageBox from "../../../components/MessageBox";
+import { socialLinks } from "../../../lib/social";
 import ReportButton from "../../../components/ReportButton";
 import Stars from "../../../components/Stars";
 import VerifiedBadge from "../../../components/VerifiedBadge";
@@ -11,7 +12,7 @@ import Icon from "../../../components/Icon";
 
 const HOW: Record<string, string> = { walk_in: "You walk in", comes_to_you: "They come to you", online: "Online" };
 const src = (s: string) => (s.startsWith("http") ? s : process.env.NEXT_PUBLIC_API_URL + s);
-const social = (s: any) => [["Instagram", s.instagram && `https://instagram.com/${s.instagram}`], ["Facebook", s.facebook && `https://facebook.com/${s.facebook}`], ["TikTok", s.tiktok && `https://tiktok.com/@${s.tiktok}`], ["X", s.x && `https://x.com/${s.x}`], ["Website", s.website]].filter((x) => x[1]) as [string, string][];
+const social = (s: any) => socialLinks(s);
 
 export default function Listing() {
   const { id } = useParams() as { id: string };
@@ -71,7 +72,7 @@ export default function Listing() {
           <a className="bt ghost" href={s.page}>View {s.kind === "business" ? "business page" : "profile"}</a>
         </div>
         {!d.mine && <MessageBox path={s.kind === "business" ? `/b/${s.slug}/message` : "/conversations"} extra={s.kind === "business" ? {} : { username: s.username }} label={d.type === "service" ? "Request this service" : "Message the seller"} />}
-        <ReportButton kind={s.kind === "business" ? "b" : "u"} id={s.kind === "business" ? s.slug : s.username} label="Report" />
+        {!d.mine && <ReportButton kind="l" id={d.id} label="Report this listing" />}
       </div>
 
       <div className="card" id="comments" style={{ marginTop: ".8rem" }}>

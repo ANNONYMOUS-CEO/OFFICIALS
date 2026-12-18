@@ -9,7 +9,7 @@ export default function SellerListings({ path, title = "Listings" }: { path: str
   if (!rows.length) return null;
   return (
     <section style={{ marginTop: "1rem" }} aria-label={title}>
-      <h2>{title}</h2>
+      {title && <h2>{title}</h2>}
       <div className="fgrid">
         {rows.map((m) => (
           <article className="lc" key={m.id}>

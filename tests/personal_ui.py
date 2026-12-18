@@ -37,7 +37,7 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="Save", exact=True).click(); pg.wait_for_selector("text=Shop website")
     body = json.loads([c for c in calls if c[0] == "POST" and c[1] == "/me/portfolio"][-1][2])
     ck("piece saved with a shrunken picture and public by default", body["title"] == "Shop website" and body["year"] == "2024" and len(body["images"]) == 1 and body["images"][0].startswith("data:image/jpeg") and body["public"] is True)
-    pg.goto("http://localhost:3100/u/ada"); pg.wait_for_selector("text=Portfolio")
+    pg.goto("http://localhost:3100/u/ada"); pg.wait_for_selector(".ptabs"); pg.get_by_role("tab",name="Portfolio (1)").click(); pg.wait_for_selector("text=Shop website")
     ck("public page shows the portfolio with a safe link", pg.get_by_text("Shop website").count() == 1 and pg.get_by_role("link", name="View the work").get_attribute("rel") == "noreferrer nofollow")
     pg.goto("http://localhost:3100/vault"); pg.wait_for_selector("text=Needs attention")
     ck("vault warns about the expiring licence", pg.get_by_text("expires in 12 days").count() == 1)

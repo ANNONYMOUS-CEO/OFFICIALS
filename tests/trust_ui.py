@@ -1,3 +1,4 @@
+import re
 """Browser test for verified badges, work requests and the admin queue (API mocked)."""
 import json, sys
 from urllib.parse import urlparse
@@ -48,7 +49,7 @@ with sync_playwright() as p:
     ck("job list shows verified company", pg.get_by_text("Verified").count() == 1)
     pg.goto("http://localhost:3100/b/ada-shop"); pg.wait_for_selector("h1")
     ck("business page badge and jobs done", pg.locator("h1").get_by_text("Verified").count() == 1 and pg.get_by_text("3 jobs done through Officials").count() == 1)
-    pg.wait_for_selector("text=Great")
+    pg.get_by_role("tab", name=re.compile("Reviews")).click(); pg.wait_for_selector("text=Great")
     ck("review marked verified job only where true", pg.get_by_text("Verified job").count() == 1)
     pg.get_by_role("button", name="Request work").click()
     pg.get_by_label("What do you need done?").fill("Fix my kitchen sink")
