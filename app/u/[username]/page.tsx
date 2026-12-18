@@ -6,6 +6,7 @@ import QRCode from "qrcode";
 import { api } from "../../../lib/api";
 import MessageBox from "../../../components/MessageBox";
 import PortfolioGrid from "../../../components/PortfolioGrid";
+import SellerListings from "../../../components/SellerListings";
 import VerifiedBadge from "../../../components/VerifiedBadge";
 
 export default function PublicPage() {
@@ -33,6 +34,8 @@ export default function PublicPage() {
       {p.location && <p>Location: {p.location}</p>}
       {p.phone && <p><a href={`tel:${p.phone}`}>{p.phone}</a></p>}
       {p.website && <p><a href={p.website} rel="noopener noreferrer">{p.website}</a></p>}
+      <p><a className="bt sm" href={`/cv/${params.username}`}>View CV</a></p>
+      <SellerListings path={`/u/${params.username}/listings`} title="Products and services" />
       <PortfolioGrid items={works} />
       <MessageBox path="/conversations" extra={{ username: params.username }} label="Send a message" />
       <ReportButton kind="u" id={params.username} label="Report this person" />

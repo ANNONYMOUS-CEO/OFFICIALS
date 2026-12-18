@@ -1,4 +1,5 @@
 "use client";
+import SellerListings from "../../../components/SellerListings";
 import { useParams } from "next/navigation";
 import ReportButton from "../../../components/ReportButton";
 import { useEffect, useState } from "react";
@@ -61,6 +62,7 @@ export default function BusinessPage() {
       <FollowAnnounce slug={params.slug} />
       <RequestWork slug={params.slug} name={b.name} />
       <MessageBox path={`/b/${params.slug}/message`} label="Message this business" />
+      <SellerListings path={`/b/${params.slug}/listings`} title="Listings" />
       {b.items.length > 0 && <h2>Products and services</h2>}
       <div className="grid">
         {b.items.map((it: any, i: number) => (

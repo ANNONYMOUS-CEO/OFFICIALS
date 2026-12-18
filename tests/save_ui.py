@@ -10,7 +10,7 @@ def route(r):
     if q.method=="OPTIONS": return r.fulfill(status=204,headers=H)
     calls.append((q.method,u.path,q.post_data))
     def out(b,s=200): r.fulfill(status=s,headers=H,content_type="application/json",body=json.dumps(b))
-    if u.path=="/feed": return out({"items":FEED,"total":2,"next":None})
+    if u.path in ("/feed","/discover"): return out({"items":FEED,"total":2,"next":None})
     if u.path=="/saves" and q.method=="GET": return out(saved)
     if u.path=="/saves":
         if fail[0]: return out({"detail":"Your saved list is full. Remove some first."},409)

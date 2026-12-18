@@ -10,7 +10,7 @@ def route(r):
     def out(b,s=200): r.fulfill(status=s,headers=H,content_type="application/json",body=json.dumps(b))
     if u.path=="/me" and q.method=="DELETE": return out({"detail":"That password is not right"},403) if st["bad"] else out({"ok":True})
     if u.path=="/me": return out({"username":"ada","photo":None,"account_type":"individual","profile":{"full_name":"Ada"},"email_verified":True,"verification_required":False})
-    if u.path=="/feed": return out({"items":[],"total":0,"next":None})
+    if u.path in ("/feed","/discover"): return out({"items":[],"total":0,"next":None})
     if u.path=="/notifications/count": return out({"notifications":0,"messages":0})
     out({"ok":True})
 def ck(n,c):

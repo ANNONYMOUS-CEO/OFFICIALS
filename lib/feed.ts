@@ -1,14 +1,14 @@
 export type FeedItem = {
-  kind: "business" | "person" | "job"; id: string; title: string; subtitle: string; text: string;
+  kind: "business" | "person" | "job" | "cv" | "listing"; id: string; like_kind?: "business" | "person" | "listing"; price?: string; type?: string; modes?: string[]; skills?: string[]; has_pdf?: boolean; has_jpg?: boolean; comments?: number; jobs?: number; title: string; subtitle: string; text: string;
   place: string; image: string | null; likes: number; views: number; liked: boolean; saved?: boolean; rating?: number | null; rating_count?: number; verified?: boolean; jobs_done?: number;
   distance_km: number | null; posted: string;
 };
 
-export const KIND_LABEL = { business: "Business", person: "Professional", job: "Job" } as const;
+export const KIND_LABEL = { business: "Business", person: "Professional", job: "Job", cv: "CV", listing: "Listing" } as const;
 
 export function pathFor(item: Pick<FeedItem, "kind" | "id">): string {
   const id = encodeURIComponent(item.id);
-  return item.kind === "business" ? `/b/${id}` : item.kind === "person" ? `/u/${id}` : `/jobs/${id}`;
+  return item.kind === "business" ? `/b/${id}` : item.kind === "person" ? `/u/${id}` : item.kind === "cv" ? `/cv/${id}` : item.kind === "listing" ? `/listing/${id}` : `/jobs/${id}`;
 }
 
 export function timeAgo(iso: string): string {

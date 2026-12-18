@@ -2,11 +2,11 @@ import json, re, sys
 from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright
 H={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"*","Access-Control-Allow-Methods":"*"}
-KINDS=["business","person","job"]
+KINDS=["business"]
 ALL=[]
 for n in range(20):
-    k=KINDS[n%3]
-    ALL.append({"kind":k,"id":f"id{n}","title":["Ada Plumbing Works","Bola Obi","Site Supervisor"][n%3]+f" {n}","subtitle":["plumber","Civil engineer","Acme Ltd · full-time · ₦250k"][n%3],
+    k=KINDS[0]
+    ALL.append({"kind":k,"id":f"id{n}","title":"Ada Plumbing Works"+f" {n}","subtitle":"plumber",
       "text":"Reliable service across Abuja with fast response and fair prices. Call or message to book today.","place":"Abuja, FCT","image":None,"likes":n%5,"views":n,"liked":False,"distance_km":(2.5 if n==0 else None),"posted":"2026-12-16T10:00:00+00:00"})
 log=[]
 def route(r):
@@ -14,9 +14,9 @@ def route(r):
     if q.method=="OPTIONS": return r.fulfill(status=204,headers=H)
     log.append((q.method,u.path,{k:v[0] for k,v in qs.items()},q.post_data))
     def ok(b,s=200): r.fulfill(status=s,headers=H,content_type="application/json",body=json.dumps(b))
-    if u.path=="/feed":
+    if u.path in ("/feed","/discover"):
         kind=qs.get("kind",["all"])[0]; text=qs.get("q",[""])[0].lower(); skip=int(qs.get("skip",["0"])[0]); lim=int(qs.get("limit",["12"])[0])
-        rows=[i for i in ALL if kind in("all",i["kind"]) and (not text or text in i["title"].lower())]
+        rows=[i for i in ALL if True and (not text or text in i["title"].lower())]
         return ok({"items":rows[skip:skip+lim],"total":len(rows),"next":skip+lim if skip+lim<len(rows) else None})
     if u.path=="/feed/like": return ok({"liked":True,"likes":9})
     if u.path=="/register": return ok({"token":"tok"})
@@ -32,7 +32,7 @@ def ck(name,c):
 with sync_playwright() as p:
     b=p.chromium.launch()
     for label,vp in (("mobile",{"width":390,"height":844}),("desktop",{"width":1280,"height":820})):
-        ctx=b.new_context(viewport=vp,device_scale_factor=1 if label=="desktop" else 2); pg=ctx.new_page(); pg.route("http://localhost:8000/**",route)
+        ctx=b.new_context(viewport=vp,device_scale_factor=1 if label=="desktop" else 2); ctx.add_init_script("localStorage.setItem('officials_mode','business')"); pg=ctx.new_page(); pg.route("http://localhost:8000/**",route)
         errs=[]; pg.on("pageerror",lambda e:errs.append(str(e)))
         pg.goto("http://localhost:3100/"); pg.wait_for_selector(".fcard"); pg.wait_for_timeout(500)
         pg.screenshot(path=f"feed_{label}.png")
@@ -45,16 +45,12 @@ with sync_playwright() as p:
             # infinite scroll
             pg.evaluate("window.scrollTo(0,document.body.scrollHeight)"); pg.wait_for_timeout(1200)
             ck("infinite scroll loaded the rest (20)",pg.locator(".fcard").count()==20)
-            ck("second page asked skip=12",any(l[1]=="/feed" and l[2].get("skip")=="12" for l in log))
-            seeds={l[2].get("seed") for l in log if l[1]=="/feed"}; ck("one seed per visit",len(seeds)==1 and len(list(seeds)[0])>=6)
-            # chips
-            pg.evaluate("window.scrollTo(0,0)"); pg.get_by_role("tab",name="Jobs").click(); pg.wait_for_timeout(700)
-            ck("Jobs chip filters",pg.locator(".kind.job").count()==pg.locator(".fcard").count()>0)
-            pg.get_by_role("tab",name="All").click(); pg.wait_for_timeout(500)
+            ck("second page asked skip=12",any(l[1]=="/discover" and l[2].get("skip")=="12" for l in log))
+            seeds={l[2].get("seed") for l in log if l[1]=="/discover"}; ck("one seed per visit",len(seeds)==1 and len(list(seeds)[0])>=6)
             # search
-            pg.get_by_label("Search",exact=True).fill("bola"); pg.wait_for_timeout(1000)
-            ck("typing searches (debounced)",pg.locator(".fcard").count()>0 and all("Bola" in t for t in pg.locator(".ftitle").all_inner_texts()))
-            ck("q sent to API",any(l[2].get("q")=="bola" for l in log if l[1]=="/feed"))
+            pg.get_by_label("Search",exact=True).fill("works 1"); pg.wait_for_timeout(1000)
+            ck("typing searches (debounced)",pg.locator(".fcard").count()>0 and all("Works 1" in t for t in pg.locator(".ftitle").all_inner_texts()))
+            ck("q sent to API",any(l[2].get("q")=="works 1" for l in log if l[1]=="/discover"))
             pg.get_by_label("Search",exact=True).fill("zzzz"); pg.wait_for_timeout(900)
             ck("empty state",pg.get_by_text("Nothing found").count()==1)
             pg.get_by_label("Search",exact=True).fill(""); pg.wait_for_timeout(800)
@@ -67,7 +63,7 @@ with sync_playwright() as p:
             ck("wrong password message",pg.locator(".err").inner_text()=="Wrong email or password")
             pg.fill("input[name=password]","goodpass1"); pg.get_by_role("button",name="Sign in").click(); pg.wait_for_url("http://localhost:3100/",timeout=8000)
             pg.wait_for_selector(".fcard"); ck("login returns to feed via ?next=/",pg.locator(".fcard").count()>0)
-            ck("signed-in hero says Go to my account",pg.get_by_text("Go to my account").count()==1)
+            ck("signed-in footer offers Switch my CV on",pg.get_by_text("Switch my CV on").count()==1)
             pg.get_by_role("button",name="Like").first.click(); pg.wait_for_timeout(500)
             ck("like posts kind+id",any(l[1]=="/feed/like" and json.loads(l[3])=={"kind":"business","id":"id0"} for l in log))
             ck("like count updated from server (9)",pg.locator(".fact.liked").first.inner_text().strip()=="9")

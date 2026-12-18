@@ -31,7 +31,7 @@ def route(r):
     if P == "/admin/reports": return out([])
     if P == "/businesses/mine": return out([{"slug": "ada-shop", "name": "Ada Shop", "verified": False}])
     if P == "/jobs": return out([{"id": "j1", "title": "Cleaner", "description": "Clean", "status": "open", "company_name": "Acme Ltd", "company_verified": True, "city": "Abuja", "state": "FCT", "type": "gig", "pay": "1", "created": "2026-12-17T08:00:00+00:00"}])
-    if P == "/feed": return out({"items": [{"kind": "business", "id": "ada-shop", "title": "Ada Shop", "subtitle": "Plumber", "text": "Pipes", "place": "Abuja", "image": None, "likes": 0, "views": 1, "liked": False, "saved": False, "distance_km": None, "posted": "2026-12-17T08:00:00+00:00", "verified": True},
+    if P in ("/feed","/discover"): return out({"items": [{"kind": "business", "id": "ada-shop", "title": "Ada Shop", "subtitle": "Plumber", "text": "Pipes", "place": "Abuja", "image": None, "likes": 0, "views": 1, "liked": False, "saved": False, "distance_km": None, "posted": "2026-12-17T08:00:00+00:00", "verified": True},
                                           {"kind": "person", "id": "bola", "title": "Bola", "subtitle": "Welder", "text": "x", "place": "", "image": None, "likes": 0, "views": 1, "liked": False, "saved": False, "distance_km": None, "posted": "2026-12-17T08:00:00+00:00", "verified": False}], "total": 2, "next": None})
     if P == "/me": return out({"username": "ada", "photo": None, "account_type": "individual", "profile": {"full_name": "Ada"}, "email_verified": True, "verification_required": False, "verified": False})
     if P == "/spaces": return out({"spaces": [], "default": "personal"})

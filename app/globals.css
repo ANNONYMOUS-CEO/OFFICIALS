@@ -235,3 +235,43 @@ main a:not(.btn):not(.bt):not(.tl):not(.fmain):not(.fgo){color:var(--seal)}
 .doc h2{margin-top:1.6rem}
 .doc p,.doc li{line-height:1.6}
 .draft{background:var(--gold-soft);border:1px solid var(--gold);border-radius:12px;padding:.7rem .9rem;font-size:.9rem}
+
+/* ---- Discover feed: switch, location bar, cards ---- */
+.seg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);background:#e9ede8;border-radius:99px;padding:4px;margin:1rem 0 .4rem;box-shadow:inset 0 1px 2px rgba(16,35,30,.08)}
+.seg .pill{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);border-radius:99px;background:var(--seal);box-shadow:0 6px 14px -6px rgba(15,107,86,.7);transition:transform .25s cubic-bezier(.4,.1,.2,1)}
+.seg button{position:relative;z-index:1;margin:0;background:none;border:0;color:var(--ink-2);font-weight:700;font-size:.95rem;padding:.7rem .3rem;border-radius:99px;display:flex;flex-direction:column;align-items:center;gap:.1rem;cursor:pointer;line-height:1.15}
+.seg button small{font-weight:500;font-size:.72rem;opacity:.85}
+.seg button[aria-selected=true]{color:#fff}
+.seg svg{width:18px;height:18px}
+.modehelp{color:var(--muted);font-size:.9rem;margin:.2rem .3rem .6rem}
+.wherebar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .8rem;background:var(--gold-soft);border:1px solid #ecd9a2;border-radius:16px;padding:.6rem .9rem;margin:.4rem 0 .6rem}
+.wherebar b{font-size:1rem}
+.wherebar .sub{color:#6b5412;font-size:.82rem}
+.wherebar .acts{margin-left:auto;display:flex;gap:.4rem;flex-wrap:wrap}
+.bar{display:flex;gap:.5rem;align-items:center;margin:.4rem 0}
+.bar .sbox{flex:1;max-width:none;box-shadow:0 1px 2px rgba(16,35,30,.08);border:1.5px solid var(--line)}
+.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:1rem;margin:.5rem 0;display:grid;gap:.7rem;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.panel label{margin:0;font-size:.82rem;font-weight:600;color:var(--ink-2)}
+.panel input,.panel select{margin-top:.25rem}
+.cvc{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);overflow:hidden;text-decoration:none;color:inherit;transition:transform .18s,box-shadow .18s}
+.cvc:hover{transform:translateY(-3px);box-shadow:0 2px 4px rgba(16,35,30,.06),0 18px 34px -14px rgba(16,35,30,.28)}
+.cvc .head{display:flex;gap:.85rem;align-items:center;padding:1.1rem 1.1rem .3rem}
+.cvc .face{width:68px;height:68px;border-radius:50%;object-fit:cover;flex:none;background:var(--seal-soft);display:grid;place-items:center;font-family:var(--font-display);font-weight:700;font-size:1.6rem;color:var(--seal-deep)}
+.cvc .body{padding:.2rem 1.1rem .6rem;flex:1}
+.tags{display:flex;flex-wrap:wrap;gap:.35rem;margin:.6rem 0 0}
+.tag{background:var(--seal-soft);color:var(--seal-deep);border-radius:99px;font-size:.78rem;font-weight:600;padding:.15rem .6rem}
+.tag.gold{background:var(--gold-soft);color:#7a5a0c}
+.cvc .foot{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.7rem 1.1rem;border-top:1px solid var(--line)}
+.lc{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);overflow:hidden}
+.lc .pic{aspect-ratio:3/2;background:var(--seal-soft);display:block;width:100%;object-fit:cover}
+.lc .info{padding:.8rem 1rem;flex:1;text-decoration:none;color:inherit;display:block}
+.price{font-family:var(--font-display);font-weight:700;font-size:1.15rem;color:var(--seal-deep)}
+.gal{display:grid;gap:.5rem}
+.gal .big{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:18px;background:var(--seal-soft)}
+.gal .thumbs{display:flex;gap:.5rem;overflow-x:auto}
+.gal .thumbs img{width:76px;height:56px;object-fit:cover;border-radius:10px;border:2px solid transparent;cursor:pointer}
+.gal .thumbs img.on{border-color:var(--seal)}
+.sellerbox{display:flex;gap:.8rem;align-items:center}
+.links{display:flex;flex-wrap:wrap;gap:.5rem;margin:.7rem 0}
+.cvpaper{background:#fff;border:1px solid var(--line);border-radius:18px;padding:1.4rem;box-shadow:var(--shadow)}
+.cmt{border-top:1px solid var(--line);padding:.7rem 0}

@@ -19,7 +19,7 @@ def route(r):
         if q.method=="DELETE": st["mine"]=None; return out({"ok":True})
         return out(reviews())
     if u.path=="/b/ada-shop": return out({"slug":"ada-shop","name":"Ada Shop","category":"Plumber","description":"We fix pipes","items":[],"city":"Abuja","state":"","rating_avg":4.0,"rating_count":1})
-    if u.path=="/feed": return out({"items":[{"kind":"business","id":"ada-shop","title":"Ada Shop","subtitle":"Plumber","text":"x","place":"Abuja","image":None,"likes":0,"views":0,"liked":False,"saved":False,"distance_km":None,"posted":"2026-12-17T08:00:00+00:00","rating":4.5,"rating_count":12}],"total":1,"next":None})
+    if u.path in ("/feed","/discover"): return out({"items":[{"kind":"business","id":"ada-shop","title":"Ada Shop","subtitle":"Plumber","text":"x","place":"Abuja","image":None,"likes":0,"views":0,"liked":False,"saved":False,"distance_km":None,"posted":"2026-12-17T08:00:00+00:00","rating":4.5,"rating_count":12}],"total":1,"next":None})
     if u.path=="/notifications/count": return out({"notifications":0,"messages":0})
     out({"ok":True})
 def ck(n,c):

@@ -61,6 +61,11 @@ export default function EditBusiness() {
       <datalist id="cats">
         {["Car dealer", "Mechanic", "Plumber", "Carpenter", "Electrician", "Cleaner", "Event organiser", "Caterer", "Tailor", "Barber or salon", "Real estate", "IT services"].map((c) => <option key={c} value={c} />)}
       </datalist>
+      <fieldset style={{ border: 0, padding: 0 }}><legend style={{ fontWeight: 600 }}>What does this page do?</legend>
+        <label style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><input type="radio" style={{ width: "auto", margin: 0 }} name="offer" checked={(b.offer || "products") === "products"} onChange={() => set("offer", "products")} />We sell things (shows under “Shop and buy”)</label>
+        <label style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><input type="radio" style={{ width: "auto", margin: 0 }} name="offer" checked={b.offer === "services"} onChange={() => set("offer", "services")} />We do work for people (shows under “Hire a service”)</label></fieldset>
+      {b.offer === "services" && <fieldset style={{ border: 0, padding: 0 }}><legend style={{ fontWeight: 600 }}>How do people get the service?</legend>
+        {[["walk_in", "They walk in to our place"], ["comes_to_you", "We go to them"], ["online", "Online or by phone"]].map(([k, label]) => <label key={k} style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><input type="checkbox" style={{ width: "auto", margin: 0 }} checked={(b.service_modes || []).includes(k)} onChange={(e) => set("service_modes", e.target.checked ? [...(b.service_modes || []), k] : (b.service_modes || []).filter((m: string) => m !== k))} />{label}</label>)}</fieldset>}
       <label>About your business<textarea rows={5} value={b.description || ""} onChange={(e) => set("description", e.target.value)} /></label>
       <p className="muted">WhatsApp: type your number, for example 08012345678.</p>
 
