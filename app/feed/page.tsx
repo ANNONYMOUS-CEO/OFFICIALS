@@ -22,6 +22,8 @@ const SNAP = "officials_feed_snapshot";
 type SpeechRec = { lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null; start: () => void };
 const imgSrc = (s: string | null) => (s ? (s.startsWith("http") ? s : process.env.NEXT_PUBLIC_API_URL + s) : null);
 
+const hide = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.display = "none"; };
+
 export default function Feed() {
   const w = useWhere();
   const [mode, setMode] = useState<Mode>("cv");
@@ -149,7 +151,7 @@ export default function Feed() {
           {cats.map((c) => <button key={c} type="button" className={`chip ${f.category === c ? "on" : ""}`} onClick={() => set("category", f.category === c ? "" : c)}>{c}</button>)}
         </div>)}
 
-      <div className="fgrid">
+      <div className={`fgrid ${mode === "cv" ? "cvgrid" : ""}`}>
         {items.map((it, i) => {
           const dist = it.distance_km !== null && it.distance_km !== undefined ? <span><Icon name="pin" />{it.distance_km} km away</span> : null;
           const foot = (
@@ -163,13 +165,17 @@ export default function Feed() {
           if (it.kind === "cv") return (
             <article className="cvc" key={`cv:${it.id}`}>
               <a href={pathFor(it)} onClick={remember} style={{ color: "inherit", textDecoration: "none", flex: 1 }}>
-                <div className="head">
-                  {it.image ? <img className="face" src={imgSrc(it.image)!} alt="" loading="lazy" /> : <span className="face" aria-hidden="true">{(it.title.trim()[0] || "?").toUpperCase()}</span>}
-                  <div style={{ minWidth: 0 }}><h3 className="ftitle">{it.title}<VerifiedBadge on={it.verified} /></h3><p className="fsub" style={{ margin: ".2rem 0 0" }}>{it.subtitle}</p></div>
+                <div className="cvphoto">
+                  <span className="noimg" aria-hidden="true">{(it.title.trim()[0] || "?").toUpperCase()}</span>
+                  {it.image && <img src={imgSrc(it.image)!} alt={it.title} loading="lazy" onError={hide} />}
+                  <div className="cvover">
+                    <h3 className="ftitle">{it.title}<VerifiedBadge on={it.verified} /></h3>
+                    <p>{it.subtitle}</p>
+                  </div>
                 </div>
                 <div className="body">
-                  {it.skills && it.skills.length > 0 && <div className="tags">{it.skills.map((s) => <span className="tag" key={s}>{s}</span>)}</div>}
-                  <div className="fmeta">{it.place && <span><Icon name="pin" />{it.place}</span>}{dist}{!!it.jobs && <span>{it.jobs} job{it.jobs > 1 ? "s" : ""} listed</span>}</div>
+                  <div className="fmeta" style={{ marginTop: 0 }}>{it.place && <span><Icon name="pin" />{it.place}</span>}{dist}{!!it.jobs && <span>{it.jobs} job{it.jobs > 1 ? "s" : ""} listed</span>}</div>
+                  {it.skills && it.skills.length > 0 && <div className="tags">{it.skills.slice(0, 3).map((s) => <span className="tag" key={s}>{s}</span>)}</div>}
                   <div className="tags">{it.has_pdf && <span className="tag gold">PDF CV</span>}{it.has_jpg && <span className="tag gold">JPG CV</span>}<span className="tag gold">Full CV</span></div>
                 </div>
               </a>
@@ -178,7 +184,7 @@ export default function Feed() {
           if (it.kind === "listing") return (
             <article className="lc" key={`l:${it.id}`}>
               <a href={pathFor(it)} onClick={remember} style={{ color: "inherit", textDecoration: "none" }}>
-                {it.image ? <img className="pic" src={imgSrc(it.image)!} alt={it.title} loading="lazy" /> : <span className="pic" aria-hidden="true" />}
+                {it.image ? <img className="pic" src={imgSrc(it.image)!} alt={it.title} loading="lazy" onError={hide} /> : <span className="pic" aria-hidden="true" />}
                 <span className="info">
                   <span className="price">{it.price || (it.type === "service" ? "Ask for a quote" : "")}</span>
                   <h3 className="ftitle">{it.title}</h3>
@@ -192,10 +198,12 @@ export default function Feed() {
           return (
             <article className="fcard" key={`b:${it.id}`}>
               <a className="fmain" href={pathFor(it)} onClick={remember}>
-                <div className="ftop">
-                  {it.image ? <img className="tile business" src={imgSrc(it.image)!} alt="" loading="lazy" /> : <span className="tile business" aria-hidden="true">{(it.title.trim()[0] || "?").toUpperCase()}</span>}
-                  <div style={{ minWidth: 0 }}><span className="kind business">{mode === "service" ? "Service page" : "Shop"}</span><h3 className="ftitle">{it.title}<VerifiedBadge on={it.verified} /></h3></div>
+                <div className="bcover">
+                  <span className="noimg" aria-hidden="true">{(it.title.trim()[0] || "?").toUpperCase()}</span>
+                  {it.image && <img src={imgSrc(it.image)!} alt="" loading="lazy" onError={hide} />}
+                  <span className="kind business">{mode === "service" ? "Service page" : "Shop"}</span>
                 </div>
+                <h3 className="ftitle">{it.title}<VerifiedBadge on={it.verified} /></h3>
                 {it.subtitle && <p className="fsub">{it.subtitle}</p>}
                 {it.text && <p className="ftext">{it.text}</p>}
                 {it.modes && it.modes.length > 0 && <div className="tags">{it.modes.map((m) => <span className="tag" key={m}>{HOW[m]}</span>)}</div>}

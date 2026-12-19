@@ -333,3 +333,33 @@ details.more summary{cursor:pointer;font-weight:700;margin:1rem 0 .5rem}
   .wherebar .acts .bt{font-size:.76rem;padding:.28rem .6rem}
 }
 @media(max-width:600px){.bar{margin:.1rem 0}.chips{margin:.2rem 0 .5rem}}
+
+/* ---- Photo-led cards, calmer colours ---- */
+:root{--stone:#e9e6df}
+.cvgrid{grid-template-columns:repeat(2,1fr);gap:.7rem}
+@media(min-width:760px){.cvgrid{grid-template-columns:repeat(3,1fr);gap:1rem}}
+@media(min-width:1100px){.cvgrid{grid-template-columns:repeat(4,1fr)}}
+.cvphoto{position:relative;aspect-ratio:4/5;background:var(--stone);overflow:hidden}
+.cvphoto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .35s}
+.cvc:hover .cvphoto img{transform:scale(1.04)}
+.noimg{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--font-display);font-weight:600;font-size:3rem;color:#a39f94}
+.cvover{position:absolute;left:0;right:0;bottom:0;padding:2.6rem .8rem .7rem;color:#fff;background:linear-gradient(to top,rgba(10,20,17,.82),rgba(10,20,17,0))}
+.cvover .ftitle{color:#fff;font-size:1.05rem}
+.cvover p{margin:.15rem 0 0;font-size:.82rem;opacity:.92;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cvc .body{padding:.65rem .8rem .3rem}
+.cvc .fgo{padding:.4rem .4rem;font-size:.82rem}
+.cvc .ffoot{margin-top:.3rem;padding:.3rem .4rem .45rem}
+.bcover{position:relative;aspect-ratio:16/10;margin:-1.1rem -1.1rem .8rem;background:var(--stone);overflow:hidden}
+.bcover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bcover .kind{position:absolute;left:.7rem;top:.7rem;background:rgba(255,255,255,.92)!important;color:var(--ink)!important}
+.lc .pic{background:var(--stone)}
+.gal .big{background:var(--stone)}
+.tag{background:#efede7;color:var(--ink-2)}
+.tag.gold{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+.kind.business,.kind.person,.kind.job{background:#efede7;color:var(--ink-2)}
+.tile.business,.tile.person,.tile.job{background:var(--ink)}
+.cvc .face{background:var(--stone);color:var(--ink-2)}
+.cvc .fact{padding:.4rem .4rem}
+.cvc .fgo{white-space:nowrap}
+@media(max-width:759px){.cvc .fgo svg{display:none}.cvc .fact{gap:.2rem;padding:.4rem .3rem}.cvc .ffoot{padding-left:.3rem;padding-right:.3rem}}
+@media(max-width:759px){.cvc .fgo{font-size:.74rem;padding:.4rem .1rem}.cvc .fact{padding:.4rem .2rem}}
