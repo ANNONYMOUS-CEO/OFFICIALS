@@ -402,3 +402,42 @@ details.more summary{cursor:pointer;font-weight:700;margin:1rem 0 .5rem}
 .qs-bar a,.qs-bar button{flex:1;display:flex;align-items:center;justify-content:center;gap:.35rem;padding:.55rem .4rem;border:1.5px solid var(--line);border-radius:12px;background:var(--stone);color:var(--ink);font:inherit;font-size:.9rem;text-decoration:none;cursor:pointer;margin:0}
 .qs-bar svg{width:1.05rem;height:1.05rem}
 @media(prefers-reduced-motion:reduce){.ib.qsi{animation:none}}
+
+/* Picture viewer (zoom, slides) and the feed CV card with a circular profile picture */
+.lb{position:fixed;inset:0;z-index:120;background:rgba(6,12,10,.94);display:flex;flex-direction:column;color:#fff}
+.lb-top{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.6rem .8rem;padding-top:calc(.6rem + env(safe-area-inset-top,0px))}
+.lb-cap{font-size:.9rem;opacity:.9;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-tools{display:flex;gap:.4rem}
+.lb-tools button{width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font-size:1.5rem;line-height:1;display:grid;place-items:center;margin:0;padding:0;cursor:pointer}
+.lb-tools button:disabled{opacity:.35}
+.lb-tools svg{width:1.2rem;height:1.2rem}
+.lb-stage{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;touch-action:none;user-select:none}
+.lb-stage img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .08s linear;will-change:transform}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:2rem;cursor:pointer;margin:0;padding:0}
+.lb-nav.l{left:0;border-radius:0 12px 12px 0}.lb-nav.r{right:0;border-radius:12px 0 0 12px}
+.lb-nav:disabled{opacity:.25}
+.lb-dots{display:flex;justify-content:center;gap:.45rem;padding:.8rem;padding-bottom:calc(.8rem + env(safe-area-inset-bottom,0px))}
+.lb-dots button{width:10px;height:10px;border-radius:50%;border:0;background:rgba(255,255,255,.35);padding:0;margin:0;cursor:pointer}
+.lb-dots button.on{background:#fff;transform:scale(1.25)}
+.cvcover{position:relative;display:block;width:100%;aspect-ratio:3/4;background:var(--stone);overflow:hidden;border:0;padding:0;margin:0;cursor:zoom-in}
+.cvcover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top center;background:#fff}
+.cvcover .ph{position:absolute;inset:0;display:grid;place-content:center;gap:.4rem;padding:1rem;text-align:center;color:var(--seal-deep);background:linear-gradient(160deg,var(--seal-soft),var(--stone))}
+.cvcover .ph b{font-family:var(--font-display);font-size:3rem;line-height:1}
+.cvcover .ph span{font-size:.8rem;color:var(--muted)}
+.cvcover .pages{position:absolute;right:.5rem;top:.5rem;background:rgba(10,20,17,.72);color:#fff;border-radius:999px;padding:.2rem .6rem;font-size:.75rem;display:flex;align-items:center;gap:.3rem}
+.cvcover .pages svg{width:.9rem;height:.9rem}
+.cvhead{display:flex;gap:.6rem;align-items:flex-start;padding:0 .8rem;margin-top:-26px;position:relative}
+.cvav{flex:none;width:56px;height:56px;border-radius:50%;border:3px solid #fff;background:var(--seal-soft);overflow:hidden;padding:0;margin:0;cursor:zoom-in;box-shadow:0 2px 8px rgba(0,0,0,.2);display:grid;place-items:center;font-weight:700;color:var(--seal-deep)}
+.cvav img{width:100%;height:100%;object-fit:cover;display:block}
+.cvwho{flex:1;min-width:0;padding-top:30px;color:inherit;text-decoration:none}
+.cvwho .ftitle{font-size:1rem;margin:0}
+.cvwho p{margin:.1rem 0 0;font-size:.8rem;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cvc:hover .cvcover img{transform:none}
+.pavatar{border:0;padding:0;background:none;cursor:zoom-in;display:inline-block;border-radius:50%}
+.docstrip{display:flex;gap:.6rem;overflow-x:auto;padding:.3rem 0 .6rem}
+.docstrip button{flex:none;width:96px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:0;overflow:hidden;cursor:zoom-in;text-align:left;margin:0}
+.docstrip img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;display:block;background:var(--stone)}
+.docstrip span{display:block;font-size:.72rem;padding:.25rem .4rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cvwho .badge{margin-left:.3rem!important;padding:.05rem .4rem;font-size:.68rem;white-space:nowrap;vertical-align:middle}
+.cvwho .ftitle{display:block}
+@media(max-width:759px){.cvwho .badge{font-size:0;padding:.15rem;gap:0!important}.cvwho .badge svg{width:12px;height:12px;margin:0}}

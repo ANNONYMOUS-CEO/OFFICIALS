@@ -5,12 +5,14 @@ import VerifiedBadge from "./VerifiedBadge";
 import Stars from "./Stars";
 import Icon from "./Icon";
 import { socialLinks, waLink } from "../lib/social";
+import Lightbox from "./Lightbox";
 
 /** Top of a seller page: who they are, how to reach them in one tap, and all their links in one row. */
 export default function ProfileHead({ name, image, round, verified, headline, place, rating, ratingCount, extra, phone, whatsapp, email, website, map, social, onMessage }:
   { name: string; image?: string | null; round?: boolean; verified?: boolean; headline?: string; place?: string; rating?: number | null; ratingCount?: number; extra?: string;
     phone?: string; whatsapp?: string; email?: string; website?: string | null; map?: string; social: any; onMessage?: () => void }) {
   const [note, setNote] = useState("");
+  const [zoom, setZoom] = useState(false);
   async function share() {
     try {
       if (navigator.share) await navigator.share({ title: name, url: location.href });
@@ -21,8 +23,9 @@ export default function ProfileHead({ name, image, round, verified, headline, pl
   const links = socialLinks(social);
   return (
     <div className="phead">
+      {zoom && image && <Lightbox slides={[{ src: image, label: name }]} onClose={() => setZoom(false)} />}
       <div className="top">
-        {image ? <img className={round ? "av round" : "av"} src={image} alt="" /> : <span className={round ? "av round" : "av"} aria-hidden="true">{(name.trim()[0] || "?").toUpperCase()}</span>}
+        {image ? <button type="button" className="pavatar" onClick={() => setZoom(true)} aria-label="Enlarge picture"><img className={round ? "av round" : "av"} src={image} alt="" /></button> : <span className={round ? "av round" : "av"} aria-hidden="true">{(name.trim()[0] || "?").toUpperCase()}</span>}
         <div style={{ minWidth: 0 }}>
           <h1>{name}<VerifiedBadge on={!!verified} /></h1>
           {headline && <p className="hl">{headline}</p>}

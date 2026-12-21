@@ -5,6 +5,8 @@ import { api } from "../../../lib/api";
 import { useWhere } from "../../../lib/where";
 import { buildCv, saveDataUrl } from "../../../lib/cvpdf";
 import MessageBox from "../../../components/MessageBox";
+import Lightbox from "../../../components/Lightbox";
+import DocStrip from "../../../components/DocStrip";
 import ReportButton from "../../../components/ReportButton";
 import VerifiedBadge from "../../../components/VerifiedBadge";
 import Icon from "../../../components/Icon";
@@ -12,6 +14,7 @@ import Icon from "../../../components/Icon";
 export default function CvView() {
   const params = useParams() as { username: string };
   const u = params.username; const w = useWhere();
+  const [face, setFace] = useState(false);
   const [cv, setCv] = useState<any>(null); const [err, setErr] = useState(""); const [note, setNote] = useState(""); const [busy, setBusy] = useState(false);
   const [signedIn, setSignedIn] = useState<boolean | null>(null); const opened = useRef(false);
   useEffect(() => { try { setSignedIn(!!localStorage.getItem("token")); } catch { setSignedIn(false); } }, []);
@@ -38,13 +41,15 @@ export default function CvView() {
   const place = [cv.location, cv.base && `${cv.base.city}, ${cv.base.state}`].find(Boolean);
   return (
     <div className="wide">
+      {face && cv.photo && <Lightbox slides={[{ src: cv.photo.startsWith("http") ? cv.photo : (process.env.NEXT_PUBLIC_API_URL || "") + cv.photo, label: cv.name }]} onClose={() => setFace(false)} />}
       <p style={{ margin: 0 }}><a href="/">← Back to the feed</a></p>
       <div className="card" style={{ marginTop: ".6rem" }}>
         <div className="sellerbox">
-          {cv.photo ? <img src={cv.photo.startsWith("http") ? cv.photo : process.env.NEXT_PUBLIC_API_URL + cv.photo} alt="" width={84} height={84} style={{ borderRadius: "50%", objectFit: "cover" }} /> : null}
+          {cv.photo ? <button type="button" className="pavatar" onClick={() => setFace(true)} aria-label="Enlarge picture"><img src={cv.photo.startsWith("http") ? cv.photo : process.env.NEXT_PUBLIC_API_URL + cv.photo} alt="" width={84} height={84} style={{ borderRadius: "50%", objectFit: "cover" }} /></button> : null}
           <div><h1 style={{ margin: 0 }}>{cv.name}<VerifiedBadge on={cv.verified} /></h1><p style={{ margin: ".2rem 0" }}><b>{cv.headline}</b></p>{place && <p className="muted" style={{ margin: 0 }}><Icon name="pin" /> {place}</p>}</div>
         </div>
         {!cv.mine && <p className="muted" style={{ fontSize: ".85rem" }} role="note">The owner is told that you opened or downloaded this CV: your name, profile, the time and your area{seen().place ? ` (${seen().place})` : " (not shared, because your location is off)"}.</p>}
+        <DocStrip username={u} />
         {cv.mine && <p className="badge">This is how others see your CV. <a href="/cvcard">Manage it</a></p>}
         <div className="links">
           <button type="button" className="bt" disabled={busy} onClick={() => download(cv.has_pdf ? "pdf" : "generated")}><Icon name="doc" />Download CV (PDF)</button>

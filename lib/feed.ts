@@ -1,5 +1,5 @@
 export type FeedItem = {
-  kind: "business" | "person" | "job" | "cv" | "listing"; id: string; like_kind?: "business" | "person" | "listing"; price?: string; type?: string; modes?: string[]; skills?: string[]; has_pdf?: boolean; has_jpg?: boolean; comments?: number; jobs?: number; title: string; subtitle: string; text: string;
+  kind: "business" | "person" | "job" | "cv" | "listing"; id: string; like_kind?: "business" | "person" | "listing"; price?: string; type?: string; modes?: string[]; skills?: string[]; avatar?: string | null; has_cover?: boolean; docs_n?: number; has_pdf?: boolean; has_jpg?: boolean; comments?: number; jobs?: number; title: string; subtitle: string; text: string;
   place: string; image: string | null; likes: number; views: number; liked: boolean; saved?: boolean; rating?: number | null; rating_count?: number; verified?: boolean; jobs_done?: number;
   distance_km: number | null; posted: string;
 };

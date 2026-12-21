@@ -46,7 +46,7 @@ with sync_playwright() as p:
     pg.goto("http://localhost:3100/login"); pg.evaluate("localStorage.setItem('token','t'); localStorage.removeItem('officials_mode')")
     pg.goto("http://localhost:3100/"); pg.wait_for_selector(".cvc")
     ck("starts on Find talent with a CV card", pg.get_by_role("tab", name="Find talent").get_attribute("aria-selected") == "true" and pg.locator(".cvc").count() == 1)
-    ck("CV card shows skills, both file badges, distance and verified", pg.get_by_text("Photoshop").count() == 1 and pg.get_by_text("PDF CV").count() == 1 and pg.get_by_text("3.2 km away").count() == 1 and pg.get_by_text("Verified").count() >= 1)
+    ck("CV card shows skills, the PDF badge, distance and verified", pg.get_by_text("Photoshop").count() == 1 and pg.get_by_text("PDF CV").count() == 1 and pg.get_by_text("3.2 km away").count() == 1 and pg.get_by_text("Verified").count() >= 1)
     pg.wait_for_selector("[data-testid=where-label]"); pg.wait_for_function("document.querySelector('[data-testid=where-label]').textContent.startsWith('Near Abuja')", timeout=8000)
     ck("location bar names the place being used, in bold", pg.get_by_test_id("where-label").text_content() == "Near Abuja" and pg.get_by_text("current location (GPS)").count() == 1)
     ck("search sent the GPS point", any(c[1] == "/discover" and c[2].get("lat") and c[2].get("lng") for c in calls))

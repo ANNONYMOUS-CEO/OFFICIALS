@@ -10,6 +10,7 @@ import PortfolioGrid from "../../../components/PortfolioGrid";
 import SellerListings from "../../../components/SellerListings";
 import ProfileHead from "../../../components/ProfileHead";
 import Tabs from "../../../components/Tabs";
+import DocStrip from "../../../components/DocStrip";
 
 export default function PublicPage() {
   const params = useParams() as { username: string };
@@ -33,6 +34,7 @@ export default function PublicPage() {
     <div className="wide">
       <ProfileHead name={name} image={d.photo} round verified={d.verified} headline={p.headline} place={p.location || d.base_city} phone={p.phone} whatsapp={p.whatsapp}
         website={p.website} social={p} onMessage={() => document.getElementById("msgbox")?.scrollIntoView({ behavior: "smooth" })} />
+      <DocStrip username={params.username} />
       {d.cv_on && <p><a className="bt gold sm" href={`/cv/${params.username}`}>View full CV</a></p>}
       <Tabs start={count ? "listings" : "about"} tabs={[
         { id: "listings", label: `Products and services${count ? ` (${count})` : ""}`, hide: !count, body: <SellerListings path={`/u/${params.username}/listings`} title="" /> },

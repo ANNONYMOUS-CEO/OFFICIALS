@@ -8,6 +8,7 @@ import Stars from "../../components/Stars";
 import VerifiedBadge from "../../components/VerifiedBadge";
 import Icon from "../../components/Icon";
 import { openQuickStart } from "../../lib/accounts";
+import Lightbox, { type Slide } from "../../components/Lightbox";
 
 const MODES = [
   ["cv", "Find talent", "People's CVs", "user", "Browse CVs. Open one, download it, call the person."],
@@ -23,6 +24,8 @@ const SNAP = "officials_feed_snapshot";
 type SpeechRec = { lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null; start: () => void };
 const imgSrc = (s: string | null) => (s ? (s.startsWith("http") ? s : process.env.NEXT_PUBLIC_API_URL + s) : null);
 
+/** The full-size version of a picture shown small in a list (drops the resize part of the address). */
+const big = (s: string) => s.replace(/\?w=\d+/, "").replace(/\/image\/upload\/[^/]*(?:w_|h_)[^/]*\//, "/image/upload/");
 const hide = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.display = "none"; };
 
 export default function Feed() {
@@ -103,6 +106,17 @@ export default function Feed() {
     r.onresult = (e) => setTyped(e.results[0][0].transcript); r.onend = () => setListening(false); r.onerror = () => setListening(false);
     setListening(true); r.start();
   }
+  const [lb, setLb] = useState<{ slides: Slide[]; start: number } | null>(null);
+  async function openDocs(it: FeedItem) {
+    const first: Slide[] = it.image ? [{ src: big(it.image), label: `${it.title}'s CV` }] : [];
+    if (first.length) setLb({ slides: first, start: 0 });
+    try {
+      const r = await api(`/people/${it.id}/docs`);
+      const list: Slide[] = (r.items || []).map((d: { url: string; title: string; kind: string }) => ({ src: d.url, label: `${it.title}: ${d.title || d.kind}` }));
+      if (list.length) setLb({ slides: list, start: 0 });
+    } catch { /* the first picture stays */ }
+  }
+  const openFace = (it: FeedItem) => it.avatar && setLb({ slides: [{ src: big(it.avatar), label: it.title }], start: 0 });
   const idx = MODES.findIndex((m) => m[0] === mode);
   const set = (k: string, v: string | boolean) => setF((o) => ({ ...o, [k]: v }));
   const nf = [f.category, f.city, f.skill, f.how, f.verified, f.radius].filter(Boolean).length;
@@ -124,6 +138,7 @@ export default function Feed() {
         </div>
       </section>
 
+      {lb && <Lightbox slides={lb.slides} start={lb.start} onClose={() => setLb(null)} />}
       <button type="button" className="qcard" onClick={openQuickStart}>
         <span className="qi"><Icon name="spark" /></span>
         <span style={{ flex: 1, textAlign: "left" }}><b>Quick start</b><small>Tell us what you need: your profile, a shop, a company, letters, logos and more.</small></span>
@@ -174,19 +189,26 @@ export default function Feed() {
             </div>);
           if (it.kind === "cv") return (
             <article className="cvc" key={`cv:${it.id}`}>
+              <button type="button" className="cvcover" onClick={() => openDocs(it)} aria-label={`Open ${it.title}'s CV and documents`}>
+                {it.has_cover && it.image
+                  ? <img src={imgSrc(it.image)!} alt={`${it.title}'s CV`} loading="lazy" onError={hide} />
+                  : <span className="ph"><b>{(it.title.trim()[0] || "?").toUpperCase()}</b><span>CV picture not added yet</span></span>}
+                {!!it.docs_n && it.docs_n > 1 && <span className="pages"><Icon name="doc" />{it.docs_n}</span>}
+              </button>
+              <div className="cvhead">
+                <button type="button" className="cvav" onClick={() => openFace(it)} aria-label={`Enlarge ${it.title}'s profile picture`}>
+                  {it.avatar ? <img src={imgSrc(it.avatar)!} alt="" loading="lazy" onError={hide} /> : (it.title.trim()[0] || "?").toUpperCase()}
+                </button>
+                <a className="cvwho" href={pathFor(it)} onClick={remember}>
+                  <h3 className="ftitle">{it.title}<VerifiedBadge on={it.verified} /></h3>
+                  <p>{it.subtitle}</p>
+                </a>
+              </div>
               <a href={pathFor(it)} onClick={remember} style={{ color: "inherit", textDecoration: "none", flex: 1 }}>
-                <div className="cvphoto">
-                  <span className="noimg" aria-hidden="true">{(it.title.trim()[0] || "?").toUpperCase()}</span>
-                  {it.image && <img src={imgSrc(it.image)!} alt={it.title} loading="lazy" onError={hide} />}
-                  <div className="cvover">
-                    <h3 className="ftitle">{it.title}<VerifiedBadge on={it.verified} /></h3>
-                    <p>{it.subtitle}</p>
-                  </div>
-                </div>
                 <div className="body">
                   <div className="fmeta" style={{ marginTop: 0 }}>{it.place && <span><Icon name="pin" />{it.place}</span>}{dist}{!!it.jobs && <span>{it.jobs} job{it.jobs > 1 ? "s" : ""} listed</span>}</div>
                   {it.skills && it.skills.length > 0 && <div className="tags">{it.skills.slice(0, 3).map((s) => <span className="tag" key={s}>{s}</span>)}</div>}
-                  <div className="tags">{it.has_pdf && <span className="tag gold">PDF CV</span>}{it.has_jpg && <span className="tag gold">JPG CV</span>}<span className="tag gold">Full CV</span></div>
+                  {it.has_pdf && <div className="tags"><span className="tag gold">PDF CV</span></div>}
                 </div>
               </a>
               {foot}

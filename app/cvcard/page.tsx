@@ -37,7 +37,12 @@ export default function CvCard() {
         <a className="bt ghost" href="/cv">Edit my CV</a> <a className="bt ghost" href="/profile">Edit my profile</a>
       </div>
       <div className="card" style={{ margin: ".8rem 0" }}>
-        <h2 style={{ marginTop: 0 }}>2. Your own designed CV (optional)</h2>
+        <h2 style={{ marginTop: 0 }}>2. CV picture and documents</h2>
+        <p>Your CV as a picture is the big picture on your feed card. Add certificates and letters too. They show as slides that people can zoom.</p>
+        <a className="bt" href="/documents">Add or manage my documents</a>
+      </div>
+      <div className="card" style={{ margin: ".8rem 0" }}>
+        <h2 style={{ marginTop: 0 }}>Your own designed CV (optional download)</h2>
         <p>Made your CV in Studio or Word? Upload it as a PDF (up to 1 MB) and/or a picture (JPG). People can then download exactly that.</p>
         <label>PDF CV {c.has_pdf && <span className="badge">uploaded</span>}<input type="file" accept="application/pdf" onChange={(e) => upload("pdf", e.target.files?.[0])} /></label>
         {c.has_pdf && <button type="button" className="link" onClick={() => drop("pdf")}>Remove the PDF</button>}
