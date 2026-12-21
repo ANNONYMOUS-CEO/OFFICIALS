@@ -65,7 +65,7 @@ export default function TopBar() {
           {NAV.map(([href, label]) => <a key={href} href={href} className={on(href) ? "on" : ""}>{label}</a>)}
         </nav>
         <div className="hdr-end">
-          <button type="button" className="ib qsi" onClick={() => setQuick(true)} aria-label="Quick start" title="Quick start"><Icon name="spark" /></button>
+          {!signedIn && <button type="button" className="ib qsi" onClick={() => setQuick(true)} aria-label="Quick start" title="Quick start"><Icon name="spark" /></button>}
           <button type="button" className="ib show-d" onClick={() => setScan(true)} aria-label="Scan QR code"><Icon name="qr" /></button>
           {signedIn ? (
             <>
