@@ -27,7 +27,7 @@ def ck(n, c):
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_context(viewport={"width": 390, "height": 900}).new_page(); pg.route("http://localhost:8000/**", route)
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept())
-    pg.goto("http://localhost:3100/jobs"); pg.wait_for_selector(".fcard")
+    pg.goto("http://localhost:3100/jobs"); pg.wait_for_selector(".fcard, .cvc.business")
     ck("list: card with company, pay, and a Post a job button", pg.get_by_text("Bello HR").count() == 1 and pg.get_by_text("N120k").count() == 1 and pg.get_by_role("link", name="Post a job").count() == 1)
     pg.goto("http://localhost:3100/jobs/J1"); pg.wait_for_selector("text=About the job")
     ck("detail links to the poster page", pg.get_by_role("link", name="Bello HR").get_attribute("href") == "/u/bello")

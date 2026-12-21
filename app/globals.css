@@ -442,3 +442,10 @@ details.more summary{cursor:pointer;font-weight:700;margin:1rem 0 .5rem}
 .cvwho .ftitle{display:block}
 @media(max-width:759px){.cvwho .badge{font-size:0;padding:.15rem;gap:0!important}.cvwho .badge svg{width:12px;height:12px;margin:0}}
 .cvav{position:relative}.cvav .ltr{position:absolute;inset:0;display:grid;place-items:center;font-size:1.3rem}.cvav img{position:absolute;inset:0}
+.seg{grid-template-columns:repeat(4,1fr)}
+.seg .pill{width:calc((100% - 8px)/4)}
+@media(max-width:430px){.seg button{font-size:.74rem;padding:.55rem .1rem}.seg button small{font-size:.6rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seg svg{width:1.1rem;height:1.1rem}}
+.cvc.business .cvcover,.cvc.company .cvcover{aspect-ratio:4/3}
+.cvc.business .cvcover img,.cvc.company .cvcover img{object-position:center}
+.cvcover .kindchip{position:absolute;left:.5rem;top:.5rem;background:rgba(255,255,255,.93);color:var(--ink);border-radius:999px;padding:.2rem .6rem;font-size:.72rem;font-weight:700}
+.cvc .ftext{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.85rem;color:var(--ink-2)}

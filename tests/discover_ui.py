@@ -51,7 +51,7 @@ with sync_playwright() as p:
     ck("location bar names the place being used, in bold", pg.get_by_test_id("where-label").text_content() == "Near Abuja" and pg.get_by_text("current location (GPS)").count() == 1)
     ck("search sent the GPS point", any(c[1] == "/discover" and c[2].get("lat") and c[2].get("lng") for c in calls))
     pg.get_by_role("tab", name="Shop and buy").click(); pg.wait_for_selector(".lc")
-    ck("switching shows shops and products, with price and distance", pg.locator(".fcard").count() == 1 and pg.locator(".lc").count() == 1 and pg.get_by_text("NGN 85,000").count() == 1 and pg.get_by_text("12.4 km away").count() == 1)
+    ck("switching shows shops and products, with price and distance", pg.locator(".fcard, .cvc.business").count() == 1 and pg.locator(".lc").count() == 1 and pg.get_by_text("NGN 85,000").count() == 1 and pg.get_by_text("12.4 km away").count() == 1)
     ck("category chip from the API", pg.get_by_role("button", name="Foodstuff", exact=True).count() >= 1)
     pg.get_by_role("tab", name="Hire a service").click(); pg.wait_for_selector("text=Plumber on call")
     ck("service mode shows how it is done", pg.locator(".lc", has_text="Plumber on call").get_by_text("Comes to you").count() == 1 and pg.locator(".lc", has_text="Plumber on call").get_by_text("Walk in").count() == 1)

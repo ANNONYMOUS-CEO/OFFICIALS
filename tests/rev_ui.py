@@ -40,6 +40,6 @@ with sync_playwright() as p:
     pg.get_by_role("button",name="Edit").click(); pg.get_by_role("button",name="2 stars").click(); st["err"]="Please confirm your email first."; pg.get_by_role("button",name="Update review").click(); pg.wait_for_selector("text=confirm your email first")
     ck("server error shown", True); st["err"]=None; pg.get_by_role("button",name="Update review").click(); pg.wait_for_selector("text=You rated this 2 out of 5"); ck("edit works",True)
     pg.get_by_role("button",name="Delete").click(); pg.wait_for_selector("text=Post review"); ck("delete works, form back", pg.get_by_text("Great plumber").count()==0)
-    pg.goto("http://localhost:3100/"); pg.wait_for_selector(".fcard"); ck("feed card shows stars", pg.get_by_role("img",name="Rated 4.5 out of 5 from 12 reviews").count()==1); pg.screenshot(path="/tmp/shot.png")
+    pg.goto("http://localhost:3100/"); pg.wait_for_selector(".fcard, .cvc.business"); ck("feed card shows stars", pg.get_by_role("img",name="Rated 4.5 out of 5 from 12 reviews").count()==1); pg.screenshot(path="/tmp/shot.png")
     b.close()
 print("REVIEW UI OK")

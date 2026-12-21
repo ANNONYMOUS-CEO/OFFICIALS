@@ -14,6 +14,7 @@ const MODES = [
   ["cv", "Find talent", "People's CVs", "user", "Browse CVs. Open one, download it, call the person."],
   ["business", "Shop and buy", "Shops and products", "store", "Food, equipment, gadgets and more from businesses near you."],
   ["service", "Hire a service", "Plumber, mechanic…", "briefcase", "People and businesses who do the work: they come to you, you walk in, or it is online."],
+  ["company", "Companies", "Organisations", "building", "Companies and organisations: see what they do and how to reach them."],
 ] as const;
 type Mode = (typeof MODES)[number][0];
 const HOW: Record<string, string> = { walk_in: "Walk in", comes_to_you: "Comes to you", online: "Online" };
@@ -107,12 +108,22 @@ export default function Feed() {
     setListening(true); r.start();
   }
   const [lb, setLb] = useState<{ slides: Slide[]; start: number } | null>(null);
+  /** Tap the big picture: the slides of that card (a CV and its documents, a shop's photos, a listing's photos, a company's cover and logo). */
   async function openDocs(it: FeedItem) {
-    const first: Slide[] = it.image ? [{ src: big(it.image), label: `${it.title}'s CV` }] : [];
+    const first: Slide[] = it.image ? [{ src: big(it.image), label: it.title }] : [];
     if (first.length) setLb({ slides: first, start: 0 });
     try {
-      const r = await api(`/people/${it.id}/docs`);
-      const list: Slide[] = (r.items || []).map((d: { url: string; title: string; kind: string }) => ({ src: d.url, label: `${it.title}: ${d.title || d.kind}` }));
+      let list: Slide[] = [];
+      if (it.kind === "cv") {
+        const r = await api(`/people/${it.id}/docs`);
+        list = (r.items || []).map((d: { url: string; title: string; kind: string }) => ({ src: d.url, label: `${it.title}: ${d.title || d.kind}` }));
+      } else if (it.kind === "listing") {
+        const r = await api(`/listings/${it.id}`);
+        list = (r.photos || []).map((u: string, n: number) => ({ src: u, label: `${it.title} ${n + 1}` }));
+      } else {
+        const r = await api(`${it.kind === "company" ? "/c" : "/b"}/${it.id}/gallery`);
+        list = (r.items || []).map((d: { url: string; title: string }) => ({ src: d.url, label: d.title ? `${it.title}: ${d.title}` : it.title }));
+      }
       if (list.length) setLb({ slides: list, start: 0 });
     } catch { /* the first picture stays */ }
   }
@@ -130,7 +141,7 @@ export default function Feed() {
         <p>Trusted professionals, businesses and jobs near you, plus the tools to run your own profile, shop or company.</p>
         <form className="sbox" role="search" onSubmit={(e) => { e.preventDefault(); setQ(typed.trim()); }}>
           <Icon name="search" />
-          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={mode === "cv" ? "Search CVs and skills" : mode === "business" ? "Search shops and products" : "Search services"} aria-label="Search" enterKeyHint="search" />
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={mode === "cv" ? "Search CVs and skills" : mode === "business" ? "Search shops and products" : mode === "company" ? "Search companies" : "Search services"} aria-label="Search" enterKeyHint="search" />
           {canSpeak && <button type="button" className={`ib ${listening ? "live" : ""}`} onClick={listen} aria-label="Search by voice"><Icon name="mic" /></button>}
         </form>
         <div className="hero-cta">
@@ -163,7 +174,7 @@ export default function Feed() {
       {showF && (
         <div className="panel" aria-label="Filters">
           {mode === "cv" && <label>Skill<input value={f.skill} onChange={(e) => set("skill", e.target.value)} placeholder="Photoshop, Excel…" /></label>}
-          {mode !== "cv" && <label>Category<input value={f.category} onChange={(e) => set("category", e.target.value)} placeholder={mode === "service" ? "Plumbing" : "Foodstuff"} /></label>}
+          {mode !== "cv" && <label>Category<input value={f.category} onChange={(e) => set("category", e.target.value)} placeholder={mode === "service" ? "Plumbing" : mode === "company" ? "Logistics" : "Foodstuff"} /></label>}
           <label>City or state<input value={f.city} onChange={(e) => set("city", e.target.value)} placeholder="Abuja" /></label>
           {mode === "service" && <label>How it is done<select value={f.how} onChange={(e) => set("how", e.target.value)}><option value="">Any</option>{Object.entries(HOW).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
           <label>Within<select value={f.radius} onChange={(e) => set("radius", e.target.value)} disabled={!pt}><option value="">Anywhere</option>{[5, 10, 25, 50, 100].map((r) => <option key={r} value={r}>{r} km</option>)}</select></label>
@@ -183,19 +194,20 @@ export default function Feed() {
           const dist = it.distance_km !== null && it.distance_km !== undefined ? <span><Icon name="pin" />{it.distance_km} km away</span> : null;
           const foot = (
             <div className="ffoot">
-              <button type="button" className={`fact ${it.liked ? "liked" : ""}`} onClick={() => toggle(i, "/feed/like")} aria-pressed={it.liked} aria-label={it.liked ? "Unlike" : "Like"}><Icon name="heart" />{it.likes > 0 ? it.likes : ""}</button>
+              {it.kind !== "company" && <button type="button" className={`fact ${it.liked ? "liked" : ""}`} onClick={() => toggle(i, "/feed/like")} aria-pressed={it.liked} aria-label={it.liked ? "Unlike" : "Like"}><Icon name="heart" />{it.likes > 0 ? it.likes : ""}</button>}
               {it.kind === "listing" && <a className="fact" href={`${pathFor(it)}#comments`} aria-label="Comments"><Icon name="chat" />{it.comments ? it.comments : ""}</a>}
-              <button type="button" className={`fact ${it.saved ? "liked saved" : ""}`} onClick={() => toggle(i, "/saves")} aria-pressed={!!it.saved} aria-label={it.saved ? "Remove from saved" : "Save"}><Icon name="bookmark" /></button>
+              {it.kind !== "company" && <button type="button" className={`fact ${it.saved ? "liked saved" : ""}`} onClick={() => toggle(i, "/saves")} aria-pressed={!!it.saved} aria-label={it.saved ? "Remove from saved" : "Save"}><Icon name="bookmark" /></button>}
               <button type="button" className="fact" onClick={() => share(it)} aria-label="Share"><Icon name="share" /></button>
-              <a className="fgo" href={pathFor(it)} onClick={remember}>{it.kind === "cv" ? "View CV" : it.kind === "listing" ? "View details" : "View page"} <Icon name="arrow" /></a>
+              <a className="fgo" href={pathFor(it)} onClick={remember}>{it.kind === "cv" ? "View CV" : it.kind === "listing" ? "View details" : it.kind === "company" ? "View company" : "View page"} <Icon name="arrow" /></a>
             </div>);
-          if (it.kind === "cv") return (
-            <article className="cvc" key={`cv:${it.id}`}>
-              <button type="button" className="cvcover" onClick={() => openDocs(it)} aria-label={`Open ${it.title}'s CV and documents`}>
+          if (it.kind === "cv" || it.kind === "business" || it.kind === "company") return (
+            <article className={`cvc ${it.kind}`} key={`${it.kind}:${it.id}`}>
+              <button type="button" className="cvcover" onClick={() => openDocs(it)} aria-label={`View pictures of ${it.title}`}>
                 {(it.has_cover ?? false) && it.image
-                  ? <img src={imgSrc(it.image)!} alt={`${it.title}'s CV`} loading="lazy" referrerPolicy="no-referrer" onError={hide} />
-                  : <span className="ph"><b>{(it.title.trim()[0] || "?").toUpperCase()}</b><span>CV picture not added yet</span></span>}
-                {!!it.docs_n && it.docs_n > 1 && <span className="pages"><Icon name="doc" />{it.docs_n}</span>}
+                  ? <img src={imgSrc(it.image)!} alt={it.title} loading="lazy" referrerPolicy="no-referrer" onError={hide} />
+                  : <span className="ph"><b>{(it.title.trim()[0] || "?").toUpperCase()}</b><span>{it.kind === "cv" ? "CV picture not added yet" : "No photos yet"}</span></span>}
+                {it.kind !== "cv" && <span className="kindchip">{it.kind === "company" ? "Company" : mode === "service" ? "Service" : "Shop"}</span>}
+                {!!it.docs_n && it.docs_n > 1 && <span className="pages"><Icon name={it.kind === "cv" ? "doc" : "camera"} />{it.docs_n}</span>}
               </button>
               <div className="cvhead">
                 <button type="button" className="cvav" onClick={() => openFace(it)} aria-label={`Enlarge ${it.title}'s profile picture`}>
@@ -209,7 +221,10 @@ export default function Feed() {
               </div>
               <a href={pathFor(it)} onClick={remember} style={{ color: "inherit", textDecoration: "none", flex: 1 }}>
                 <div className="body">
-                  <div className="fmeta" style={{ marginTop: 0 }}>{it.place && <span><Icon name="pin" />{it.place}</span>}{dist}{!!it.jobs && <span>{it.jobs} job{it.jobs > 1 ? "s" : ""} listed</span>}</div>
+                  {it.kind !== "cv" && it.text && <p className="ftext" style={{ margin: "0 0 .4rem" }}>{it.text}</p>}
+                  <div className="fmeta" style={{ marginTop: 0 }}>{it.rating != null && <Stars value={it.rating} count={it.rating_count} size={14} />}{it.place && <span><Icon name="pin" />{it.place}</span>}{dist}{!!it.jobs && <span>{it.jobs} job{it.jobs > 1 ? "s" : ""} listed</span>}</div>
+                  {it.modes && it.modes.length > 0 && <div className="tags">{it.modes.map((m) => <span className="tag" key={m}>{HOW[m]}</span>)}</div>}
+                  {it.kind === "company" && (it.size || it.founded) && <div className="tags">{it.size && <span className="tag">{it.size} people</span>}{it.founded && <span className="tag">Since {it.founded}</span>}</div>}
                   {it.skills && it.skills.length > 0 && <div className="tags">{it.skills.slice(0, 3).map((s) => <span className="tag" key={s}>{s}</span>)}</div>}
                   {it.has_pdf && <div className="tags"><span className="tag gold">PDF CV</span></div>}
                 </div>
@@ -219,7 +234,7 @@ export default function Feed() {
           if (it.kind === "listing") return (
             <article className="lc" key={`l:${it.id}`}>
               <a href={pathFor(it)} onClick={remember} style={{ color: "inherit", textDecoration: "none" }}>
-                {it.image ? <img className="pic" src={imgSrc(it.image)!} alt={it.title} loading="lazy" onError={hide} /> : <span className="pic" aria-hidden="true" />}
+                {it.image ? <img className="pic" src={imgSrc(it.image)!} alt={it.title} loading="lazy" onError={hide} onClick={(e) => { e.preventDefault(); openDocs(it); }} style={{ cursor: "zoom-in" }} /> : <span className="pic" aria-hidden="true" />}
                 <span className="info">
                   <span className="price">{it.price || (it.type === "service" ? "Ask for a quote" : "")}</span>
                   <h3 className="ftitle">{it.title}</h3>
@@ -231,17 +246,16 @@ export default function Feed() {
               {foot}
             </article>);
           return (
-            <article className="fcard" key={`b:${it.id}`}>
+            <article className="fcard" key={`${it.kind}:${it.id}`}>
               <a className="fmain" href={pathFor(it)} onClick={remember}>
                 <div className="bcover">
                   <span className="noimg" aria-hidden="true">{(it.title.trim()[0] || "?").toUpperCase()}</span>
                   {it.image && <img src={imgSrc(it.image)!} alt="" loading="lazy" onError={hide} />}
-                  <span className="kind business">{mode === "service" ? "Service page" : "Shop"}</span>
+                  <span className="kind business">{it.kind === "job" ? "Job" : it.kind === "person" ? "Professional" : "Page"}</span>
                 </div>
                 <h3 className="ftitle">{it.title}<VerifiedBadge on={it.verified} /></h3>
                 {it.subtitle && <p className="fsub">{it.subtitle}</p>}
                 {it.text && <p className="ftext">{it.text}</p>}
-                {it.modes && it.modes.length > 0 && <div className="tags">{it.modes.map((m) => <span className="tag" key={m}>{HOW[m]}</span>)}</div>}
                 <div className="fmeta">{it.rating != null && <Stars value={it.rating} count={it.rating_count} size={14} />}{it.place && <span><Icon name="pin" />{it.place}</span>}{dist}</div>
               </a>
               {foot}
@@ -254,9 +268,9 @@ export default function Feed() {
       {failed && <div className="empty"><h2>We could not load this</h2><p>Check your internet and try again.</p><button type="button" className="bt" onClick={() => load(items.length === 0, items.length ? next ?? 0 : 0)}>Try again</button></div>}
       {!loading && !failed && items.length === 0 && (
         <div className="empty">
-          <h2>{q ? `Nothing found for “${q}”` : mode === "cv" ? "No CVs yet" : mode === "business" ? "No shops or products yet" : "No services yet"}</h2>
-          <p>{q || nf ? "Try a different word, widen the distance, or clear the filters." : mode === "cv" ? "People appear here when they switch their CV on." : "Businesses and professionals appear here when they add a listing."}</p>
-          {mode === "cv" ? <a className="bt" href={signedIn ? "/cvcard" : "/register"}>{signedIn ? "Put my CV here" : "Create free account"}</a> : <a className="bt" href={signedIn ? "/listings" : "/register"}>{signedIn ? "Add a listing" : "Create free account"}</a>}
+          <h2>{q ? `Nothing found for “${q}”` : mode === "cv" ? "No CVs yet" : mode === "business" ? "No shops or products yet" : mode === "company" ? "No companies yet" : "No services yet"}</h2>
+          <p>{q || nf ? "Try a different word, widen the distance, or clear the filters." : mode === "cv" ? "People appear here when they switch their CV on." : mode === "company" ? "Companies appear here when they make their public page." : "Businesses and professionals appear here when they add a listing."}</p>
+          {mode === "cv" ? <a className="bt" href={signedIn ? "/cvcard" : "/register"}>{signedIn ? "Put my CV here" : "Create free account"}</a> : <a className="bt" href={mode === "company" ? (signedIn ? "/company/new" : "/register") : signedIn ? "/listings" : "/register"}>{!signedIn ? "Create free account" : mode === "company" ? "Make my company page" : "Add a listing"}</a>}
         </div>)}
       <div ref={sentinel} className="more">{!loading && next !== null && !failed && <button type="button" className="bt ghost" onClick={() => load(false, next)}>Show more</button>}</div>
       <div className="card" style={{ marginTop: ".5rem", textAlign: "center" }}>

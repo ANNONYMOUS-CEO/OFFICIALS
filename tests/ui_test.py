@@ -34,9 +34,9 @@ with sync_playwright() as p:
     for label,vp in (("mobile",{"width":390,"height":844}),("desktop",{"width":1280,"height":820})):
         ctx=b.new_context(viewport=vp,device_scale_factor=1 if label=="desktop" else 2); ctx.add_init_script("localStorage.setItem('officials_mode','business')"); pg=ctx.new_page(); pg.route("http://localhost:8000/**",route)
         errs=[]; pg.on("pageerror",lambda e:errs.append(str(e)))
-        pg.goto("http://localhost:3100/"); pg.wait_for_selector(".fcard"); pg.wait_for_timeout(500)
+        pg.goto("http://localhost:3100/"); pg.wait_for_selector(".fcard, .cvc.business"); pg.wait_for_timeout(500)
         pg.screenshot(path=f"feed_{label}.png")
-        ck(f"{label}: feed shows 12 cards first",pg.locator(".fcard").count()==12)
+        ck(f"{label}: feed shows 12 cards first",pg.locator(".fcard, .cvc.business").count()==12)
         ck(f"{label}: no page errors",not errs)
         if label=="mobile":
             # signed-out UI
@@ -44,12 +44,12 @@ with sync_playwright() as p:
             ck("bottom nav visible, 5 items",pg.locator(".bnav").is_visible() and pg.locator(".bnav > *").count()==5)
             # infinite scroll
             pg.evaluate("window.scrollTo(0,document.body.scrollHeight)"); pg.wait_for_timeout(1200)
-            ck("infinite scroll loaded the rest (20)",pg.locator(".fcard").count()==20)
+            ck("infinite scroll loaded the rest (20)",pg.locator(".fcard, .cvc.business").count()==20)
             ck("second page asked skip=12",any(l[1]=="/discover" and l[2].get("skip")=="12" for l in log))
             seeds={l[2].get("seed") for l in log if l[1]=="/discover"}; ck("one seed per visit",len(seeds)==1 and len(list(seeds)[0])>=6)
             # search
             pg.get_by_label("Search",exact=True).fill("works 1"); pg.wait_for_timeout(1000)
-            ck("typing searches (debounced)",pg.locator(".fcard").count()>0 and all("Works 1" in t for t in pg.locator(".ftitle").all_inner_texts()))
+            ck("typing searches (debounced)",pg.locator(".fcard, .cvc.business").count()>0 and all("Works 1" in t for t in pg.locator(".ftitle").all_inner_texts()))
             ck("q sent to API",any(l[2].get("q")=="works 1" for l in log if l[1]=="/discover"))
             pg.get_by_label("Search",exact=True).fill("zzzz"); pg.wait_for_timeout(900)
             ck("empty state",pg.get_by_text("Nothing found").count()==1)
@@ -62,7 +62,7 @@ with sync_playwright() as p:
             pg.fill("input[name=email]","a@b.co"); pg.fill("input[name=password]","badbadbad"); pg.get_by_role("button",name="Sign in").click(); pg.wait_for_selector(".err")
             ck("wrong password message",pg.locator(".err").inner_text()=="Wrong email or password")
             pg.fill("input[name=password]","goodpass1"); pg.get_by_role("button",name="Sign in").click(); pg.wait_for_url("http://localhost:3100/",timeout=8000)
-            pg.wait_for_selector(".fcard"); pg.locator("[aria-label=\"Quick start\"] button[aria-label=Close]").click(timeout=6000); pg.get_by_role("button",name="Not now").click(timeout=6000); ck("login returns to feed via ?next=/",pg.locator(".fcard").count()>0)
+            pg.wait_for_selector(".fcard, .cvc.business"); pg.locator("[aria-label=\"Quick start\"] button[aria-label=Close]").click(timeout=6000); pg.get_by_role("button",name="Not now").click(timeout=6000); ck("login returns to feed via ?next=/",pg.locator(".fcard, .cvc.business").count()>0)
             ck("signed-in footer offers Switch my CV on",pg.get_by_text("Switch my CV on").count()==1)
             pg.get_by_role("button",name="Like").first.click(); pg.wait_for_timeout(500)
             ck("like posts kind+id",any(l[1]=="/feed/like" and json.loads(l[3])=={"kind":"business","id":"id0"} for l in log))
@@ -70,11 +70,11 @@ with sync_playwright() as p:
             ck("header badges 1 and 2",pg.locator(".dot").all_inner_texts()==["1","2"])
             # back-navigation keeps place
             pg.evaluate("window.scrollTo(0,0)"); pg.evaluate("window.scrollTo(0,1400)"); y0=pg.evaluate("window.scrollY")
-            pg.locator(".fmain").nth(5).evaluate("e=>{e.addEventListener('click',ev=>ev.preventDefault(),{once:true});e.click()}")
-            n_before=pg.locator(".fcard").count()
+            pg.locator(".fmain, .cvc.business .cvwho").nth(5).evaluate("e=>{e.addEventListener('click',ev=>ev.preventDefault(),{once:true});e.click()}")
+            n_before=pg.locator(".fcard, .cvc.business").count()
             pg.goto("http://localhost:3100/account"); pg.wait_for_selector(".tl"); pg.screenshot(path="/tmp/shot.png")
-            pg.go_back(); pg.wait_for_selector(".fcard"); pg.wait_for_timeout(800)
-            ck("feed restored after coming back",pg.locator(".fcard").count()==n_before and abs(pg.evaluate("window.scrollY")-y0)<300)
+            pg.go_back(); pg.wait_for_selector(".fcard, .cvc.business"); pg.wait_for_timeout(800)
+            ck("feed restored after coming back",pg.locator(".fcard, .cvc.business").count()==n_before and abs(pg.evaluate("window.scrollY")-y0)<300)
             # QR scan
             pg.locator(".bnav .qr").click(); ck("scanner opens",pg.get_by_role("dialog").is_visible())
             pg.get_by_label("Page address or username").fill("https://evil.example.com/b/shop"); pg.get_by_role("button",name="Open").click(); pg.wait_for_timeout(300)
@@ -84,7 +84,7 @@ with sync_playwright() as p:
             ck("same-site QR opens the page",True)
         else:
             ck("desktop header nav + no bottom nav",pg.locator(".hdr-nav").is_visible() and not pg.locator(".bnav").is_visible())
-            ck("desktop 3-column grid",len({round(x) for x in [bx["x"] for bx in [pg.locator('.fcard').nth(i).bounding_box() for i in range(3)]]})==3)
+            ck("desktop 3-column grid",len({round(x) for x in [bx["x"] for bx in [pg.locator('.fcard, .cvc.business').nth(i).bounding_box() for i in range(3)]]})==3)
         ctx.close()
     # register flow (desktop + mobile)
     for label,vp in (("desktop",{"width":1280,"height":820}),("mobile",{"width":390,"height":844})):

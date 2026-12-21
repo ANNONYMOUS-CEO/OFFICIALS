@@ -43,8 +43,8 @@ def ck(n, c):
 with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 420, "height": 900}); pg = ctx.new_page(); pg.route("http://localhost:8000/**", route)
     pg.goto("http://localhost:3100/login"); pg.evaluate("localStorage.setItem('token','t')")
-    pg.goto("http://localhost:3100/"); pg.wait_for_selector(".fcard")
-    ck("feed shows badge only on the verified card", pg.locator(".fcard", has_text="Ada Shop").get_by_text("Verified").count() == 1 and pg.locator(".fcard", has_text="Bola").get_by_text("Verified").count() == 0)
+    pg.goto("http://localhost:3100/"); pg.wait_for_selector(".fcard, .cvc.business")
+    ck("feed shows badge only on the verified card", pg.locator(".fcard, .cvc.business", has_text="Ada Shop").get_by_text("Verified").count() == 1 and pg.locator(".fcard, .cvc.business", has_text="Bola").get_by_text("Verified").count() == 0)
     pg.goto("http://localhost:3100/jobs"); pg.wait_for_selector("text=Cleaner")
     ck("job list shows verified company", pg.get_by_text("Verified").count() == 1)
     pg.goto("http://localhost:3100/b/ada-shop"); pg.wait_for_selector("h1")
