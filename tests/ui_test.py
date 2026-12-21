@@ -62,7 +62,7 @@ with sync_playwright() as p:
             pg.fill("input[name=email]","a@b.co"); pg.fill("input[name=password]","badbadbad"); pg.get_by_role("button",name="Sign in").click(); pg.wait_for_selector(".err")
             ck("wrong password message",pg.locator(".err").inner_text()=="Wrong email or password")
             pg.fill("input[name=password]","goodpass1"); pg.get_by_role("button",name="Sign in").click(); pg.wait_for_url("http://localhost:3100/",timeout=8000)
-            pg.wait_for_selector(".fcard"); pg.get_by_role("button",name="Not now").click(timeout=6000); ck("login returns to feed via ?next=/",pg.locator(".fcard").count()>0)
+            pg.wait_for_selector(".fcard"); pg.locator("[aria-label=\"Quick start\"] button[aria-label=Close]").click(timeout=6000); pg.get_by_role("button",name="Not now").click(timeout=6000); ck("login returns to feed via ?next=/",pg.locator(".fcard").count()>0)
             ck("signed-in footer offers Switch my CV on",pg.get_by_text("Switch my CV on").count()==1)
             pg.get_by_role("button",name="Like").first.click(); pg.wait_for_timeout(500)
             ck("like posts kind+id",any(l[1]=="/feed/like" and json.loads(l[3])=={"kind":"business","id":"id0"} for l in log))
@@ -103,7 +103,7 @@ with sync_playwright() as p:
     # open redirect protection
     ctx=b.new_context(); pg=ctx.new_page(); pg.route("http://localhost:8000/**",route)
     pg.goto("http://localhost:3100/login?next=//evil.example.com"); pg.fill("input[name=email]","a@b.co"); pg.fill("input[name=password]","goodpass1"); pg.get_by_role("button",name="Sign in").click()
-    pg.wait_for_url("**/account",timeout=8000); pg.get_by_role("button",name="Not now").click(timeout=6000); ck("open-redirect next ignored",pg.url.startswith("http://localhost:3100/account"))
+    pg.wait_for_url("**/account",timeout=8000); pg.locator("[aria-label=\"Quick start\"] button[aria-label=Close]").click(timeout=6000); pg.get_by_role("button",name="Not now").click(timeout=6000); ck("open-redirect next ignored",pg.url.startswith("http://localhost:3100/account"))
     # account hub for desktop
     pg.set_viewport_size({"width":1280,"height":820}); pg.wait_for_selector(".tl"); pg.screenshot(path="/tmp/shot.png")
     ck("business account: Business pages tool first",pg.locator(".tl b").first.inner_text() in ("Business pages",))

@@ -36,7 +36,7 @@ with sync_playwright() as p:
     pg.goto("http://localhost:3100/login"); pg.evaluate("localStorage.setItem('token','t')")
     pg.goto("http://localhost:3100/account"); pg.wait_for_selector(".tl")
     ck("personal: bottom bar shows Find and Jobs", pg.locator("nav.bnav").get_by_text("Find").count() == 1 and pg.locator("nav.bnav").get_by_text("Jobs").count() == 1)
-    pg.get_by_role("button", name="Switch account").first.click()
+    pg.get_by_role("button", name="Switch account").first.click(); pg.locator(".qs-bar").get_by_role("button", name="Switch").click()
     pg.wait_for_selector("[role=dialog]")
     ck("switcher lists all three accounts", pg.locator("[role=dialog] .tl").count() == 3 and pg.get_by_text("Acme Ltd").count() >= 1)
     ck("staff account shows company and how you appear there", pg.locator("[role=dialog]").get_by_text("Staff (member) · Ada O., Designer").count() == 1)
@@ -52,7 +52,7 @@ with sync_playwright() as p:
     ck("PIN token sent with company request", any(c[1] == f"/companies/{CID}" and c[3] == "TOK" for c in calls))
     ck("top bar names the open account", "Acme Ltd" in pg.get_by_role("button", name="Switch account").first.text_content())
     # business space
-    pg.goto("http://localhost:3100/account"); pg.get_by_role("button", name="Switch account").first.click(); pg.wait_for_selector("[role=dialog]")
+    pg.goto("http://localhost:3100/account"); pg.get_by_role("button", name="Switch account").first.click(); pg.locator(".qs-bar").get_by_role("button", name="Switch").click(); pg.wait_for_selector("[role=dialog]")
     pg.locator("[role=dialog] .tl", has_text="Ada Shop").click(); pg.wait_for_url("**/business/ada-shop")
     pg.wait_for_selector("nav.bnav")
     ck("business interface: bottom bar shows My page", pg.locator("nav.bnav").get_by_text("My page").count() == 1)

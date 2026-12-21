@@ -5,6 +5,9 @@ import { clearSpaceState } from "./spaces";
 export type Remembered = { u: string; n: string; t: string };
 const KEY = "officials_accounts";
 export const ASK = "officials_qs_ask";
+export const OPEN = "officials_qs_open";
+/** Opens the Quick start sheet from anywhere (the big card on the feed uses this). */
+export function openQuickStart() { window.dispatchEvent(new Event("officials:quickstart")); }
 
 export function remembered(): Remembered[] {
   try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; }
@@ -38,4 +41,4 @@ export async function switchTo(a: Remembered): Promise<boolean> {
   }
 }
 /** Call right after a successful sign-in or sign-up: asks the quick start question once. */
-export function askQuickStart() { try { localStorage.setItem(ASK, "1"); } catch { /* storage blocked */ } }
+export function askQuickStart() { try { localStorage.setItem(ASK, "1"); localStorage.setItem(OPEN, "1"); } catch { /* storage blocked */ } }

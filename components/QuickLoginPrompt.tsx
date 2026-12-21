@@ -12,11 +12,19 @@ export default function QuickLoginPrompt() {
     let ask = false;
     try { ask = localStorage.getItem(ASK) === "1" && !!localStorage.getItem("token"); } catch { /* storage blocked */ }
     if (!ask) return;
-    const t = setTimeout(async () => {
+    // Quick start directions come first; this question follows when that sheet is closed
+    const reveal = async () => {
       if (isNative()) { try { setNative(await biometricAvailable()); } catch { setNative(false); } }
       setShow(true);
+    };
+    const onClosed = () => { window.removeEventListener("officials:qs-closed", onClosed); setTimeout(reveal, 300); };
+    const t = setTimeout(() => {
+      let pending = false;
+      try { pending = localStorage.getItem("officials_qs_open") === "1" && !location.pathname.startsWith("/welcome"); } catch { /* storage blocked */ }
+      if (pending || document.querySelector('.sheet')) window.addEventListener("officials:qs-closed", onClosed);
+      else reveal();
     }, 1200);
-    return () => clearTimeout(t);
+    return () => { clearTimeout(t); window.removeEventListener("officials:qs-closed", onClosed); };
   }, []);
   function close() { try { localStorage.removeItem(ASK); } catch { /* storage blocked */ } setShow(false); }
   async function turnOn() {
@@ -28,7 +36,7 @@ export default function QuickLoginPrompt() {
   }
   if (!show) return null;
   return (
-    <div className="sheet" role="dialog" aria-modal="true" aria-label="Quick start">
+    <div className="sheet" role="dialog" aria-modal="true" aria-label="Remember this login">
       <div className="sheet-in">
         <h2 style={{ margin: 0 }}>Quick start</h2>
         <p style={{ margin: ".5rem 0" }}>Open Officials in one tap next time{native ? ", unlocked with your fingerprint, face or screen lock" : ""}. This account will be remembered on this device only, and you can switch between accounts at any time from the top bar.</p>

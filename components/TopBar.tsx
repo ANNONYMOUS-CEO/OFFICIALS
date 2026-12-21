@@ -5,6 +5,8 @@ import { api } from "../lib/api";
 import Icon from "./Icon";
 import QrScan from "./QrScan";
 import SpaceSwitcher from "./SpaceSwitcher";
+import QuickStart from "./QuickStart";
+import { OPEN } from "../lib/accounts";
 import { useSpace } from "./useSpace";
 import { KIND_ICON, shownName } from "../lib/spaces";
 
@@ -20,6 +22,21 @@ export default function TopBar() {
   const [signedIn, setSignedIn] = useState(false);
   const [scan, setScan] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [quick, setQuick] = useState(false);
+  useEffect(() => {
+    const open = () => setQuick(true);
+    window.addEventListener("officials:quickstart", open);
+    return () => window.removeEventListener("officials:quickstart", open);
+  }, []);
+  // right after signing in, the next page that opens shows Quick start (directions)
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(OPEN) === "1" && localStorage.getItem("token") && !["/welcome", "/login", "/register", "/forgot", "/reset", "/confirm-email"].includes(path)) {
+        localStorage.removeItem(OPEN); setQuick(true);
+      }
+    } catch { /* storage blocked */ }
+  }, [path]);
+  function closeQuick() { setQuick(false); window.dispatchEvent(new Event("officials:qs-closed")); }
   const [counts, setCounts] = useState<{ notifications: number; messages: number } | null>(null);
   useEffect(() => {
     async function poll() {
@@ -48,10 +65,11 @@ export default function TopBar() {
           {NAV.map(([href, label]) => <a key={href} href={href} className={on(href) ? "on" : ""}>{label}</a>)}
         </nav>
         <div className="hdr-end">
+          <button type="button" className="ib qsi" onClick={() => setQuick(true)} aria-label="Quick start" title="Quick start"><Icon name="spark" /></button>
           <button type="button" className="ib show-d" onClick={() => setScan(true)} aria-label="Scan QR code"><Icon name="qr" /></button>
           {signedIn ? (
             <>
-              <button type="button" className="bt ghost sm" onClick={() => setSwitching(true)} aria-label="Switch account" title="Switch account"
+              <button type="button" className="bt ghost sm" onClick={() => setQuick(true)} aria-label="Switch account" title="Switch account"
                 style={{ margin: 0, padding: ".4rem .65rem", gap: ".35rem" }}>
                 <Icon name={space ? KIND_ICON[space.kind] : "user"} className="" />
                 <span className="show-d" style={{ maxWidth: "10rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{space ? shownName(space) : "Switch account"}</span>
@@ -70,6 +88,7 @@ export default function TopBar() {
       </div>
     </header>
     {scan && <QrScan onClose={() => setScan(false)} />}
+    {quick && <QuickStart signedIn={signedIn} onClose={closeQuick} onSwitch={() => setSwitching(true)} />}
     {switching && <SpaceSwitcher onClose={() => setSwitching(false)} />}
     </>
   );

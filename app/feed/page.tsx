@@ -7,7 +7,7 @@ import WhereBar from "../../components/WhereBar";
 import Stars from "../../components/Stars";
 import VerifiedBadge from "../../components/VerifiedBadge";
 import Icon from "../../components/Icon";
-import QuickStart from "../../components/QuickStart";
+import { openQuickStart } from "../../lib/accounts";
 
 const MODES = [
   ["cv", "Find talent", "People's CVs", "user", "Browse CVs. Open one, download it, call the person."],
@@ -39,7 +39,6 @@ export default function Feed() {
   const [listening, setListening] = useState(false); const [canSpeak, setCanSpeak] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [toast, setToast] = useState("");
-  const [quick, setQuick] = useState(false);
   const [slow, setSlow] = useState(false);
   const seed = useRef(Math.random().toString(36).slice(2, 10));
   const skipFirst = useRef(false);
@@ -119,14 +118,17 @@ export default function Feed() {
           {canSpeak && <button type="button" className={`ib ${listening ? "live" : ""}`} onClick={listen} aria-label="Search by voice"><Icon name="mic" /></button>}
         </form>
         <div className="hero-cta">
-          <button type="button" className="bt qs" onClick={() => setQuick(true)}><span className="key" aria-hidden="true">⚿</span>Quick start</button>
-          {signedIn
+                    {signedIn
             ? <a className="bt white" href="/account">Go to my account <Icon name="arrow" className="" /></a>
             : <><a className="bt gold" href="/register">Create free account</a><a className="bt" href="/login" style={{ background: "rgba(255,255,255,.16)" }}>Sign in</a></>}
         </div>
       </section>
 
-      {quick && <QuickStart signedIn={signedIn} onClose={() => setQuick(false)} />}
+      <button type="button" className="qcard" onClick={openQuickStart}>
+        <span className="qi"><Icon name="spark" /></span>
+        <span style={{ flex: 1, textAlign: "left" }}><b>Quick start</b><small>Tell us what you need: your profile, a shop, a company, letters, logos and more.</small></span>
+        <Icon name="arrow" />
+      </button>
       <div className="seg" role="tablist" aria-label="What are you looking for?">
         <span className="pill" style={{ transform: `translateX(${idx * 100}%)` }} aria-hidden="true" />
         {MODES.map(([k, label, sub, icon]) => (
