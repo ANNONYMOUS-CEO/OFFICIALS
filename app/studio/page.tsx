@@ -41,6 +41,7 @@ export default function Studio() {
   const [logoOpts, setLogoOpts] = useState<LogoOpts>({ text: "", shape: "circle", wordmark: false });
   const [note, setNote] = useState("");
   const [isLocal, setIsLocal] = useState(false);
+  const [guest, setGuest] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const me = useRef<any>(null);
 
@@ -60,6 +61,9 @@ export default function Studio() {
   }
   useEffect(() => {
     setIsLocal(location.hostname === "localhost");
+    let signedIn = false;
+    try { signedIn = !!localStorage.getItem("token"); } catch { /* storage blocked */ }
+    if (!signedIn) { setGuest(true); setSources([{ key: "guest", label: "Start from blank" }]); setSource("guest"); setInfo({ ...blank, url: location.origin }); return; }
     Promise.all([api("/me"), api("/businesses/mine")]).then(([m, list]) => {
       me.current = m;
       setSources([{ key: "me", label: "My personal page" }, ...list.map((b: any) => ({ key: b.slug, label: b.name }))]);
@@ -108,6 +112,7 @@ export default function Studio() {
   return (
     <>
       <h1>Studio</h1>
+      {guest && <p className="safety" role="note"><b>You are trying Studio as a visitor.</b> Make cards, flyers and logos and download them free. <a href="/register?next=/studio">Create a free account</a> to fill them in from your profile and save your work.</p>}
       <nav><a href="/studio/designs">Design editor (letters, invoices, ID cards)</a><a href="/profile">Profile</a><a href="/business">My business pages</a></nav>
       <label>Make it for
         <select value={source} onChange={(e) => pick(e.target.value)}>{sources.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select>
@@ -133,7 +138,7 @@ export default function Studio() {
           <label><input type="checkbox" checked={logoOpts.wordmark} onChange={(e) => setLogoOpts({ ...logoOpts, wordmark: e.target.checked })} />Show the name under the logo</label>
           {text("name", "Name")}
           <p><button type="button" onClick={() => download(canvas.current!, `${fileName(info.name)}-logo.png`)}>Download logo (PNG)</button></p>
-          {source !== "me" && <button type="button" onClick={setPageLogo}>Use as my business page logo</button>}
+          {!guest && source !== "me" && <button type="button" onClick={setPageLogo}>Use as my business page logo</button>}
         </>
       ) : (
         <>

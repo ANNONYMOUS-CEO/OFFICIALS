@@ -3,7 +3,7 @@ import Icon from "./Icon";
 
 // The five places people start from. Works for visitors too: nobody needs an account to look around.
 const ITEMS = [
-  { icon: "doc", title: "Documentation", sub: "Letters, invoices, IDs and your document vault", href: "/vault", next: "/vault" },
+  { icon: "doc", title: "Documentation", sub: "Letters, invoices, certificates and ID cards. Free to try", href: "/studio/designs", next: "/studio/designs" },
   { icon: "palette", title: "Studio", sub: "Logos, flyers, cards and your brand kit", href: "/studio", next: "/studio" },
   { icon: "store", title: "Business or professional", sub: "A public page with your work, products and services", href: "/business", next: "/business" },
   { icon: "building", title: "Company or organisation", sub: "Team, letters for approval, jobs and hiring", href: "/company/new", next: "/company/new" },

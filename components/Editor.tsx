@@ -181,6 +181,7 @@ export default function Editor({ space, initial, brand, defaults, stamp, signatu
   async function save() {
     setErr(""); setMsg("");
     try {
+      if (!localStorage.getItem("token")) { setErr("Create a free account to save your designs. Downloading works without one."); return; }
       const all2 = await keep(); const body = { name: name.trim() || "Untitled", size, w: dim.w, h: dim.h, pages: all2, thumb: thumb() };
       if (id) await api(`/designs/${id}`, "PUT", body); else { const r = await api(`/designs?space=${encodeURIComponent(space)}`, "POST", body); setId(r.id); history.replaceState(null, "", `?space=${encodeURIComponent(space)}&id=${r.id}`); }
       setMsg("Saved");

@@ -11,8 +11,9 @@ export default function Designs() {
   const [space, setSpace] = useState(""); const [label, setLabel] = useState("");
   const [rows, setRows] = useState<Row[] | null>(null); const [brand, setBrand] = useState<Brand | null>(null);
   const [showBrand, setShowBrand] = useState(false); const [err, setErr] = useState("");
+  const [guest, setGuest] = useState(false);
   useEffect(() => {
-    try { if (!localStorage.getItem("token")) { location.replace("/login?next=/studio/designs"); return; } } catch { /* storage blocked */ }
+    try { if (!localStorage.getItem("token")) { setGuest(true); setSpace("personal"); setLabel("you"); setRows([]); setBrand({ ...EMPTY_BRAND }); return; } } catch { /* storage blocked */ }
     (async () => {
       try {
         const list = await loadSpaces(); const id = activeSpaceId(); const s = list.find((x) => x.id === id) || list[0];
@@ -32,13 +33,14 @@ export default function Designs() {
     <div className="wide">
       <h1>My designs</h1>
       <p className="muted">For {label}. Letters, memos, invoices, certificates, ID cards and more, all in your brand.</p>
+      {guest && <p className="safety" role="note"><b>You are trying this as a visitor.</b> Design and download as much as you like, free. <a href="/register?next=/studio/designs">Create a free account</a> to save your designs and use your brand kit.</p>}
       {err && <p className="err" role="alert">{err}</p>}
       <h2>Start a new one</h2>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(10rem,1fr))", gap: ".6rem" }}>
         {TEMPLATES.map((t) => <a key={t.id} className="tl" href={`/studio/editor?space=${q}&tpl=${t.id}`}><b>{t.name}</b><span>{t.note} · {SIZES[t.size].label}</span></a>)}
       </div>
-      <h2>Saved</h2>
-      {!rows.length && <p className="muted">Nothing saved yet.</p>}
+      {!guest && <h2>Saved</h2>}
+      {!guest && !rows.length && <p className="muted">Nothing saved yet.</p>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(9rem,1fr))", gap: ".7rem" }}>
         {rows.map((r) => (
           <div className="card" key={r.id}>
@@ -48,7 +50,7 @@ export default function Designs() {
           </div>
         ))}
       </div>
-      <p style={{ marginTop: "1rem" }}><button type="button" className="bt ghost" onClick={() => setShowBrand(!showBrand)}>{showBrand ? "Hide brand kit" : "Brand kit"}</button> <a href="/studio">Quick cards, flyers and logos</a></p>
+      <p style={{ marginTop: "1rem" }}>{!guest && <button type="button" className="bt ghost" onClick={() => setShowBrand(!showBrand)}>{showBrand ? "Hide brand kit" : "Brand kit"}</button>} <a href="/studio">Quick cards, flyers and logos</a></p>
       {showBrand && <BrandForm space={space} brand={brand} onSaved={setBrand} />}
     </div>
   );
