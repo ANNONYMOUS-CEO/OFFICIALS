@@ -62,7 +62,7 @@ with sync_playwright() as p:
             pg.fill("input[name=email]","a@b.co"); pg.fill("input[name=password]","badbadbad"); pg.get_by_role("button",name="Sign in").click(); pg.wait_for_selector(".err")
             ck("wrong password message",pg.locator(".err").inner_text()=="Wrong email or password")
             pg.fill("input[name=password]","goodpass1"); pg.get_by_role("button",name="Sign in").click(); pg.wait_for_url("http://localhost:3100/",timeout=8000)
-            pg.wait_for_selector(".fcard"); ck("login returns to feed via ?next=/",pg.locator(".fcard").count()>0)
+            pg.wait_for_selector(".fcard"); pg.get_by_role("button",name="Not now").click(timeout=6000); ck("login returns to feed via ?next=/",pg.locator(".fcard").count()>0)
             ck("signed-in footer offers Switch my CV on",pg.get_by_text("Switch my CV on").count()==1)
             pg.get_by_role("button",name="Like").first.click(); pg.wait_for_timeout(500)
             ck("like posts kind+id",any(l[1]=="/feed/like" and json.loads(l[3])=={"kind":"business","id":"id0"} for l in log))
@@ -95,14 +95,15 @@ with sync_playwright() as p:
         pg.fill("input[autocomplete=name]","Zed Ltd Admin"); pg.fill("input[autocomplete=username]","Zed Admin!"); 
         ck(f"{label}: username auto-cleaned",pg.input_value("input[autocomplete=username]")=="zedadmin")
         pg.fill("input[type=email]","z@z.co"); pg.fill("input[autocomplete=new-password]","password1"); pg.screenshot(path=f"register2_{label}.png")
-        pg.get_by_role("button",name="Create account").click(); pg.wait_for_url("**/welcome?go=%2Fcompany%2Fnew",timeout=8000); pg.get_by_role("button",name="Skip for now").click(); pg.wait_for_url("**/company/new",timeout=8000)
+        pg.get_by_role("button",name="Create account").click(); pg.wait_for_url("**/welcome?go=%2Fcompany%2Fnew",timeout=8000); pg.get_by_role("button",name="Turn on quick start").wait_for(timeout=8000); ck(f"{label}: quick start question appears after sign-up",True); pg.get_by_role("button",name="Not now").click(); pg.get_by_role("button",name="Skip for now").click(); pg.wait_for_url("**/company/new",timeout=8000)
         body=[l for l in log if l[1]=="/register"][-1][3]; d=json.loads(body)
         ck(f"{label}: register sends account_type=company + full_name",d["account_type"]=="company" and d["full_name"]=="Zed Ltd Admin")
+        ck(f"{label}: sign-up sends email only, and asks to stay signed in",d.get("email")=="z@z.co" and "phone" not in d and d.get("remember") is True)
         ctx.close()
     # open redirect protection
     ctx=b.new_context(); pg=ctx.new_page(); pg.route("http://localhost:8000/**",route)
     pg.goto("http://localhost:3100/login?next=//evil.example.com"); pg.fill("input[name=email]","a@b.co"); pg.fill("input[name=password]","goodpass1"); pg.get_by_role("button",name="Sign in").click()
-    pg.wait_for_url("**/account",timeout=8000); ck("open-redirect next ignored",pg.url.startswith("http://localhost:3100/account"))
+    pg.wait_for_url("**/account",timeout=8000); pg.get_by_role("button",name="Not now").click(timeout=6000); ck("open-redirect next ignored",pg.url.startswith("http://localhost:3100/account"))
     # account hub for desktop
     pg.set_viewport_size({"width":1280,"height":820}); pg.wait_for_selector(".tl"); pg.screenshot(path="/tmp/shot.png")
     ck("business account: Business pages tool first",pg.locator(".tl b").first.inner_text() in ("Business pages",))

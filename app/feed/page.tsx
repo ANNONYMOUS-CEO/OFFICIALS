@@ -7,6 +7,7 @@ import WhereBar from "../../components/WhereBar";
 import Stars from "../../components/Stars";
 import VerifiedBadge from "../../components/VerifiedBadge";
 import Icon from "../../components/Icon";
+import QuickStart from "../../components/QuickStart";
 
 const MODES = [
   ["cv", "Find talent", "People's CVs", "user", "Browse CVs. Open one, download it, call the person."],
@@ -38,6 +39,8 @@ export default function Feed() {
   const [listening, setListening] = useState(false); const [canSpeak, setCanSpeak] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [toast, setToast] = useState("");
+  const [quick, setQuick] = useState(false);
+  const [slow, setSlow] = useState(false);
   const seed = useRef(Math.random().toString(36).slice(2, 10));
   const skipFirst = useRef(false);
   const ticket = useRef(0); const sentinel = useRef<HTMLDivElement>(null); const loadedKey = useRef("");
@@ -62,7 +65,9 @@ export default function Feed() {
     if (f.how) p.set("service_mode", f.how); if (f.verified) p.set("verified", "true");
     if (pt) { p.set("lat", String(pt.lat)); p.set("lng", String(pt.lng)); if (radius) p.set("radius_km", radius); }
     try {
-      const d = await api(`/discover?${p}`);
+      let d;
+      try { d = await api(`/discover?${p}`); }
+      catch { await new Promise((r) => setTimeout(r, 4000)); d = await api(`/discover?${p}`); }  // a sleeping server often needs a second try
       if (mine !== ticket.current) return;
       const rows: FeedItem[] = Array.isArray(d.items) ? d.items : [];
       setItems((old) => (reset ? rows : [...old, ...rows])); setNext(d.next ?? null); if (reset && Array.isArray(d.categories)) setCats(d.categories);
@@ -70,6 +75,7 @@ export default function Feed() {
   }, [mode, q, f, pt, radius]);
 
   useEffect(() => { if (!w.ready || loadedKey.current === key) return; loadedKey.current = key; if (skipFirst.current) { skipFirst.current = false; return; } load(true, 0); }, [load, key, w.ready]);
+  useEffect(() => { if (!loading) { setSlow(false); return; } const t = setTimeout(() => setSlow(true), 3500); return () => clearTimeout(t); }, [loading]);
   useEffect(() => { const t = setTimeout(() => setQ(typed.trim()), 350); return () => clearTimeout(t); }, [typed]);
   useEffect(() => {
     const el = sentinel.current; if (!el) return;
@@ -113,12 +119,14 @@ export default function Feed() {
           {canSpeak && <button type="button" className={`ib ${listening ? "live" : ""}`} onClick={listen} aria-label="Search by voice"><Icon name="mic" /></button>}
         </form>
         <div className="hero-cta">
+          <button type="button" className="bt qs" onClick={() => setQuick(true)}><span className="key" aria-hidden="true">⚿</span>Quick start</button>
           {signedIn
             ? <a className="bt white" href="/account">Go to my account <Icon name="arrow" className="" /></a>
             : <><a className="bt gold" href="/register">Create free account</a><a className="bt" href="/login" style={{ background: "rgba(255,255,255,.16)" }}>Sign in</a></>}
         </div>
       </section>
 
+      {quick && <QuickStart signedIn={signedIn} onClose={() => setQuick(false)} />}
       <div className="seg" role="tablist" aria-label="What are you looking for?">
         <span className="pill" style={{ transform: `translateX(${idx * 100}%)` }} aria-hidden="true" />
         {MODES.map(([k, label, sub, icon]) => (
@@ -215,6 +223,7 @@ export default function Feed() {
         {loading && Array.from({ length: items.length ? 3 : 6 }).map((_, i) => <div className="skel" key={`s${i}`} />)}
       </div>
 
+      {loading && slow && <p className="muted" role="status" style={{ textAlign: "center" }}>Waking the server up. The first visit can take up to a minute. It is quick after that.</p>}
       {failed && <div className="empty"><h2>We could not load this</h2><p>Check your internet and try again.</p><button type="button" className="bt" onClick={() => load(items.length === 0, items.length ? next ?? 0 : 0)}>Try again</button></div>}
       {!loading && !failed && items.length === 0 && (
         <div className="empty">

@@ -4,6 +4,7 @@ import { api } from "../../lib/api";
 import { safeNext } from "../../lib/feed";
 import AuthShell from "../../components/AuthShell";
 import Icon from "../../components/Icon";
+import { askQuickStart, rememberCurrent } from "../../lib/accounts";
 
 const TYPES = [
   { value: "individual", icon: "user", label: "Individual", desc: "Your profile, CV, cover letters and photo. Find work and be found.", next: "/profile" },
@@ -14,7 +15,8 @@ const TYPES = [
 export default function Register() {
   const [step, setStep] = useState(1);
   const [type, setType] = useState<(typeof TYPES)[number]["value"]>("individual");
-  const [form, setForm] = useState({ full_name: "", username: "", email: "", password: "" });
+  const [form, setForm] = useState({ full_name: "", username: "", email: "", phone: "", password: "" });
+  const [by, setBy] = useState<"email" | "phone">("email");
   const [error, setError] = useState("");
   const [qs, setQs] = useState("");
   useEffect(() => setQs(location.search), []);
@@ -24,8 +26,10 @@ export default function Register() {
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setError(""); setBusy(true);
     try {
-      const { token } = await api("/register", "POST", { ...form, account_type: type });
+      const { token } = await api("/register", "POST", { full_name: form.full_name, username: form.username, password: form.password, account_type: type, remember: true,
+        ...(by === "phone" ? { phone: form.phone } : { email: form.email }) });
       localStorage.setItem("token", token);
+      askQuickStart(); rememberCurrent();
       const chosen = TYPES.find((t) => t.value === type)!;
       const nx = new URLSearchParams(location.search).get("next"); location.href = nx ? safeNext(nx, chosen.next) : "/welcome?go=" + encodeURIComponent(chosen.next);
     } catch (err) { setError((err as Error).message); setBusy(false); }
@@ -61,7 +65,14 @@ export default function Register() {
                      pattern="[a-z0-9_]{3,30}" title="3 to 30 small letters, numbers or _" autoComplete="username" required />
             </label>
             <p className="muted" style={{ fontSize: ".82rem", margin: ".3rem 0 0" }}>Your page will be at officials/u/{form.username || "username"}</p>
-            <label>Email<input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" required /></label>
+            <div className="by" role="radiogroup" aria-label="Sign up with">
+              <button type="button" role="radio" aria-checked={by === "email"} className={by === "email" ? "on" : ""} onClick={() => setBy("email")}>Email</button>
+              <button type="button" role="radio" aria-checked={by === "phone"} className={by === "phone" ? "on" : ""} onClick={() => setBy("phone")}>Phone number</button>
+            </div>
+            {by === "email"
+              ? <label>Email<input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" required /></label>
+              : <label>Phone number<input type="tel" inputMode="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} autoComplete="tel" placeholder="0803 123 4567" required minLength={10} maxLength={20} /></label>}
+            <p className="muted" style={{ fontSize: ".82rem", margin: ".3rem 0 0" }}>One is enough. You can start straight away and confirm it later.</p>
             <label>Password<input type="password" value={form.password} onChange={(e) => set("password", e.target.value)} minLength={8} maxLength={72} autoComplete="new-password" required /></label>
             <p className="muted" style={{ fontSize: ".82rem", margin: ".3rem 0 0" }}>At least 8 characters.</p>
             {error && <div className="err" role="alert">{error}</div>}

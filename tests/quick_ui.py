@@ -1,0 +1,66 @@
+"""Sign up by phone, quick start sheet on the feed, remembered logins and switching."""
+import json, re, sys
+from playwright.sync_api import sync_playwright
+def ck(n, c): print(("PASS " if c else "FAIL ") + n); c or sys.exit(1)
+log = []
+def route(r):
+    req = r.request; u = req.url.replace("http://localhost:8000", ""); path = u.split("?")[0]; log.append((req.method, path, req.post_data))
+    def ok(b, code=200): r.fulfill(status=code, content_type="application/json", headers={"access-control-allow-origin": "*", "access-control-allow-headers": "*"}, body=json.dumps(b))
+    if req.method == "OPTIONS": return ok({})
+    auth = req.headers.get("authorization", "")
+    if path == "/register": return ok({"token": "tok-new"})
+    if path == "/login":
+        d = json.loads(req.post_data or "{}")
+        return ok({"detail": "Wrong email, phone number or password"}, 401) if d.get("password") != "goodpass1" else ok({"token": "tok-ada"})
+    if path == "/me":
+        if auth == "Bearer tok-ada": return ok({"username": "ada", "profile": {"full_name": "Ada Obi"}, "email_verified": True, "verification_required": False, "goals": ["x"], "account_type": "individual"})
+        if auth == "Bearer tok-bola": return ok({"username": "bola", "profile": {"full_name": "Bola Ade"}, "email_verified": True, "verification_required": False, "goals": ["x"], "account_type": "individual"})
+        if auth == "Bearer tok-new": return ok({"username": "tola", "profile": {"full_name": "Tola"}, "email_verified": False, "verification_required": False, "goals": [], "account_type": "individual"})
+        return ok({"detail": "Log in again"}, 401)
+    if path == "/spaces": return ok({"spaces": [{"id": "personal", "kind": "personal", "label": "Personal", "sub": "", "has_pin": False, "pin_required": False, "details": {}}]})
+    if path == "/notifications/count": return ok({"notifications": 0, "messages": 0})
+    if path == "/discover": return ok({"items": [], "total": 0, "next": None, "categories": []})
+    if path == "/goals": return ok({"goals": []})
+    return ok({})
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    # phone sign-up
+    ctx = b.new_context(viewport={"width": 390, "height": 800}); pg = ctx.new_page(); pg.route("http://localhost:8000/**", route)
+    pg.goto("http://localhost:3100/register"); pg.wait_for_selector(".type"); pg.get_by_role("button", name="Continue").click()
+    pg.fill("input[autocomplete=name]", "Tola"); pg.fill("input[autocomplete=username]", "tola")
+    ck("email box is the default", pg.locator("input[type=email]").count() == 1)
+    pg.get_by_role("radio", name="Phone number").click()
+    ck("phone box replaces the email box (never both)", pg.locator("input[type=email]").count() == 0 and pg.locator("input[type=tel]").count() == 1)
+    pg.fill("input[type=tel]", "0803 123 4567"); pg.fill("input[autocomplete=new-password]", "password1"); pg.get_by_role("button", name="Create account").click()
+    pg.wait_for_url("**/welcome**", timeout=8000)
+    d = json.loads([l for l in log if l[1] == "/register"][-1][2])
+    ck("phone sign-up sends phone and no email", d.get("phone") == "0803 123 4567" and "email" not in d)
+    pg.get_by_role("button", name="Turn on quick start").click(timeout=6000)
+    pg.wait_for_function("localStorage.getItem('officials_accounts')", timeout=6000)
+    saved = json.loads(pg.evaluate("localStorage.getItem('officials_accounts')") or "[]")
+    ck("quick start remembers the account on this device", len(saved) == 1 and saved[0]["u"] == "tola")
+    ctx.close()
+    # quick start sheet for a visitor
+    ctx = b.new_context(viewport={"width": 390, "height": 800}); pg = ctx.new_page(); pg.route("http://localhost:8000/**", route)
+    pg.goto("http://localhost:3100/feed"); pg.get_by_role("button", name="Quick start").click()
+    ck("quick start lists the five starting points", all(pg.get_by_text(t, exact=True).first.is_visible() for t in ("Documentation", "Studio", "Business or professional", "Company or organisation", "Individual or job seeker")))
+    ck("visitor is warned to stay careful", pg.locator(".safety").is_visible())
+    ck("a visitor can open Studio without an account", pg.locator("a.qs-item", has_text="Studio").get_attribute("href") == "/studio")
+    ck("business start point asks a visitor to sign up first", "/register?next=" in pg.locator("a.qs-item", has_text="Business or professional").get_attribute("href"))
+    ctx.close()
+    # remembered logins: continue in one tap, an expired one is dropped
+    ctx = b.new_context(viewport={"width": 390, "height": 800}); pg = ctx.new_page(); pg.route("http://localhost:8000/**", route)
+    pg.goto("http://localhost:3100/login")
+    pg.evaluate("localStorage.setItem('officials_accounts', JSON.stringify([{u:'ada',n:'Ada Obi',t:'tok-ada'},{u:'old',n:'Old Account',t:'tok-dead'}]))"); pg.reload()
+    ck("login page offers Continue as each remembered account", pg.get_by_role("button", name="Continue as Ada Obi").is_visible() and pg.get_by_role("button", name="Continue as Old Account").is_visible())
+    pg.get_by_role("button", name="Continue as Old Account").click(); pg.wait_for_selector("input[name=email]", timeout=6000)
+    ck("an expired saved sign-in asks for the password instead", "run out" in pg.locator(".err").inner_text())
+    saved = json.loads(pg.evaluate("localStorage.getItem('officials_accounts')")); ck("expired account is forgotten", [a["u"] for a in saved] == ["ada"])
+    pg.reload(); pg.get_by_role("button", name="Continue as Ada Obi").click(); pg.wait_for_url("**/account**", timeout=8000)
+    ck("one tap signs in", pg.evaluate("localStorage.getItem('token')") == "tok-ada")
+    # sign in with a phone number or username
+    pg.evaluate("localStorage.removeItem('token'); localStorage.removeItem('officials_accounts')"); pg.goto("http://localhost:3100/login")
+    pg.fill("input[name=email]", "0803 123 4567"); pg.fill("input[name=password]", "goodpass1"); pg.get_by_role("button", name="Sign in").click(); pg.wait_for_url("**/account**", timeout=8000)
+    d = json.loads([l for l in log if l[1] == "/login"][-1][2]); ck("sign in sends the phone number as typed, and stay-signed-in", d["email"] == "0803 123 4567" and d["remember"] is True)
+    ctx.close(); b.close()
+print("quick_ui done")

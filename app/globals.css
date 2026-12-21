@@ -363,3 +363,27 @@ details.more summary{cursor:pointer;font-weight:700;margin:1rem 0 .5rem}
 .cvc .fgo{white-space:nowrap}
 @media(max-width:759px){.cvc .fgo svg{display:none}.cvc .fact{gap:.2rem;padding:.4rem .3rem}.cvc .ffoot{padding-left:.3rem;padding-right:.3rem}}
 @media(max-width:759px){.cvc .fgo{font-size:.74rem;padding:.4rem .1rem}.cvc .fact{padding:.4rem .2rem}}
+
+/* ---- Quick start, quick login, safety note ---- */
+.by{display:flex;gap:.4rem;margin:1rem 0 0;padding:.25rem;background:var(--stone);border-radius:99px}
+.by button{margin:0;flex:1;padding:.5rem .8rem;border-radius:99px;background:transparent;color:var(--ink-2);font-weight:600;font-size:.9rem}
+.by button.on{background:#fff;color:var(--ink);box-shadow:var(--shadow)}
+.quick{display:grid;gap:.6rem;margin:1rem 0 .4rem}
+.qa{margin:0;display:flex;align-items:center;gap:.8rem;width:100%;padding:.8rem 1rem;background:#fff;color:var(--ink);border:1.5px solid var(--line);border-radius:16px;text-align:left}
+.qa:hover{background:var(--seal-soft)}
+.qa small{display:block;color:var(--muted);font-weight:500}
+.qa .who{width:42px;height:42px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-family:var(--font-display);font-weight:600}
+.qa .x{padding:.2rem .6rem;font-size:1.3rem;color:var(--muted);border-radius:99px}
+.qa .x:hover{background:var(--stone)}
+.safety{margin:1rem 0 0;padding:.7rem .9rem;background:#f4f1ea;border-radius:12px;font-size:.85rem;color:var(--ink-2);line-height:1.45}
+.qs-item{display:flex;align-items:center;gap:.8rem;padding:.8rem 1rem;background:#fff;border:1.5px solid var(--line);border-radius:16px;text-decoration:none;color:var(--ink)}
+.qs-item:hover{background:var(--seal-soft)}
+.qs-item .ico{width:42px;height:42px;border-radius:12px;background:var(--stone);display:grid;place-items:center;flex:none}
+.qs-item svg{width:1.25rem;height:1.25rem}
+.qs-item span span{color:var(--muted);font-size:.85rem}
+.bt.qs{background:#fff;color:var(--seal-deep);position:relative;overflow:hidden}
+.bt.qs .key{font-size:1.1rem;line-height:1;display:inline-block;transform:rotate(-35deg)}
+.bt.qs::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(201,154,46,.55),transparent);animation:shine 3.2s ease-in-out infinite}
+@keyframes shine{0%,55%{left:-60%}100%{left:130%}}
+@media(prefers-reduced-motion:reduce){.bt.qs::after{animation:none}}
+.qs-item b{color:var(--ink)}

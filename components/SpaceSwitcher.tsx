@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
-import { KIND_ICON, activeSpaceId, announceSpace, homeOf, loadSpaces, rememberUnlock, setActiveSpaceId, shownName, spaceTokens, youAs, type Space } from "../lib/spaces";
+import { KIND_ICON, clearSpaceState, activeSpaceId, announceSpace, homeOf, loadSpaces, rememberUnlock, setActiveSpaceId, shownName, spaceTokens, youAs, type Space } from "../lib/spaces";
 import Icon from "./Icon";
+import { forgetAccount, rememberCurrent, remembered, switchTo, type Remembered } from "../lib/accounts";
 
 export default function SpaceSwitcher({ onClose }: { onClose: () => void }) {
   const [spaces, setSpaces] = useState<Space[] | null>(null);
@@ -10,6 +11,10 @@ export default function SpaceSwitcher({ onClose }: { onClose: () => void }) {
   const [pin, setPin] = useState("");
   const [err, setErr] = useState("");
   const current = activeSpaceId();
+  const [others, setOthers] = useState<Remembered[]>([]);
+  const [me, setMe] = useState("");
+  useEffect(() => { setOthers(remembered()); api("/me").then((m) => setMe(m.username)).catch(() => {}); }, []);
+  async function swap(a: Remembered) { setErr(""); if (await switchTo(a)) { location.href = "/feed"; } else { setOthers(remembered()); setErr("That saved sign-in has run out. Sign in again."); } }
   useEffect(() => { loadSpaces(true).then(setSpaces).catch(() => setErr("Could not load your accounts. Check your connection.")); }, []);
 
   function enter(s: Space) {
@@ -63,6 +68,17 @@ export default function SpaceSwitcher({ onClose }: { onClose: () => void }) {
               </button>
             ))}
             <a className="bt ghost" href="/spaces" onClick={onClose} style={{ marginTop: ".4rem" }}>Manage my accounts</a>
+            {others.filter((a) => a.u !== me).length > 0 && (<>
+              <p className="muted" style={{ margin: ".8rem 0 0", fontWeight: 600 }}>Other logins on this device</p>
+              {others.filter((a) => a.u !== me).map((a) => (
+                <div key={a.u} style={{ display: "flex", gap: ".4rem" }}>
+                  <button type="button" className="tl" style={{ flex: 1, textAlign: "left", display: "flex", gap: ".8rem", alignItems: "center" }} onClick={() => swap(a)}>
+                    <span className="ico"><Icon name="user" /></span><span style={{ flex: 1 }}><b>{a.n}</b><br /><span>@{a.u}</span></span>
+                  </button>
+                  <button type="button" className="ib" aria-label={"Forget " + a.n} onClick={() => { forgetAccount(a.u); setOthers(remembered()); }}><Icon name="close" /></button>
+                </div>))}
+            </>)}
+            <button type="button" className="bt ghost" style={{ margin: 0 }} onClick={async () => { await rememberCurrent(); try { localStorage.removeItem("token"); } catch { /* storage blocked */ } clearSpaceState(); location.href = "/login"; }}>Add another login</button>
           </div>
         )}
       </div>
