@@ -8,13 +8,14 @@ log = []
 CV = {"kind": "cv", "id": "ada", "title": "Ada Obi", "subtitle": "Graphic designer", "text": "", "place": "Abuja", "image": "/img/d/1?w=480", "avatar": "/img/u/ada",
       "has_cover": True, "docs_n": 3, "likes": 0, "views": 0, "liked": False, "saved": False, "distance_km": None, "posted": "2026-12-20T10:00:00", "skills": ["Logo"], "verified": True, "jobs": 1, "like_kind": "person"}
 NOCV = {**CV, "id": "tola", "title": "Tola", "image": "/img/u/tola", "has_cover": False, "docs_n": 0}
+OLD = {k: v for k, v in {**CV, "id": "old", "title": "Old Server", "image": "/img/u/old"}.items() if k not in ("avatar", "has_cover", "docs_n")}
 def route(r):
     req = r.request; u = req.url.replace("http://localhost:8000", ""); path = u.split("?")[0]; log.append((req.method, u, req.post_data))
     h = {"access-control-allow-origin": "*", "access-control-allow-headers": "*"}
     if req.method == "OPTIONS": return r.fulfill(status=200, headers=h, body="{}")
     if path.startswith("/img/"): return r.fulfill(status=200, content_type="image/jpeg", headers=h, body=JPG)
     def ok(b): r.fulfill(status=200, content_type="application/json", headers=h, body=json.dumps(b))
-    if path == "/discover": return ok({"items": [CV, NOCV], "total": 2, "next": None, "categories": []})
+    if path == "/discover": return ok({"items": [CV, NOCV, OLD], "total": 3, "next": None, "categories": []})
     if path == "/people/ada/docs": return ok({"items": [{"id": "1", "kind": "cv", "title": "My CV", "url": "/img/d/1", "thumb": "/img/d/1?w=480"}, {"id": "2", "kind": "certificate", "title": "B.Sc.", "url": "/img/d/2", "thumb": "/img/d/2?w=480"}, {"id": "3", "kind": "letter", "title": "Reference", "url": "/img/d/3", "thumb": "/img/d/3?w=480"}]})
     if path == "/me/docs": return ok({"items": [{"id": "1", "kind": "cv", "title": "My CV", "url": "/img/d/1?t=x", "thumb": "/img/d/1?w=480&t=x"}], "max": 12, "cv_on": True})
     if path == "/me/docs/from-profile": return ok({"id": "9"})
@@ -29,9 +30,11 @@ with sync_playwright() as p:
     pg.goto("http://localhost:3100/feed?mode=cv"); pg.wait_for_selector(".cvc", timeout=10000)
     if pg.locator(".cvc").count() == 0: pg.get_by_role("tab", name="CVs").click()
     pg.wait_for_selector(".cvcover")
-    ck("each CV card has a big cover and a round profile picture", pg.locator(".cvcover").count() == 2 and pg.locator(".cvav").count() == 2)
+    ck("each CV card has a big cover and a round profile picture", pg.locator(".cvcover").count() == 3 and pg.locator(".cvav").count() == 3)
     ck("the card shows how many pages it holds", pg.locator(".cvcover .pages").first.inner_text().strip() == "3")
-    ck("no CV picture yet shows a friendly placeholder", pg.locator(".cvcover .ph").count() == 1)
+    ck("no CV picture yet shows a friendly placeholder", pg.locator(".cvcover .ph").count() == 2)
+    pg.wait_for_function("document.querySelectorAll('.cvav img').length === 3", timeout=6000)
+    ck("the round profile picture is drawn on every card, also when the server is older", pg.locator(".cvav img").count() == 3 and pg.locator(".cvav img").first.evaluate("e => e.naturalWidth") > 0)
     ck("profile picture is circular", pg.locator(".cvav").first.evaluate("e => getComputedStyle(e).borderRadius") in ("50%", "28px"))
     pg.screenshot(path="tests/shot_cvcards.png")
     pg.locator(".cvcover").first.click(); pg.wait_for_selector(".lb")

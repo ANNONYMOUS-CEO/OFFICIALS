@@ -116,7 +116,9 @@ export default function Feed() {
       if (list.length) setLb({ slides: list, start: 0 });
     } catch { /* the first picture stays */ }
   }
-  const openFace = (it: FeedItem) => it.avatar && setLb({ slides: [{ src: big(it.avatar), label: it.title }], start: 0 });
+  // an older server does not send "avatar" yet: then the card picture is still the profile photo
+  const faceOf = (it: FeedItem) => it.avatar ?? (it.has_cover === undefined ? it.image : null) ?? null;
+  const openFace = (it: FeedItem) => { const f = faceOf(it); if (f) setLb({ slides: [{ src: big(f), label: it.title }], start: 0 }); };
   const idx = MODES.findIndex((m) => m[0] === mode);
   const set = (k: string, v: string | boolean) => setF((o) => ({ ...o, [k]: v }));
   const nf = [f.category, f.city, f.skill, f.how, f.verified, f.radius].filter(Boolean).length;
@@ -190,14 +192,15 @@ export default function Feed() {
           if (it.kind === "cv") return (
             <article className="cvc" key={`cv:${it.id}`}>
               <button type="button" className="cvcover" onClick={() => openDocs(it)} aria-label={`Open ${it.title}'s CV and documents`}>
-                {it.has_cover && it.image
-                  ? <img src={imgSrc(it.image)!} alt={`${it.title}'s CV`} loading="lazy" onError={hide} />
+                {(it.has_cover ?? false) && it.image
+                  ? <img src={imgSrc(it.image)!} alt={`${it.title}'s CV`} loading="lazy" referrerPolicy="no-referrer" onError={hide} />
                   : <span className="ph"><b>{(it.title.trim()[0] || "?").toUpperCase()}</b><span>CV picture not added yet</span></span>}
                 {!!it.docs_n && it.docs_n > 1 && <span className="pages"><Icon name="doc" />{it.docs_n}</span>}
               </button>
               <div className="cvhead">
                 <button type="button" className="cvav" onClick={() => openFace(it)} aria-label={`Enlarge ${it.title}'s profile picture`}>
-                  {it.avatar ? <img src={imgSrc(it.avatar)!} alt="" loading="lazy" onError={hide} /> : (it.title.trim()[0] || "?").toUpperCase()}
+                  <span className="ltr" aria-hidden="true">{(it.title.trim()[0] || "?").toUpperCase()}</span>
+                  {faceOf(it) && <img src={imgSrc(faceOf(it))!} alt="" loading="lazy" referrerPolicy="no-referrer" onError={hide} />}
                 </button>
                 <a className="cvwho" href={pathFor(it)} onClick={remember}>
                   <h3 className="ftitle">{it.title}<VerifiedBadge on={it.verified} /></h3>

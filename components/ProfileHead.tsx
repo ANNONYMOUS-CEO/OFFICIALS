@@ -25,7 +25,7 @@ export default function ProfileHead({ name, image, round, verified, headline, pl
     <div className="phead">
       {zoom && image && <Lightbox slides={[{ src: image, label: name }]} onClose={() => setZoom(false)} />}
       <div className="top">
-        {image ? <button type="button" className="pavatar" onClick={() => setZoom(true)} aria-label="Enlarge picture"><img className={round ? "av round" : "av"} src={image} alt="" /></button> : <span className={round ? "av round" : "av"} aria-hidden="true">{(name.trim()[0] || "?").toUpperCase()}</span>}
+        {image ? <button type="button" className="pavatar" onClick={() => setZoom(true)} aria-label="Enlarge picture"><img className={round ? "av round" : "av"} src={image} alt="" referrerPolicy="no-referrer" /></button> : <span className={round ? "av round" : "av"} aria-hidden="true">{(name.trim()[0] || "?").toUpperCase()}</span>}
         <div style={{ minWidth: 0 }}>
           <h1>{name}<VerifiedBadge on={!!verified} /></h1>
           {headline && <p className="hl">{headline}</p>}
