@@ -189,7 +189,7 @@ export default function Feed() {
           {cats.map((c) => <button key={c} type="button" className={`chip ${f.category === c ? "on" : ""}`} onClick={() => set("category", f.category === c ? "" : c)}>{c}</button>)}
         </div>)}
 
-      <div className={`fgrid ${mode === "cv" ? "cvgrid" : ""}`}>
+      <div className={`fgrid ${mode === "cv" ? "cvgrid" : "onecol"}`}>
         {items.map((it, i) => {
           const dist = it.distance_km !== null && it.distance_km !== undefined ? <span><Icon name="pin" />{it.distance_km} km away</span> : null;
           const foot = (
@@ -234,7 +234,11 @@ export default function Feed() {
           if (it.kind === "listing") return (
             <article className="lc" key={`l:${it.id}`}>
               <a href={pathFor(it)} onClick={remember} style={{ color: "inherit", textDecoration: "none" }}>
-                {it.image ? <img className="pic" src={imgSrc(it.image)!} alt={it.title} loading="lazy" onError={hide} onClick={(e) => { e.preventDefault(); openDocs(it); }} style={{ cursor: "zoom-in" }} /> : <span className="pic" aria-hidden="true" />}
+                <span className="picbox">
+                  <span className="pic ph" aria-hidden="true"><Icon name={it.type === "service" ? "briefcase" : "store"} /><small>{it.subtitle || (it.type === "service" ? "Service" : "Product")}</small></span>
+                  {it.image && <img className="pic" src={imgSrc(it.image)!} alt={it.title} loading="lazy" referrerPolicy="no-referrer" onError={hide} onClick={(e) => { e.preventDefault(); openDocs(it); }} style={{ cursor: "zoom-in" }} />}
+                  {!!it.docs_n && it.docs_n > 1 && <span className="pages"><Icon name="camera" />{it.docs_n}</span>}
+                </span>
                 <span className="info">
                   <span className="price">{it.price || (it.type === "service" ? "Ask for a quote" : "")}</span>
                   <h3 className="ftitle">{it.title}</h3>

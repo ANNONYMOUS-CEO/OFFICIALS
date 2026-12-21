@@ -84,7 +84,7 @@ with sync_playwright() as p:
             ck("same-site QR opens the page",True)
         else:
             ck("desktop header nav + no bottom nav",pg.locator(".hdr-nav").is_visible() and not pg.locator(".bnav").is_visible())
-            ck("desktop 3-column grid",len({round(x) for x in [bx["x"] for bx in [pg.locator('.fcard, .cvc.business').nth(i).bounding_box() for i in range(3)]]})==3)
+            ck("desktop wide grid: two cards per row",len({round(x) for x in [bx["x"] for bx in [pg.locator('.fcard, .cvc.business').nth(i).bounding_box() for i in range(4)]]})==2)
         ctx.close()
     # register flow (desktop + mobile)
     for label,vp in (("desktop",{"width":1280,"height":820}),("mobile",{"width":390,"height":844})):

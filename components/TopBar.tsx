@@ -6,6 +6,7 @@ import Icon from "./Icon";
 import QrScan from "./QrScan";
 import SpaceSwitcher from "./SpaceSwitcher";
 import QuickStart from "./QuickStart";
+import DisplaySheet from "./DisplaySheet";
 import { OPEN } from "../lib/accounts";
 import { useSpace } from "./useSpace";
 import { KIND_ICON, shownName } from "../lib/spaces";
@@ -23,6 +24,12 @@ export default function TopBar() {
   const [scan, setScan] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [quick, setQuick] = useState(false);
+  const [display, setDisplay] = useState(false);
+  useEffect(() => {
+    const open = () => setDisplay(true);
+    window.addEventListener("officials:display", open);
+    return () => window.removeEventListener("officials:display", open);
+  }, []);
   useEffect(() => {
     const open = () => setQuick(true);
     window.addEventListener("officials:quickstart", open);
@@ -66,6 +73,7 @@ export default function TopBar() {
         </nav>
         <div className="hdr-end">
           {!signedIn && <button type="button" className="ib qsi" onClick={() => setQuick(true)} aria-label="Quick start" title="Quick start"><Icon name="spark" /></button>}
+          <button type="button" className="ib" onClick={() => setDisplay(true)} aria-label="Screen settings" title="Dark screen and eye comfort"><Icon name="moon" /></button>
           <button type="button" className="ib show-d" onClick={() => setScan(true)} aria-label="Scan QR code"><Icon name="qr" /></button>
           {signedIn ? (
             <>
@@ -89,6 +97,7 @@ export default function TopBar() {
     </header>
     {scan && <QrScan onClose={() => setScan(false)} />}
     {quick && <QuickStart signedIn={signedIn} onClose={closeQuick} onSwitch={() => setSwitching(true)} />}
+    {display && <DisplaySheet onClose={() => setDisplay(false)} />}
     {switching && <SpaceSwitcher onClose={() => setSwitching(false)} />}
     </>
   );

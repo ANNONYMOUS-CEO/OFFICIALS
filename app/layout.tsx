@@ -9,6 +9,8 @@ import SWRegister from "../components/SWRegister";
 import PinPrompt from "../components/PinPrompt";
 import CallLayer from "../components/CallLayer";
 import QuickLoginPrompt from "../components/QuickLoginPrompt";
+import DisplayLayer from "../components/DisplayLayer";
+import { DISPLAY_BOOT } from "../lib/display";
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -24,5 +26,5 @@ export const viewport: Viewport = { themeColor: "#0f6b56" };
 // Runs before the page paints so the app never flashes its contents while locked.
 const LOCK_GUARD = `(function(){try{var c=window.Capacitor;if(c&&c.isNativePlatform&&c.isNativePlatform()&&localStorage.getItem("officials_bio_lock")==="1"&&sessionStorage.getItem("officials_unlocked")!=="1"){document.documentElement.classList.add("locked")}}catch(e){}})();`;
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return (<html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: LOCK_GUARD }} /></head><body><TopBar /><main>{children}</main><Footer /><BottomNav /><AppLock /><PinPrompt /><CallLayer /><QuickLoginPrompt /><NativeInit /><SWRegister /></body></html>);
+  return (<html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: LOCK_GUARD }} /><script dangerouslySetInnerHTML={{ __html: DISPLAY_BOOT }} /></head><body><TopBar /><main>{children}</main><Footer /><BottomNav /><AppLock /><PinPrompt /><CallLayer /><QuickLoginPrompt /><DisplayLayer /><NativeInit /><SWRegister /></body></html>);
 }

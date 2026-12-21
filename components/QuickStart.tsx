@@ -28,6 +28,7 @@ export default function QuickStart({ signedIn, onClose, onSwitch }: { signedIn: 
         <p className="muted" style={{ margin: ".3rem 0 .6rem" }}>What do you want to do? Pick one. {signedIn ? "" : "You can look around without an account."}</p>
         <div className="qs-bar">
           <a href="/" onClick={onClose}><Icon name="feed" />Feed</a>
+          <button type="button" onClick={() => { onClose(); window.dispatchEvent(new Event("officials:display")); }}><Icon name="moon" />Screen</button>
           {signedIn ? <>
             <a href={space ? homeOf(space) : "/account"} onClick={onClose}><Icon name="user" />Dashboard</a>
             <button type="button" onClick={() => { onClose(); onSwitch?.(); }}><Icon name="swap" />Switch</button>

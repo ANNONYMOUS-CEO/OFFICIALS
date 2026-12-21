@@ -30,6 +30,10 @@ export default function CompanyProfile() {
       {(p[k] || []).map((it: any, i: number) => (
         <div key={i} style={{ borderBottom: "1px solid #e1e8e5", paddingBottom: ".5rem", marginBottom: ".5rem" }}>
           {fields.map(([f, l]) => <label key={f}>{l}<input value={it[f] || ""} onChange={(e) => set(k, p[k].map((x: any, j: number) => (j === i ? { ...x, [f]: e.target.value } : x)))} /></label>)}
+          {k === "projects" && <>
+            <label>Picture of the work (optional)<input type="file" accept="image/png,image/jpeg" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const d = await fileToDataUrl(f, 800); set(k, p[k].map((x: any, j: number) => (j === i ? { ...x, photo: d } : x))); } catch (er) { setErr((er as Error).message); } }} /></label>
+            {it.photo && <p><img src={it.photo.startsWith("http") || it.photo.startsWith("data:") ? it.photo : (process.env.NEXT_PUBLIC_API_URL || "") + it.photo} alt="Project" style={{ maxHeight: 80, borderRadius: 8 }} /> <button type="button" className="link" onClick={() => set(k, p[k].map((x: any, j: number) => (j === i ? { ...x, photo: null } : x)))}>Remove picture</button></p>}
+          </>}
           <button type="button" className="link" onClick={() => set(k, p[k].filter((_: any, j: number) => j !== i))}>Remove</button>
         </div>))}
       <button type="button" className="bt ghost sm" onClick={() => set(k, [...(p[k] || []), add])}>Add</button>
