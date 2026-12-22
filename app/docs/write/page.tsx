@@ -8,6 +8,7 @@ import { loadScaled, download, toJpeg } from "../../../lib/scan";
 import { readText } from "../../../lib/ocr";
 import { signatureFromPhoto } from "../../../lib/signature";
 import { writePdf, type Header } from "../../../lib/writepdf";
+import { KINDS, markToHtml, restructure } from "../../../lib/restructure";
 import OutputSheet, { type OutItem } from "../../../components/OutputSheet";
 
 type Mine = { brand: any; sig: string | null; stamp: string | null } | null;
@@ -28,25 +29,25 @@ const TEMPLATES: Record<string, Tpl> = {
   letter: { label: "Formal letter", about: "To a person or an office", fields: [
     { k: "from", label: "Your address", hint: "Where the letter is coming from" }, { k: "to", label: "Who is it for?", hint: "For example: The Managing Director" }, { k: "org", label: "Their organisation and address", hint: "Name of the place and where it is" },
     { k: "subject", label: "Subject of the letter", hint: "A short heading, like: Request for a meeting" }, { k: "body", label: "What do you want to say?", hint: "Say it in your own words", long: true }, { k: "name", label: "Your name", hint: "For the end of the letter" }],
-    build: (v) => `<div style="text-align:right">${one(v.from, "[Your address]")}</div><div style="text-align:right">${today()}</div>${L("<br>")}${L(one(v.to, "The [Title of person]"))}${L(one(v.org, "[Name of organisation and address]"))}${L("<br>")}${L("Dear Sir/Madam,")}${L("<br>")}${L(`<b><u>${one(v.subject, "[SUBJECT OF THE LETTER]").toUpperCase()}</u></b>`)}${L("<br>")}${para(v.body, "[Write your letter here.]")}${L("<br>")}${L("Yours faithfully,")}${L("<br><br>")}${L(one(v.name, "[Your name]"))}` },
+    build: (v) => `<div style="text-align:right">${one(v.from, "[Your address]")}</div><div style="text-align:right">${today()}</div>${L("<br>")}${L(one(v.to, "The [Title of person]"))}${L(one(v.org, "[Name of organisation and address]"))}${L("<br>")}${L("Dear Sir/Madam,")}${L("<br>")}${L(`<b><u>${one(v.subject, "[SUBJECT OF THE LETTER]").toUpperCase()}</u></b>`)}${L("<br>")}${para(v.body, "[Write your letter here.]")}${L("<br>")}${L("Yours faithfully,")}${L("<br><br>")}${L("______________________")}${L(one(v.name, "[Your name]"))}` },
   application: { label: "Job application", about: "Applying for a post", fields: [
     { k: "company", label: "Company or office", hint: "Who are you writing to?" }, { k: "post", label: "The job", hint: "For example: Sales Officer" }, { k: "where", label: "Where did you see it?", hint: "Newspaper, website, a friend…" },
     { k: "about", label: "Who are you, and what have you done?", hint: "Your school, work and skills", long: true }, { k: "phone", label: "Your phone number", hint: "So they can call you" }, { k: "name", label: "Your name", hint: "For the end of the letter" }],
-    build: (v) => `<div style="text-align:right">${today()}</div>${L("The Human Resources Manager,")}${L(one(v.company, "[Company name and address]"))}${L("<br>")}${L("Dear Sir/Madam,")}${L("<br>")}${L(`<b><u>APPLICATION FOR THE POST OF ${one(v.post, "[JOB TITLE]").toUpperCase()}</u></b>`)}${L("<br>")}${L(`I write to apply for the position of ${one(v.post, "[job title]")} advertised ${v.where.trim() ? "on " + esc(v.where.trim()) : "on [where you saw it]"}.`)}${para(v.about, "[Say who you are and what you have done.]")}${L("<br>")}${L("I have attached my CV and certificates. I am available for an interview at your convenience.")}${L("<br>")}${L("Yours faithfully,")}${L("<br><br>")}${L(one(v.name, "[Your name]"))}${L(one(v.phone, "[Phone number]"))}` },
+    build: (v) => `<div style="text-align:right">${today()}</div>${L("The Human Resources Manager,")}${L(one(v.company, "[Company name and address]"))}${L("<br>")}${L("Dear Sir/Madam,")}${L("<br>")}${L(`<b><u>APPLICATION FOR THE POST OF ${one(v.post, "[JOB TITLE]").toUpperCase()}</u></b>`)}${L("<br>")}${L(`I write to apply for the position of ${one(v.post, "[job title]")} advertised ${v.where.trim() ? "on " + esc(v.where.trim()) : "on [where you saw it]"}.`)}${para(v.about, "[Say who you are and what you have done.]")}${L("<br>")}${L("I have attached my CV and certificates. I am available for an interview at your convenience.")}${L("<br>")}${L("Yours faithfully,")}${L("<br><br>")}${L("______________________")}${L(one(v.name, "[Your name]"))}${L(one(v.phone, "[Phone number]"))}` },
   report: { label: "Short report", about: "Introduction, findings, advice", fields: [
     { k: "title", label: "Title of the report", hint: "What is it about?" }, { k: "author", label: "Prepared by", hint: "Your name" }, { k: "intro", label: "Introduction", hint: "Why was this report written?", long: true },
     { k: "findings", label: "Findings", hint: "What did you find?", long: true }, { k: "advice", label: "Recommendations", hint: "What should be done?", long: true }],
-    build: (v) => `<h1>${one(v.title, "[Report title]")}</h1>${L(`Prepared by ${one(v.author, "[name]")} · ${today()}`)}${L("<br>")}<h2>1. Introduction</h2>${para(v.intro, "[Why this report was written.]")}<h2>2. Findings</h2>${para(v.findings, "[What you found.]")}<h2>3. Recommendations</h2>${para(v.advice, "[What should be done.]")}` },
+    build: (v) => `<h1>${one(v.title, "[Report title]")}</h1>${L(`Prepared by ${one(v.author, "[name]")} · ${today()}`)}${L("<br>")}<h2>1. Introduction</h2>${para(v.intro, "[Why this report was written.]")}<h2>2. Findings</h2>${para(v.findings, "[What you found.]")}<h2>3. Recommendations</h2>${para(v.advice, "[What should be done.]")}${L("<br>")}${L(`Prepared by: ${one(v.author, "[name]")}`)}${L("<br><br>")}${L("Signature: ______________________")}${L(`Date: ${today()}`)}` },
   minutes: { label: "Meeting minutes", about: "Who came and what was decided", fields: [
     { k: "place", label: "Where was the meeting?", hint: "The place" }, { k: "present", label: "Who was present?", hint: "Names" }, { k: "absent", label: "Who was absent?", hint: "Names, or say none" },
-    { k: "agenda", label: "What was on the agenda?", hint: "One item per line", long: true }, { k: "decisions", label: "What was decided?", hint: "One decision per line, with who and by when", long: true }, { k: "ended", label: "What time did it end?", hint: "For example: 3:30 pm" }],
-    build: (v) => `<h1>Minutes of meeting</h1>${L(`Date: ${today()}`)}${L(`Place: ${one(v.place, "[place]")}`)}${L(`Present: ${one(v.present, "[names]")}`)}${L(`Absent: ${one(v.absent, "[names]")}`)}${L("<br>")}<h2>Agenda</h2>${items(v.agenda, "[Item]", "ol")}<h2>Decisions and action</h2>${items(v.decisions, "[Decision], [who], [by when]", "ul")}${L(`Meeting ended at ${one(v.ended, "[time]")}.`)}` },
+    { k: "agenda", label: "What was on the agenda?", hint: "One item per line", long: true }, { k: "decisions", label: "What was decided?", hint: "One decision per line, with who and by when", long: true }, { k: "ended", label: "What time did it end?", hint: "For example: 3:30 pm" }, { k: "secretary", label: "Who took the minutes?", hint: "The secretary's name" }, { k: "chairman", label: "Who was the chairman?", hint: "The name of who led the meeting" }],
+    build: (v) => `<h1>Minutes of meeting</h1>${L(`Date: ${today()}`)}${L(`Place: ${one(v.place, "[place]")}`)}${L(`Present: ${one(v.present, "[names]")}`)}${L(`Absent: ${one(v.absent, "[names]")}`)}${L("<br>")}<h2>Agenda</h2>${items(v.agenda, "[Item]", "ol")}<h2>Decisions and action</h2>${items(v.decisions, "[Decision], [who], [by when]", "ul")}${L(`Meeting ended at ${one(v.ended, "[time]")}.`)}${L("<br><br>")}${L(`Minutes taken by: ${one(v.secretary, "[secretary]")}`)}${L("Signature: ______________________")}${L("<br>")}${L(`Approved by (Chairman): ${one(v.chairman, "[chairman]")}`)}${L("Signature: ______________________   Date: ____________")}` },
   receipt: { label: "Receipt note", about: "Money received", fields: [
     { k: "from", label: "Received from", hint: "The name of who paid" }, { k: "amount", label: "Amount", hint: "In figures" }, { k: "words", label: "Amount in words", hint: "Written out" }, { k: "reason", label: "Being payment for", hint: "What the money was for" }, { k: "by", label: "Received by", hint: "Your name" }],
-    build: (v) => `<h1>Receipt</h1>${L(`Date: ${today()}`)}${L(`Received from: ${one(v.from, "[name]")}`)}${L(`Amount: ${one(v.amount, "[amount in figures]")}`)}${L(`Amount in words: ${one(v.words, "[words]")}`)}${L(`Being payment for: ${one(v.reason, "[reason]")}`)}${L("<br><br>")}${L(`Received by: ${one(v.by, "[name and signature]")}`)}` },
+    build: (v) => `<h1>Receipt</h1>${L(`Date: ${today()}`)}${L(`Received from: ${one(v.from, "[name]")}`)}${L(`Amount: ${one(v.amount, "[amount in figures]")}`)}${L(`Amount in words: ${one(v.words, "[words]")}`)}${L(`Being payment for: ${one(v.reason, "[reason]")}`)}${L("<br><br>")}${L("<br>")}${L(`Received by: ${one(v.by, "[name]")}`)}${L("<br><br>")}${L("Signature: ______________________")}${L(`Date: ${today()}`)}${L("Stamp: ")}` },
   memo: { label: "Office memo", about: "A short note inside an office", fields: [
     { k: "to", label: "To", hint: "Who is it for?" }, { k: "from", label: "From", hint: "Your name and role" }, { k: "subject", label: "Subject", hint: "A few words" }, { k: "msg", label: "Message", hint: "What do they need to know?", long: true }],
-    build: (v) => `<h1>MEMO</h1>${L(`<b>To:</b> ${one(v.to, "[who]")}`)}${L(`<b>From:</b> ${one(v.from, "[name and role]")}`)}${L(`<b>Date:</b> ${today()}`)}${L(`<b>Subject:</b> ${one(v.subject, "[subject]")}`)}${L("<hr>")}${para(v.msg, "[Write the message here.]")}` },
+    build: (v) => `<h1>MEMO</h1>${L(`<b>To:</b> ${one(v.to, "[who]")}`)}${L(`<b>From:</b> ${one(v.from, "[name and role]")}`)}${L(`<b>Date:</b> ${today()}`)}${L(`<b>Subject:</b> ${one(v.subject, "[subject]")}`)}${L("<hr>")}${para(v.msg, "[Write the message here.]")}${L("<br>")}${L("Yours faithfully,")}${L("<br><br>")}${L("Signed: ______________________")}${L(one(v.from, "[Name and role]"))}` },
 };
 const uid = () => Math.random().toString(36).slice(2, 8);
 const fileUrl = (f: File) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error("Could not read the picture")); r.readAsDataURL(f); });
@@ -63,7 +64,7 @@ export default function Write() {
   const [canTalk, setCanTalk] = useState(false); useEffect(() => setCanTalk(canDictate()), []);
   const phoneFile = useRef<HTMLInputElement>(null); type Kind = "logo" | "signature" | "stamp" | "pic" | "head" | "ocr";
   const [ins, setIns] = useState<"home" | "studio" | "phone" | "details">("home"); const [phoneObj, setPhoneObj] = useState<File | null>(null); const [phoneThumb, setPhoneThumb] = useState(""); const [designPick, setDesignPick] = useState<DesignRow | null>(null);
-  const [prev, setPrev] = useState(false); const [bubble, setBubble] = useState<null | { x: number; y: number; inMv: boolean }>(null); const [tplSheet, setTplSheet] = useState<null | { id: string; step: "pick" | "how" | "ask" }>(null);
+  const [prev, setPrev] = useState(false); const [rs, setRs] = useState<null | { kind: string; hint: string; busy: boolean; err: string; scope: "all" | "sel"; text: string }>(null); const [bubble, setBubble] = useState<null | { x: number; y: number; inMv: boolean }>(null); const [tplSheet, setTplSheet] = useState<null | { id: string; step: "pick" | "how" | "ask" }>(null);
   const [vals, setVals] = useState<Record<string, string>>({}); const valsRef = useRef<Record<string, string>>({}); valsRef.current = vals; const [fi, setFi] = useState(0); const [fieldTalk, setFieldTalk] = useState(false); const fieldStop = useRef<null | Dictation>(null);
 
   // ---- setup ----
@@ -156,6 +157,30 @@ export default function Write() {
   }
   const makePdf = useCallback((off: Set<string>) => withOff(off, (h, n) => writePdf(body.current!, { header: h, numbers: n, title })), [header, title]); // eslint-disable-line react-hooks/exhaustive-deps
   const makeWord = useCallback((off: Set<string>) => withOff(off, async (h, n) => (await import("../../../lib/writedocx")).writeDocx(body.current!, { header: h, numbers: n, title })), [header, title]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- Restructure: the person's rough words, set out properly by the helper (never adds facts) ----
+  function textOfPage(): string {
+    const b = body.current; if (!b) return ""; const out: string[] = [];
+    b.childNodes.forEach((n) => { if (n.nodeType === 3) { const t = (n.textContent || "").trim(); if (t) out.push(t); return; } const e = n as HTMLElement; if (e.nodeType !== 1 || e.classList.contains("mv") || e.classList.contains("ph") || e.dataset.off) return; out.push(e.innerText.replace(/\u00a0/g, " ").replace(/\n$/, "")); });
+    return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  }
+  function openRestructure() {
+    save(); const r = saved.current; const sel = r && !r.collapsed && body.current?.contains(r.commonAncestorContainer) ? r.toString().trim() : "";
+    setRs({ kind: "auto", hint: "", busy: false, err: "", scope: sel.length >= 3 ? "sel" : "all", text: sel.length >= 3 ? sel : textOfPage() });
+  }
+  async function runRestructure() {
+    if (!rs || !body.current) return; setRs({ ...rs, busy: true, err: "" });
+    try {
+      const res = await restructure(rs.text, rs.kind, rs.hint); const html = markToHtml(res.text); snap();
+      if (rs.scope === "sel" && saved.current) { focusBody(); const sl = window.getSelection(); if (sl?.rangeCount) sl.getRangeAt(0).deleteContents(); document.execCommand("insertHTML", false, html); }
+      else {
+        const b = body.current; const pics = Array.from(b.querySelectorAll<HTMLImageElement>("img")).filter((i) => !i.closest(".mv")); const logos = pics.filter((i) => i.dataset.kind === "logo"); const rest = pics.filter((i) => i.dataset.kind !== "logo");
+        const movers = Array.from(b.querySelectorAll(".mv"));
+        b.innerHTML = (logos.length ? `<div>${logos.map((i) => i.outerHTML).join(" ")}</div>` : "") + html + (rest.length ? `<div>${rest.map((i) => i.outerHTML).join(" ")}</div>` : ""); movers.forEach((m) => b.appendChild(m));
+      }
+      saveNow(); setRs(null); setLive(`Restructured. Read it through and change anything you like, or tap Preview. ${res.left_today} restructure${res.left_today === 1 ? "" : "s"} left today. Undo (↶) brings back your own words.`);
+    } catch (e) { setRs((x) => (x ? { ...x, busy: false, err: (e as Error).message || "Could not restructure just now" } : x)); }
+  }
 
   // ---- templates ----
   function openTemplates() { setTplSheet({ id: "", step: "pick" }); }
@@ -278,6 +303,7 @@ export default function Write() {
           <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={speak} style={{ margin: 0 }}>■ Stop</button></>)}
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { setIns("home"); setSheet(true); }} style={{ margin: 0 }}>＋ Insert</button>
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={openTemplates} style={{ margin: 0 }}>▤ Templates</button>
+        <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={openRestructure} style={{ margin: 0 }}>✨ Restructure</button>
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); setPrev(true); }} style={{ margin: "0 0 0 auto" }}>👁 Preview</button>
       </div>
       <div className="wtray" style={{ maxHeight: tools ? "40vh" : 0, opacity: tools ? 1 : 0 }}><div className="wtool" role="toolbar" aria-label="Formatting">
@@ -385,6 +411,19 @@ export default function Write() {
             {(["name", "address", "phone", "email"] as const).map((k) => <input key={k} aria-label={`Their ${k}`} placeholder={k[0].toUpperCase() + k.slice(1)} value={other[k]} onChange={(e) => setOther({ ...other, [k]: e.target.value })} maxLength={100} style={{ margin: 0 }} />)}
             <button type="button" className="bt" disabled={!other.name.trim()} onClick={() => { insertHtml(detailsHtml(other)); closeInsert(); }}>Put these details in</button>
           </div>}
+        </div>
+      </div>}
+
+      {rs && <div className="sheet" role="dialog" aria-modal="true" aria-label="Restructure" onClick={(e) => e.target === e.currentTarget && !rs.busy && setRs(null)}>
+        <div className="sheet-in">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h2 style={{ margin: 0 }}>Restructure</h2><button type="button" className="bt ghost sm" disabled={rs.busy} onClick={() => setRs(null)}>Close</button></div>
+          <p className="muted" style={{ margin: ".4rem 0" }}>Type your own words however you like, even rough ones. I set them out properly, like a real letter, CV or memo. I do not add facts: anything missing shows as [brackets] for you to fill. You can edit everything after, and Undo brings your words back.</p>
+          <p style={{ margin: ".2rem 0" }}><b>{rs.scope === "sel" ? "Using the words you highlighted" : "Using everything you typed"}</b> <span className="muted">({rs.text.split(/\s+/).filter(Boolean).length} words)</span></p>
+          {rs.text.trim().length < 3 ? <p className="muted" role="status">Type a few words on the page first, for example: I want to write to my MD to go for my sister&apos;s wedding.</p> : <p className="muted" style={{ margin: 0, whiteSpace: "pre-wrap", maxHeight: 90, overflow: "auto", border: "1px solid var(--line,#d6dfdb)", borderRadius: 8, padding: ".4rem" }}>{rs.text.slice(0, 400)}{rs.text.length > 400 ? "…" : ""}</p>}
+          <label>What is it?<select value={rs.kind} onChange={(e) => setRs({ ...rs, kind: e.target.value })}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <label>Who is it for? (optional)<input value={rs.hint} maxLength={300} placeholder="For example: my MD, the school principal, my landlord" onChange={(e) => setRs({ ...rs, hint: e.target.value })} /></label>
+          {rs.err && <p className="err" role="alert">{rs.err}</p>}
+          <button type="button" className="bt" disabled={rs.busy || rs.text.trim().length < 3} onClick={runRestructure}>{rs.busy ? "Restructuring… this can take a few seconds" : "✨ Restructure"}</button>
         </div>
       </div>}
 
