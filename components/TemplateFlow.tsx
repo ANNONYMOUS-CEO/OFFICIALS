@@ -19,7 +19,7 @@ export default function TemplateFlow({ tpl, lang, aiFinish, startAt = "how", onL
   const n = tpl.fields.length;
   const stopTalk = () => { stop.current?.(); stop.current = null; setTalk(false); };
   function startField(idx: number) {
-    stopTalk(); const f = tpl.fields[idx]; const base = (valsRef.current[f.k] || "").trim(); let closed = false; setTalk(true); setErr("");
+    stopTalk(); wStop.current?.(); wStop.current = null; setRTalk(false); const f = tpl.fields[idx]; const base = (valsRef.current[f.k] || "").trim(); let closed = false; setTalk(true); setErr("");
     const put = (t: string) => setVals((v) => ({ ...v, [f.k]: (base ? base + " " : "") + t }));
     stop.current = startDictation(lang, (t) => {
       if (closed) return; const m = /\bnext section\b[.,]?/i;
@@ -27,16 +27,20 @@ export default function TemplateFlow({ tpl, lang, aiFinish, startAt = "how", onL
       put(t);
     }, (why) => { if (!closed) { setTalk(false); if (why) setErr(why); } });
   }
-  const [wr, setWr] = useState<null | { text: string; busy: boolean; err: string }>(null); const wStop = useRef<null | Dictation>(null);
+  const [wr, setWr] = useState<null | { text: string; busy: boolean; err: string }>(null); const wStop = useRef<null | Dictation>(null); const [rTalk, setRTalk] = useState(false);
   function tidy() { const cur = tpl.fields[Math.min(i, n - 1)]; if (!cur || cur.long) return; const c = cleanAnswer(cur.label, valsRef.current[cur.k] || ""); if (c !== (valsRef.current[cur.k] || "")) { valsRef.current = { ...valsRef.current, [cur.k]: c }; setVals(valsRef.current); } }
   function go(idx: number, withMic = false) {
     stopTalk(); tidy(); setWr(null); wStop.current?.(); wStop.current = null; if (idx >= n) { if (aiFinish) setStep("done"); else onFinish(valsRef.current, "build"); return; }
     setI(Math.max(0, idx)); setStep("ask"); if (withMic) setTimeout(() => startField(idx), 200);
   }
   const f = tpl.fields[Math.min(i, n - 1)]; const last = i === n - 1;
-  function speakRough() { if (wStop.current) { wStop.current(); wStop.current = null; return; } const base = wr?.text ? wr.text.replace(/\s*$/, " ") : ""; wStop.current = startDictation(lang, (t) => setWr((w) => ({ text: base + t, busy: false, err: "", ...(w ? {} : {}) })), () => { wStop.current = null; }); }
+  function speakRough() {
+    if (wStop.current) { wStop.current(); wStop.current = null; setRTalk(false); return; }
+    stopTalk(); const base = wr?.text ? wr.text.replace(/\s*$/, " ") : ""; setRTalk(true);
+    wStop.current = startDictation(lang, (t) => setWr((w) => (w ? { ...w, text: base + t, err: "" } : w)), (why) => { wStop.current = null; setRTalk(false); if (why) setWr((w) => (w ? { ...w, err: why } : w)); });
+  }
   async function writeIt() {
-    if (!onWrite || !wr || !wr.text.trim()) return; wStop.current?.(); wStop.current = null; setWr({ ...wr, busy: true, err: "" });
+    if (!onWrite || !wr || !wr.text.trim()) return; wStop.current?.(); wStop.current = null; setRTalk(false); setWr({ ...wr, busy: true, err: "" });
     try { const out = await onWrite(f.label, wr.text, tpl.label); setVals((v) => ({ ...v, [f.k]: out })); setWr(null); }
     catch (e) { setWr({ text: wr.text, busy: false, err: (e as Error).message || "The helper could not write it just now. You can type it yourself." }); }
   }
@@ -56,15 +60,16 @@ export default function TemplateFlow({ tpl, lang, aiFinish, startAt = "how", onL
           <p className="muted" style={{ margin: 0 }} aria-live="polite">{tpl.label} · part {i + 1} of {n}</p>
           <div style={{ height: 6, background: "var(--line,#d6dfdb)", borderRadius: 4 }}><div style={{ width: `${((i + 1) / n) * 100}%`, height: 6, background: "var(--seal,#0f6b56)", borderRadius: 4 }} /></div>
           <h3 style={{ margin: ".2rem 0 0" }}>{f.label}</h3><p className="muted" style={{ margin: 0 }}>{f.hint}</p>
+          {wr && <p className="muted" style={{ margin: 0 }}>The finished part will appear here after I write it. You can still change it.</p>}
           <textarea aria-label={f.label} rows={f.long ? 6 : 2} value={vals[f.k] || ""} onChange={(e) => setVals({ ...vals, [f.k]: e.target.value })} style={{ margin: 0 }} />
-          {f.long && onWrite && !wr && <button type="button" className="bt ghost" onClick={() => setWr({ text: "", busy: false, err: "" })}>✨ Write this for me</button>}
+          {f.long && onWrite && !wr && <button type="button" className="bt ghost" onClick={() => { stopTalk(); setWr({ text: "", busy: false, err: "" }); }}>✨ Write this for me</button>}
           {f.long && onWrite && wr && <div className="card" style={{ padding: ".6rem", display: "grid", gap: ".4rem" }}>
             <b>Tell me in your own words what you want to say</b><p className="muted" style={{ margin: 0 }}>For example: I want to leave work from the 8th to the 20th of October for my sister&apos;s wedding. I will be back after that.</p>
             <textarea aria-label="What you want to say" rows={4} value={wr.text} onChange={(e) => setWr({ ...wr, text: e.target.value })} style={{ margin: 0 }} />
-            <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>{can && <button type="button" className="bt ghost" onClick={speakRough}>🎤 Speak it</button>}<button type="button" className="bt" disabled={wr.busy || !wr.text.trim()} onClick={writeIt}>{wr.busy ? "Writing…" : "Write it for me"}</button><button type="button" className="bt ghost" onClick={() => { wStop.current?.(); wStop.current = null; setWr(null); }}>Cancel</button></div>
+            <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>{can && <button type="button" className={rTalk ? "bt" : "bt ghost"} onClick={speakRough}>{rTalk ? "■ Stop speaking" : "🎤 Speak it"}</button>}<button type="button" className="bt" disabled={wr.busy || !wr.text.trim()} onClick={writeIt}>{wr.busy ? "Writing…" : "Write it for me"}</button><button type="button" className="bt ghost" onClick={() => { wStop.current?.(); wStop.current = null; setWr(null); }}>Cancel</button></div>
             {wr.err && <p className="err" role="alert" style={{ margin: 0 }}>{wr.err}</p>}</div>}
           <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
-            {can && <button type="button" className={talk ? "bt" : "bt ghost"} onClick={() => (talk ? stopTalk() : startField(i))}>{talk ? "■ Stop speaking" : "🎤 Speak this part"}</button>}
+            {can && !wr && <button type="button" className={talk ? "bt" : "bt ghost"} onClick={() => (talk ? stopTalk() : startField(i))}>{talk ? "■ Stop speaking" : "🎤 Speak this part"}</button>}
             {i > 0 && <button type="button" className="bt ghost" onClick={() => go(i - 1)}>← Back</button>}
             <button type="button" className="bt" onClick={() => go(i + 1)}>{last ? (aiFinish ? "Next →" : "Finish and preview") : "Next →"}</button>
           </div>
