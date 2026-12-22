@@ -20,18 +20,22 @@ window.SpeechRecognition=window.webkitSpeechRecognition=function(){this.start=()
  const T=["Please meet me on Monday next section","Request for a meeting next section","Ada Obi next section","I would like to discuss the supply contract"][Math.min(k,3)];
  me.onresult&&me.onresult({resultIndex:0,results:mk([[T,true]])});},120)};
  this.stop=()=>{if(!this.__on)return;this.__on=false;setTimeout(()=>this.onend&&this.onend(),20)};};})();"""
+def OPEN(pg):
+    for n in ("Open attach to your document","Open My main ones"):
+        b=pg.get_by_role("button",name=n)
+        if b.count(): b.evaluate("e=>e.click()"); pg.wait_for_timeout(200)
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={"width":412,"height":860},accept_downloads=True); pg=ctx.new_page(); errs=[]
     pg.on("pageerror", lambda e: errs.append(str(e)[:200])); pg.route("**/*",route)
     pg.goto("http://localhost:3100/docs/write"); pg.get_by_role("button",name="Blank page").click(); pg.get_by_text("Just start typing").click()
     body=pg.locator(".paper .body"); body.click(); pg.keyboard.type("Dear Sir, this is my letter for the preview test.")
     # --- insert: simple two-step flow, signature from phone
-    pg.get_by_role("button",name="Insert").click()
+    pg.get_by_role("button",name=re.compile("＋ Insert$")).click()
     ck("insert offers Studio / phone / details", all(pg.get_by_role("button",name=n).count()>=1 for n in ["From Studio","From my phone","Details"]))
     with pg.expect_file_chooser() as fc: pg.get_by_role("button",name="From my phone").click()
     fc.value.set_files("/tmp/scan1.jpg"); pg.get_by_role("button",name="It is a stamp").wait_for()
     ck("phone picture asks what it is", pg.get_by_role("button",name="Type out the words in it (transcribe)").count()==1 and pg.get_by_role("button",name="It is a signature").count()==1)
-    pg.get_by_role("button",name="It is a stamp").click(); pg.wait_for_selector(".lay-panel"); ck("stamp from the phone is kept aside until ticked", pg.locator(".lay[data-kind=stamp]").count()==0); pg.get_by_label(re.compile("^Use the stamp")).check(); pg.wait_for_selector(".lay[data-kind=stamp]")
+    pg.get_by_role("button",name="It is a stamp").click(); pg.wait_for_selector(".lay-panel"); ck("stamp from the phone is kept aside until ticked", pg.locator(".lay[data-kind=stamp]").count()==0); OPEN(pg); pg.get_by_label(re.compile("^Use the stamp")).first.evaluate("e=>e.click()"); pg.wait_for_selector(".lay[data-kind=stamp]")
     # --- preview
     pg.get_by_role("button",name="Preview",exact=False).first.click(); pg.wait_for_selector("img[alt='Page 1']",timeout=60000)
     dlg=pg.get_by_role("dialog",name="Preview"); ck("preview shows page 1 as a picture", True)

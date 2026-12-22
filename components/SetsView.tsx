@@ -5,7 +5,7 @@ import { KEEP_NAME, allKinds } from "../lib/keepers";
 import SourceSheet from "./SourceSheet";
 export type SetPic = { kind: string; src: string; w?: number; h?: number };
 /** Saved sets: a name (a person, a customer, a file) with its own letterhead, logo, signature and stamp. Pick a name, tick what to use, use all or all except. */
-export default function SetsView({ current, onApply }: { current: SetPic[]; onApply: (items: SetPic[]) => void | Promise<void> }) {
+export default function SetsView({ current, onApply, manage = false }: { current: SetPic[]; onApply: (items: SetPic[]) => void | Promise<void>; manage?: boolean }) {
   const [all, setAll] = useState<ShelfItem[]>([]); const [names, setNames] = useState<string[]>([]); const [who, setWho] = useState<string | null>(null); const [ticked, setTicked] = useState<Record<string, boolean>>({});
   const [name, setName] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState(""); const [src, setSrc] = useState<string | null>(null);
   const load = useCallback(async () => { const a = await listAllShelf(); setAll(a); setNames(Array.from(new Set([...storedNames(), ...a.map((x) => x.label)])).sort((x, y) => x.localeCompare(y))); return a; }, []);
@@ -36,9 +36,8 @@ export default function SetsView({ current, onApply }: { current: SetPic[]; onAp
       {kinds.map((k) => { const x = mine.find((m) => m.kind === k); return x
         ? <div key={k} className="qs-item" style={{ display: "flex", gap: ".5rem", alignItems: "center", textAlign: "left" }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={!!ticked[x.id]} onChange={(e) => setTicked({ ...ticked, [x.id]: e.target.checked })} aria-label={`Use the ${KEEP_NAME[k]}`} /><img src={x.src} alt="" style={{ height: k === "letterhead" ? 48 : 38, maxWidth: 96, objectFit: k === "letterhead" ? "cover" : "contain", background: "#fff", borderRadius: 6 }} /><b style={{ flex: 1 }}>{KEEP_NAME[k]}</b><button type="button" className="bt ghost sm" aria-label={`Replace the ${KEEP_NAME[k]} of ${who}`} onClick={() => setSrc(k)} style={{ margin: 0 }}>Replace</button><button type="button" className="bt ghost sm" aria-label={`Remove the ${KEEP_NAME[k]} of ${who}`} onClick={async () => { await deleteShelf(x.id); await load(); }} style={{ margin: 0 }}>✕</button></div>
         : <div key={k} className="qs-item" style={{ display: "flex", gap: ".5rem", alignItems: "center", textAlign: "left" }}><span className="muted" style={{ flex: 1 }}>No {KEEP_NAME[k]} yet</span><button type="button" className="bt ghost sm" aria-label={`Add the ${KEEP_NAME[k]} of ${who}`} onClick={() => setSrc(k)} style={{ margin: 0 }}>＋ Add</button></div>; })}
-      <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
-        <button type="button" className="bt" disabled={mine.length === 0} onClick={() => void onApply(mine)}>Use all</button>
-        <button type="button" className="bt" disabled={chosen.length === 0} onClick={() => void onApply(chosen)}>Use all except the ones I untick ({chosen.length})</button></div>
+      {!manage && <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>        <button type="button" className="bt" disabled={mine.length === 0} onClick={() => void onApply(mine)}>Use all</button>
+        <button type="button" className="bt" disabled={chosen.length === 0} onClick={() => void onApply(chosen)}>Use all except the ones I untick ({chosen.length})</button></div>}
       <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
         <button type="button" className="bt ghost sm" onClick={() => setTicked(Object.fromEntries(mine.map((x) => [x.id, true])))} style={{ margin: 0 }}>Tick all</button>
         <button type="button" className="bt ghost sm" onClick={() => setTicked({})} style={{ margin: 0 }}>Untick all</button>

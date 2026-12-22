@@ -5,6 +5,7 @@ import { designPicture, listDesigns, type DesignRow } from "../../lib/designimg"
 import { deleteScanFile, listScanFiles, type ScanFile, addClip, deleteClip, deleteDocFile, getDocFile, listClips, listDocFiles, newId, saveDocFile, when, type Clip, type DocFile } from "../../lib/myfiles";
 import { deleteTable, listTables, type SavedTable } from "../../lib/mytables";
 import { KEEP_NAME, allKinds, readKeepers, unkeep, type KeepKind } from "../../lib/keepers";
+import SetsView from "../../components/SetsView";
 import { download } from "../../lib/scan";
 import { autoOn, cloudDel, cloudGet, cloudList, markPulled, mb, pushClip, pushDoc, setAuto, signedIn, syncedAt, type CloudList } from "../../lib/cloud";
 
@@ -84,8 +85,12 @@ export default function Files() {
           <button type="button" className="bt ghost sm" onClick={() => run(async () => { const im = new Image(); im.src = t.png; await im.decode(); await addClip(t.name, t.png, im.naturalWidth, im.naturalHeight, "table"); await load(); setMsg("Table copied as a picture."); })} style={{ margin: 0 }}>📋 Copy as picture</button>
           <button type="button" className="bt ghost sm" aria-label={`Delete table ${t.name}`} onClick={() => { if (confirm(`Delete the table “${t.name}”?`)) { deleteTable(t.id); void load(); } }} style={{ margin: 0 }}>Delete</button></Card>)}</div>}
 
+      <h2>Saved under a name</h2>
+      <p className="muted" style={{ marginTop: 0 }}>A letterhead, logo, signature and stamp for each person or customer. Add or change them here, then use them from “Attach to your document” in Type a document.</p>
+      <SetsView current={[]} onApply={() => undefined} manage />
+
       <h2>My saved items</h2>
-      {allKinds().every((k) => !keepers[k]) ? <p className="muted">Nothing saved for good yet. In Type a document, attach a letterhead, logo, signature or stamp and tap “Save for good”.</p> :
+      {allKinds().every((k) => !keepers[k]) ? <p className="muted">Nothing saved for good yet. Open “Attach to your document” in Type a document, then “My main ones”, and attach your letterhead, logo, signature or stamp.</p> :
         <div style={{ display: "grid", gap: ".5rem" }}>{allKinds().filter((k) => keepers[k]).map((k) => <Card key={k}><img src={keepers[k]!.src} alt="" style={{ width: 48, height: 48, objectFit: "contain", background: "#f3f6f4", borderRadius: 4 }} /><div style={{ flex: "1 1 160px" }}><b style={{ textTransform: "capitalize" }}>My {KEEP_NAME[k]}</b></div>
           <button type="button" className="bt ghost sm" aria-label={`Forget my ${KEEP_NAME[k]}`} onClick={() => { unkeep(k); void load(); }} style={{ margin: 0 }}>Forget</button></Card>)}</div>}
 

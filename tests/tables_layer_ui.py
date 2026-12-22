@@ -21,6 +21,7 @@ with sync_playwright() as p:
     pg.get_by_role("button",name=re.compile("Insert")).first.click(); pg.get_by_role("button",name=re.compile("My tables")).click()
     ck("saved table is listed", pg.get_by_text("Fees paid").count()>=1)
     pg.locator("button.qs-item",has_text="Fees paid").click(); pg.wait_for_timeout(600)
+    pg.get_by_role("button",name="Open attach to your document").click(); pg.wait_for_timeout(300)
     ck("it is kept aside, not on the page yet", pg.locator(".lay[data-kind=table]").count()==0 and pg.get_by_label(re.compile("^Use the table")).count()==1)
     pg.get_by_label(re.compile("^Use the table")).check(); pg.wait_for_timeout(300)
     t=pg.locator(".lay[data-kind=table]"); ck("tick puts the table on the page", t.count()==1)

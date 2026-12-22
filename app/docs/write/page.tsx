@@ -19,9 +19,10 @@ import { deleteTable, listTables, saveTable, type SavedTable } from "../../../li
 import { answersText, esc, today, type Tpl } from "../../../lib/doctemplates";
 import { KINDS, markToHtml, restructure } from "../../../lib/restructure";
 import DocLibrary from "../../../components/DocLibrary";
-import { addShelf } from "../../../lib/shelf";
+import { addShelf, deleteShelf, listShelf } from "../../../lib/shelf";
 import { useBackLayer } from "../../../lib/backlayer";
 import VoiceBar from "../../../components/VoiceBar";
+import { COLOURS, recolor } from "../../../lib/recolor";
 import AttachPanel from "../../../components/AttachPanel";
 import PeopleSheet from "../../../components/PeopleSheet";
 import ShelfSheet from "../../../components/ShelfSheet";
@@ -251,7 +252,24 @@ export default function Write() {
     if (layers.length || (hdrOn && header)) { setDelOpen(true); return; }
     setLive("Nothing to delete. Highlight some text first, or tap Select all.");
   }
+  // colour: paint a picture one colour, go back to its own colours, or make a table plain
+  const [colOpen, setColOpen] = useState<Record<string, boolean>>({});
+  async function paint(l: Layer, hex: string | null) { try { const src = hex ? await recolor(l.orig, hex) : l.orig; patch(l.id, { src }); } catch (e) { setErr((e as Error).message); } }
+  async function plainTable(l: Layer) { if (!l.tdoc) return; try { const d = { ...(l.tdoc as import("../../../lib/tablepdf").TableDoc), style: "plain" as const }; const png = tablePicture(d); patch(l.id, { orig: png, src: png, tdoc: d }); } catch (e) { setErr((e as Error).message); } }
+  async function saveHand(l: Layer) { try { const nm = (prompt("Name this handwriting (for example: Ada's signature)", "My handwriting") || "").trim(); if (!nm) return; await addShelf("pen", nm, l.orig, l.nw, l.nh); setKeptMsg(`Saved “${nm}”. Find it in Attach, then Saved from my documents.`); await loadSaved(); } catch (e) { setErr((e as Error).message); } }
+  const [savedTbl, setSavedTbl] = useState<SavedTable[]>([]); const [savedPens, setSavedPens] = useState<{ id: string; label: string; src: string; w?: number; h?: number }[]>([]);
+  async function loadSaved() { try { setSavedTbl(listTables()); setSavedPens((await listShelf("pen")).map((x) => ({ id: x.id, label: x.label, src: x.src, w: x.w, h: x.h }))); } catch { /* fine */ } }
+  async function useSavedTable(t: SavedTable) { try { const png = tablePicture(t.doc); const l = await addLayer("table", png, t.name || "Table"); patch(l.id, { tdoc: t.doc }); tick(l.id, true); refreshPrev(); } catch (e) { setErr((e as Error).message); } }
+  async function useSavedPen(x: { src: string; label: string }) { try { const l = await addLayer("pen", x.src, x.label); tick(l.id, true); refreshPrev(); } catch (e) { setErr((e as Error).message); } }
+  const ColourBar = ({ l }: { l: Layer }) => <div style={{ display: "flex", gap: ".35rem", flexWrap: "wrap", alignItems: "center", width: "100%" }}>
+    <button type="button" className="bt ghost sm" aria-expanded={!!colOpen[l.id]} aria-label={`${colOpen[l.id] ? "Hide" : "Show"} the colours for ${l.name}`} onClick={() => setColOpen((c) => ({ ...c, [l.id]: !c[l.id] }))} style={{ margin: 0 }}>{colOpen[l.id] ? "▲ Hide colours" : "🎨 Colours"}</button>
+    {colOpen[l.id] && (l.kind === "table" ? <button type="button" className="bt ghost sm" onClick={() => void plainTable(l)} style={{ margin: 0 }}>Make it a plain table (no colour)</button> : <>
+      {COLOURS.map(([h, n]) => <button key={h} type="button" aria-label={`Colour it ${n}`} title={n} onClick={() => void paint(l, h)} style={{ width: 30, height: 30, borderRadius: "50%", border: "2px solid #fff", outline: "1px solid #7a8a84", background: h, margin: 0 }} />)}
+      <button type="button" className="bt ghost sm" onClick={() => void paint(l, null)} style={{ margin: 0 }}>Its own colours</button></>)}
+    {l.kind === "pen" && <button type="button" className="bt ghost sm" onClick={() => void saveHand(l)} style={{ margin: 0 }}>💾 Save this handwriting</button>}
+  </div>;
   const [ppl, setPpl] = useState(false); const [rowShut, setRowShut] = useState<Record<string, boolean>>({});
+  useEffect(() => { if (thingsOpen || ppl) void loadSaved(); }, [thingsOpen, ppl]); // eslint-disable-line react-hooks/exhaustive-deps
   function peopleNow(): { kind: string; src: string; w?: number; h?: number }[] {
     const out: { kind: string; src: string; w?: number; h?: number }[] = [];
     if (hdrOn && header) out.push({ kind: "letterhead", src: header.src, w: header.w, h: header.h });
@@ -676,7 +694,12 @@ body.wfocus .pwrap{margin:0}
           <button type="button" className="foldhead" aria-expanded={thingsOpen} aria-label={thingsOpen ? "Close attach to your document" : "Open attach to your document"} onClick={() => { const v = !thingsOpen; setThingsOpen(v); try { localStorage.setItem("officials_attach_open", v ? "1" : "0"); } catch { /* fine */ } }}><span aria-hidden="true">{thingsOpen ? "▾" : "▸"}</span> <b>📎 Attach to your document</b></button>
           {!thingsOpen && <p className="muted" style={{ margin: ".1rem 0 0", fontSize: ".9rem" }}>Add your letterhead, logo, signature, stamp or any file you use. Tap to open.</p>}
           {thingsOpen && <>
-          <AttachPanel kinds={kinds} kept={kept} isUsed={isUsed} onUseKept={(k, on) => void useKept(k, on)} onTemp={(k, pic) => useShelf(k, pic, true)} onMain={(k, pic) => useShelf(k, pic, false)} onForget={forget} onSet={(a) => void applyPeople(a)} current={peopleNow()} onKindsChanged={() => setKinds(allKinds())} />
+          <AttachPanel kinds={kinds} kept={kept} isUsed={isUsed} onUseKept={(k, on) => void useKept(k, on)} onTemp={(k, pic) => useShelf(k, pic, true)} onMain={(k, pic) => useShelf(k, pic, false)} onForget={forget} onSet={(a) => void applyPeople(a)} current={peopleNow()} onKindsChanged={() => setKinds(allKinds())} saved={<div style={{ display: "grid", gap: ".4rem" }}>
+            <b>Tables</b>{savedTbl.length === 0 && <p className="muted" style={{ margin: 0 }}>No tables saved yet. A table you insert is saved here automatically.</p>}
+            {savedTbl.map((t) => <div key={t.id} className="qs-item" style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><img src={t.png} alt="" style={{ height: 38, maxWidth: 90, objectFit: "contain", background: "#fff" }} /><b style={{ flex: 1, overflowWrap: "anywhere" }}>{t.name}</b><button type="button" className="bt sm" aria-label={`Insert the saved table ${t.name}`} onClick={() => void useSavedTable(t)} style={{ margin: 0 }}>Insert</button><button type="button" className="bt ghost sm" aria-label={`Delete the saved table ${t.name}`} onClick={() => { deleteTable(t.id); void loadSaved(); }} style={{ margin: 0 }}>🗑</button></div>)}
+            <b>Handwriting</b>{savedPens.length === 0 && <p className="muted" style={{ margin: 0 }}>No handwriting saved yet. After you write with the pen, tap “Save this handwriting”.</p>}
+            {savedPens.map((x) => <div key={x.id} className="qs-item" style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><img src={x.src} alt="" style={{ height: 38, maxWidth: 90, objectFit: "contain", background: "#fff" }} /><b style={{ flex: 1, overflowWrap: "anywhere" }}>{x.label}</b><button type="button" className="bt sm" aria-label={`Use the saved handwriting ${x.label}`} onClick={() => void useSavedPen(x)} style={{ margin: 0 }}>Use</button><button type="button" className="bt ghost sm" aria-label={`Delete the saved handwriting ${x.label}`} onClick={async () => { await deleteShelf(x.id); await loadSaved(); }} style={{ margin: 0 }}>🗑</button></div>)}
+          </div>} />
           {(layers.length > 0 || (hdrOn && header)) && <b style={{ marginTop: ".3rem" }}>On this page now</b>}
 {kinds.map((k) => { const it = kept[k]; const lay = k === "letterhead" ? null : layerOf(k);
             const others = k === "letterhead" || layerKindOf(k) === "item" ? [] : layers.filter((l) => l.kind === k && !l.name.startsWith(SAVED));
@@ -698,6 +721,7 @@ body.wfocus .pwrap{margin:0}
                 <label style={{ display: "flex", gap: ".3rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={l.all} onChange={(e) => patch(l.id, { all: e.target.checked, ...(e.target.checked ? {} : { pg: curRef.current }) })} />On every page</label>
                 {!l.all && l.pg !== cur && <button type="button" className="bt ghost sm" onClick={() => patch(l.id, { pg: curRef.current })}>It is on page {l.pg + 1}. Bring it here</button>}
                 <label style={{ margin: 0 }}>Size {Math.round(l.w)} mm<input type="range" aria-label={`Size of the ${KIND_NAME[l.kind]}`} min={8} max={190} value={l.w} onChange={(e) => patch(l.id, { w: Number(e.target.value), placed: true })} /></label>
+<ColourBar l={l} />
               </div>); })()}
               </div> : null}
               {others.map((l) => <div key={l.id} className="trow">
@@ -713,6 +737,7 @@ body.wfocus .pwrap{margin:0}
                               <label style={{ display: "flex", gap: ".3rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={l.all} onChange={(e) => patch(l.id, { all: e.target.checked, ...(e.target.checked ? {} : { pg: curRef.current }) })} />On every page</label>
                               {!l.all && l.pg !== cur && <button type="button" className="bt ghost sm" onClick={() => patch(l.id, { pg: curRef.current })}>It is on page {l.pg + 1}. Bring it here</button>}
                               <label style={{ margin: 0 }}>Size {Math.round(l.w)} mm<input type="range" aria-label={`Size of the ${KIND_NAME[l.kind]}`} min={8} max={190} value={l.w} onChange={(e) => patch(l.id, { w: Number(e.target.value), placed: true })} /></label>
+<ColourBar l={l} />
                             </div>}
               </div>)}
               {k === "letterhead" && header && !header.name?.startsWith(SAVED) && <div className="trow">
@@ -738,6 +763,7 @@ body.wfocus .pwrap{margin:0}
                               <label style={{ display: "flex", gap: ".3rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={l.all} onChange={(e) => patch(l.id, { all: e.target.checked, ...(e.target.checked ? {} : { pg: curRef.current }) })} />On every page</label>
                               {!l.all && l.pg !== cur && <button type="button" className="bt ghost sm" onClick={() => patch(l.id, { pg: curRef.current })}>It is on page {l.pg + 1}. Bring it here</button>}
                               <label style={{ margin: 0 }}>Size {Math.round(l.w)} mm<input type="range" aria-label={`Size of the ${KIND_NAME[l.kind]}`} min={8} max={190} value={l.w} onChange={(e) => patch(l.id, { w: Number(e.target.value), placed: true })} /></label>
+<ColourBar l={l} />
                             </div>}
               </div>)}
           <input ref={tempFile} type="file" accept="image/*" hidden aria-label="Choose a picture to use just now" onChange={(e) => void useTemp(e.target.files?.[0])} />
@@ -846,7 +872,12 @@ body.wfocus .pwrap{margin:0}
       {ppl && <div className="sheet" role="dialog" aria-modal="true" aria-label="Attach to your document" style={{ zIndex: 200 }} onClick={(e) => e.target === e.currentTarget && setPpl(false)}>
         <div className="sheet-in" style={{ maxWidth: "42rem", display: "grid", gap: ".6rem" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h2 style={{ margin: 0 }}>📎 Attach to your document</h2><button type="button" className="bt ghost sm" onClick={() => setPpl(false)} aria-label="Close">✕</button></div>
-          <AttachPanel kinds={kinds} kept={kept} isUsed={isUsed} onUseKept={(k, on) => { void useKept(k, on).then(refreshPrev); }} onTemp={async (k, pic) => { await useShelf(k, pic, true); refreshPrev(); }} onMain={async (k, pic) => { await useShelf(k, pic, false); refreshPrev(); }} onForget={forget} onSet={(a) => void applyPeople(a)} current={peopleNow()} onKindsChanged={() => setKinds(allKinds())} />
+          <AttachPanel kinds={kinds} kept={kept} isUsed={isUsed} onUseKept={(k, on) => { void useKept(k, on).then(refreshPrev); }} onTemp={async (k, pic) => { await useShelf(k, pic, true); refreshPrev(); }} onMain={async (k, pic) => { await useShelf(k, pic, false); refreshPrev(); }} onForget={forget} onSet={(a) => void applyPeople(a)} current={peopleNow()} onKindsChanged={() => setKinds(allKinds())} saved={<div style={{ display: "grid", gap: ".4rem" }}>
+            <b>Tables</b>{savedTbl.length === 0 && <p className="muted" style={{ margin: 0 }}>No tables saved yet. A table you insert is saved here automatically.</p>}
+            {savedTbl.map((t) => <div key={t.id} className="qs-item" style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><img src={t.png} alt="" style={{ height: 38, maxWidth: 90, objectFit: "contain", background: "#fff" }} /><b style={{ flex: 1, overflowWrap: "anywhere" }}>{t.name}</b><button type="button" className="bt sm" aria-label={`Insert the saved table ${t.name}`} onClick={() => void useSavedTable(t)} style={{ margin: 0 }}>Insert</button><button type="button" className="bt ghost sm" aria-label={`Delete the saved table ${t.name}`} onClick={() => { deleteTable(t.id); void loadSaved(); }} style={{ margin: 0 }}>🗑</button></div>)}
+            <b>Handwriting</b>{savedPens.length === 0 && <p className="muted" style={{ margin: 0 }}>No handwriting saved yet. After you write with the pen, tap “Save this handwriting”.</p>}
+            {savedPens.map((x) => <div key={x.id} className="qs-item" style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><img src={x.src} alt="" style={{ height: 38, maxWidth: 90, objectFit: "contain", background: "#fff" }} /><b style={{ flex: 1, overflowWrap: "anywhere" }}>{x.label}</b><button type="button" className="bt sm" aria-label={`Use the saved handwriting ${x.label}`} onClick={() => void useSavedPen(x)} style={{ margin: 0 }}>Use</button><button type="button" className="bt ghost sm" aria-label={`Delete the saved handwriting ${x.label}`} onClick={async () => { await deleteShelf(x.id); await loadSaved(); }} style={{ margin: 0 }}>🗑</button></div>)}
+          </div>} />
         </div></div>}
       {shelfFor && <ShelfSheet kind={shelfFor} name={KEEP_NAME[shelfFor]} main={kept[shelfFor]} onOnce={(p) => void useShelf(shelfFor, p, true)} onMain={(p) => void useShelf(shelfFor, p, false)} onClose={() => setShelfFor(null)} />}
       {tblOpen && <div className="sheet" style={{ zIndex: 200 }} role="dialog" aria-modal="true" aria-label="Make a table" onClick={(e) => e.target === e.currentTarget && (setTblOpen(false), setTblEdit(null))}>

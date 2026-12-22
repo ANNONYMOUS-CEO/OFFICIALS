@@ -18,6 +18,10 @@ def route(r):
     if P=="/me/signature": return out({"signature":None})
     out({})
 def text(path): return subprocess.run(["pdftotext","-layout",path,"-"],capture_output=True,text=True).stdout
+def OPEN(pg):
+    for n in ("Open attach to your document","Open My main ones"):
+        b=pg.get_by_role("button",name=n)
+        if b.count(): b.evaluate("e=>e.click()"); pg.wait_for_timeout(200)
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={"width":420,"height":900},accept_downloads=True); pg=ctx.new_page(); errs=[]
     pg.on("pageerror", lambda e: errs.append(str(e)[:200])); pg.route("**/*",route)
@@ -30,13 +34,13 @@ with sync_playwright() as p:
     pg.get_by_label("Font").select_option("Times New Roman")
     pg.keyboard.press("ArrowUp"); pg.get_by_role("button",name="Justify").click()
     # insert details of someone else
-    pg.get_by_role("button",name="Insert").click(); pg.get_by_role("button",name="Details").click()
+    pg.get_by_role("button",name=re.compile("＋ Insert$")).click(); pg.get_by_role("button",name="Details").click()
     pg.get_by_label("Their name").fill("Mr Bello"); pg.get_by_label("Their phone").fill("0801 111 2222"); pg.get_by_role("button",name="Put these details in").click()
     ck("details of someone else typed in on request", "Mr Bello" in body.inner_text() and "0801 111 2222" in body.inner_text())
     # letterhead from studio
-    pg.get_by_role("button",name="Insert").click(); pg.get_by_role("button",name="From Studio").click(); pg.get_by_role("button",name="Acme letterhead").click(); pg.get_by_role("button",name="Letterhead (the page top)").click(); pg.get_by_label(re.compile("^Use the letterhead")).check(); pg.wait_for_selector(".paper[data-letterhead=yes]",timeout=15000); ck("studio design used as letterhead", True)
+    pg.get_by_role("button",name=re.compile("＋ Insert$")).click(); pg.get_by_role("button",name="From Studio").click(); pg.get_by_role("button",name="Acme letterhead").click(); pg.get_by_role("button",name="Letterhead (the page top)").click(); OPEN(pg); pg.get_by_label(re.compile("^Use the letterhead")).check(); pg.wait_for_selector(".paper[data-letterhead=yes]",timeout=15000); ck("studio design used as letterhead", True)
     # picture from phone
-    pg.get_by_role("button",name="Insert").click()
+    pg.get_by_role("button",name=re.compile("＋ Insert$")).click()
     with pg.expect_file_chooser() as fc: pg.get_by_role("button",name="From my phone").click()
     fc.value.set_files("/tmp/scan1.jpg"); pg.get_by_role("button",name="Just use it as a picture").click(); pg.wait_for_selector(".paper .body img[data-kind=pic]",timeout=15000); ck("picture from phone inserted in the text", True)
     # long press on picture -> menu -> movable

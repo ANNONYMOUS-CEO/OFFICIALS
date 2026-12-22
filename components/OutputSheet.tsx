@@ -61,7 +61,7 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
         const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); setDrag(null); if (Math.abs(cur.dx) + Math.abs(cur.dy) > 0.5 && onMoveBox) onMoveBox(b.id, Math.max(0, Math.min(210 - b.w, b.x + cur.dx)), Math.max(0, Math.min(297 - b.h - 2, b.y + cur.dy)), off); };
         window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up); }}>
       {onResizeBox && <span role="slider" aria-label={`Resize the ${b.label}`} aria-valuenow={Math.round(b.w)} title="Drag the corner to make it bigger or smaller" data-resize={b.id}
-        style={{ position: "absolute", right: -9, bottom: -9, width: 24, height: 24, borderRadius: "50%", background: "#0f6b56", border: "3px solid #fff", touchAction: "none", cursor: "nwse-resize", zIndex: 3 }}
+        style={{ position: "absolute", right: -16, bottom: -16, width: 22, height: 22, borderRadius: "50%", background: "#0f6b56", border: "3px solid #fff", touchAction: "none", cursor: "nwse-resize", zIndex: 3 }}
         onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); const el = e.currentTarget; try { el.setPointerCapture(e.pointerId); } catch { /* fine */ } const W = (el.parentElement!.parentElement as HTMLElement).getBoundingClientRect().width; const sx = e.clientX; let f = 1;
           const mv = (m: PointerEvent) => { const dmm = ((m.clientX - sx) / W) * 210; f = Math.max(0.2, Math.min(5, (b.w + dmm) / b.w)); setRz({ id: b.id, f }); };
           const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); setRz(null); if (Math.abs(f - 1) > 0.02) onResizeBox(b.id, f, off); };
