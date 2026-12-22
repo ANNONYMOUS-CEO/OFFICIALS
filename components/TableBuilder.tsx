@@ -61,6 +61,8 @@ export default function TableBuilder({ mode = "page", onUse, onCancel, initial }
         {!initial && <div className="chips" role="group" aria-label="Start from">{Object.entries(PRESETS).map(([k, v]) => <button key={k} type="button" className="bt ghost sm" onClick={() => setD(mk(k))}>{v.label.split(" (")[0]}</button>)}</div>}
       </div>
       <label style={{ margin: 0 }}>Title<input value={d.title} onChange={(e) => set({ title: e.target.value })} maxLength={80} /></label>
+      <label style={{ margin: 0 }}>Note under the title (optional)<input value={d.note} onChange={(e) => set({ note: e.target.value })} placeholder="For example: Bill to Ada Stores" maxLength={200} /></label>
+      <button type="button" className="bt ghost sm" style={{ margin: 0, justifySelf: "start" }} onClick={async () => { const m = await loadMine(); if (m) set({ note: [m.name, m.address, m.phone, m.email].filter(Boolean).join(" · ") }); else setMsg("Sign in to use your saved details."); }}>Put my details in the note</button>
       <div className="card" style={{ padding: ".6rem", display: "grid", gap: ".4rem" }}>
         <strong>Say it or type it, I make the table</strong>
         <p className="muted" style={{ margin: 0 }}>One row on each line, parts separated by commas. Example: <i>Ada, 0803 111 2222, 15000</i>. When you speak, say “new line” for the next row.</p>
@@ -91,9 +93,8 @@ export default function TableBuilder({ mode = "page", onUse, onCancel, initial }
           {c.type !== "text" && <label><input type="checkbox" checked={c.sum !== false} onChange={(e) => col(i, { sum: e.target.checked })} />Add up</label>}
           {d.cols.length > 1 && <button type="button" className="bt ghost sm" aria-label={`Remove column ${i + 1}`} onClick={() => delCol(i)} style={{ margin: 0 }}>Remove</button>}</div>)}
       </details>
-      <details open={moreOpen} onToggle={(e) => setMoreOpen((e.target as HTMLDetailsElement).open)}><summary>More: note, totals, money sign</summary>
+      <details open={moreOpen} onToggle={(e) => setMoreOpen((e.target as HTMLDetailsElement).open)}><summary>More: totals, money sign</summary>
         <div style={{ display: "grid", gap: ".5rem", paddingTop: ".4rem" }}>
-          <label style={{ margin: 0 }}>Note under the title<input value={d.note} onChange={(e) => set({ note: e.target.value })} placeholder="For example: Bill to Ada Stores" maxLength={200} /></label>
           <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: 20, height: 20 }} checked={d.totals} onChange={(e) => set({ totals: e.target.checked })} />Show totals</label>
           {mode === "page" && <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: 20, height: 20 }} checked={d.landscape} onChange={(e) => set({ landscape: e.target.checked })} />Wide page</label>}
           <div className="row2">

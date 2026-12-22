@@ -6,6 +6,7 @@ import { canDictate, startDictation, type Dictation } from "../lib/dictate";
 import { download } from "../lib/scan";
 import { removePaper } from "../lib/layers";
 import { signatureFromPhoto } from "../lib/signature";
+import { readKeepers } from "../lib/keepers";
 import { parseItems, type DKind, type DField, type Vals } from "../lib/studiokinds";
 import { COLOR_SCHEMES, type ColorScheme } from "./design-studio/colorSchemes";
 
@@ -39,6 +40,7 @@ export default function DesignWizard({ kind, onClose }: { kind: DKind; onClose: 
         try { m.sig = await asDataUrl((await api("/me/signature")).signature); } catch { /* none */ }
         const c = /^company:(.+)$/.exec(space); if (c) { try { m.stamp = await asDataUrl((await api(`/companies/${c[1]}`)).stamp); } catch { /* none */ } }
       }
+      try { const k = readKeepers(); if (k.logo) m.logo = k.logo.src; if (k.signature) m.sig = k.signature.src; if (k.stamp) m.stamp = k.stamp.src; } catch { /* none */ } // what I saved in My things comes first
       for (const f of fields) { if (f.brand === "name" && m.name) pre[f.k] = m.name; if (f.brand === "address" && m.address) pre[f.k] = m.address; if (f.brand === "phone" && m.phone) pre[f.k] = m.phone; if (f.brand === "email" && m.email) pre[f.k] = m.email; if (f.brand === "today") pre[f.k] = todayStr(); if (f.brand === "logo" && m.logo) pre[f.k] = m.logo; }
       if (!live) return; savedBrand.current = m; setMine(m); setVals((v) => ({ ...pre, ...v })); if (!m.logo) setLogoPick("other");
     })();
