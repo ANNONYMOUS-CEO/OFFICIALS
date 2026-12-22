@@ -144,12 +144,12 @@ export default function Write() {
   return (
     <main className="wrap" style={{ maxWidth: 900, paddingBottom: "6rem" }}>
       <style>{`.paper{position:relative;background-color:#fff !important;color:#1b2b26 !important;border:1px solid #d6dfdb;box-shadow:0 2px 12px rgba(0,0,0,.08);margin:.6rem auto;max-width:794px}
-.paper .body{outline:0;color:#1b2b26 !important;min-height:var(--pg);font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.4;color:#1b2b26;position:relative;word-wrap:break-word}
+.paper .body{box-sizing:border-box;outline:0;color:#1b2b26 !important;min-height:var(--pg);font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.4;color:#1b2b26;position:relative;word-wrap:break-word}
 .paper .body img{max-width:100%;cursor:pointer}.paper .body img:active{outline:2px solid var(--seal)}
 .mv{position:absolute;border:1.5px dashed var(--seal);background:rgba(255,255,255,.92);padding:.25rem;min-width:80px;resize:horizontal;overflow:auto;z-index:3}
 .mv .mvh{display:block;font-size:.7rem;color:var(--seal-deep);cursor:grab;touch-action:none;user-select:none;margin-bottom:.15rem}
 .mv img{touch-action:none;cursor:grab;display:block}.ph{display:inline}
-.wtool{position:sticky;top:0;z-index:20;background:var(--paper,#fff);border-bottom:1px solid #d6dfdb;padding:.35rem 0;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:.3rem;align-items:center;-webkit-overflow-scrolling:touch;scrollbar-width:none}.wtool>*{flex:none}.wtool .bt{min-width:42px;min-height:42px}.wtool select{min-height:42px}.wsep{width:1px;height:26px;background:#c9d4cf;margin:0 .2rem}
+.wtool{background:var(--paper,#fff);border-bottom:1px solid #d6dfdb;padding:.35rem 0;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}.wtool .bt{min-width:40px;min-height:40px;padding:.2rem .55rem}.wtool select{min-height:40px;max-width:46vw}.wsep{display:none}
 .wmenu{position:fixed;z-index:90;background:#fff;border:1px solid #d6dfdb;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:.3rem;display:grid;min-width:190px}
 .wmenu button{background:none;border:0;text-align:left;padding:.55rem .7rem;border-radius:8px;font-size:.95rem}.wmenu button:hover{background:var(--seal-soft)}
 .pgl{position:absolute;right:0;font-size:.65rem;color:#a07a1f;pointer-events:none;border-top:2px solid rgba(201,154,46,.8);padding:1px 4px 0 6px;background:rgba(255,255,255,.85);border-radius:0 0 0 6px}`}</style>
@@ -177,12 +177,12 @@ export default function Write() {
       {err && <p className="err" role="alert">{err}</p>}
 
       <div className="paper" ref={paper} data-letterhead={header ? "yes" : "no"} style={{ ["--pg" as any]: pgPx + "px", ...(header ? { backgroundImage: `url(${header.src})`, backgroundSize: "100% var(--pg)", backgroundRepeat: header.every ? "repeat-y" : "no-repeat" } : {}) }}>
-        {Array.from({ length: Math.max(1, Math.ceil(bodyH / pgPx)) - 0 }, (_, i) => i + 2).filter((n) => (n - 1) * pgPx < bodyH + 4).map((n) => <span key={n} className="pgl" style={{ top: pgPx * (n - 1) }}>page {n} starts</span>)}
+        {Array.from({ length: Math.max(1, Math.ceil((bodyH - 3) / pgPx)) - 0 }, (_, i) => i + 2).filter((n) => (n - 1) * pgPx < bodyH - 3).map((n) => <span key={n} className="pgl" style={{ top: pgPx * (n - 1) }}>page {n} starts</span>)}
         <div ref={body} className="body" contentEditable suppressContentEditableWarning spellCheck
           style={{ padding: `${Math.max(20, header ? header.top : 0) * mmPx}px 9.52% ${(header?.every ? 28 : 20) * mmPx}px` }}
           onInput={save} onPointerDown={onDown} onPointerUp={cancelPress} onPointerMove={() => { /* a small wobble is fine */ }} onPointerCancel={cancelPress} onContextMenu={onCtx} />
       </div>
-      <p className="muted" style={{ marginTop: ".2rem" }}>{stats.words} words · about {Math.max(1, Math.ceil(bodyH / pgPx))} page{Math.ceil(bodyH / pgPx) > 1 ? "s" : ""}{stats.saved ? ` · saved on this phone at ${stats.saved}` : ""}. Gold marks at the edge show about where a page starts; long text moves to the next page by itself when you download.</p>
+      <p className="muted" style={{ marginTop: ".2rem" }}>{stats.words} words · about {Math.max(1, Math.ceil((bodyH - 3) / pgPx))} page{Math.ceil((bodyH - 3) / pgPx) > 1 ? "s" : ""}{stats.saved ? ` · saved on this phone at ${stats.saved}` : ""}. Gold marks at the edge show about where a page starts; long text moves to the next page by itself when you download.</p>
 
       <section className="card" style={{ marginTop: ".6rem" }}>
         <label>File name<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} /></label>

@@ -11,9 +11,12 @@ with sync_playwright() as p:
     pg.route("**/*", lambda r: r.continue_() if "localhost:3100" in r.request.url else r.fulfill(status=200,body="{}",content_type="application/json"))
     pg.goto("http://localhost:3100/docs/write"); pg.get_by_text("Just start typing").click()
     ck("dark mode is on", pg.evaluate("document.documentElement.dataset.theme")=="dark")
-    h=pg.locator(".wtool").bounding_box()["height"]; print("toolbar height",h); ck("toolbar is one row, not a third of the screen", h<80)
+    h=pg.locator(".wtool").bounding_box()["height"]; print("toolbar height",h); ck("toolbar fully visible (wraps)", h<320)
     bg=pg.evaluate("getComputedStyle(document.querySelector('.paper')).backgroundColor"); fg=pg.evaluate("getComputedStyle(document.querySelector('.paper .body')).color")
     print(bg,fg); ck("page stays white with dark text in dark mode", bg=="rgb(255, 255, 255)" and fg=="rgb(27, 43, 38)")
+    for n in ["Undo","Redo","Bold","Italic","Underline","Justify","Insert"]:
+        bx=pg.get_by_role("button",name=n).first.bounding_box(); ck("button visible on screen: "+n, bx is not None and bx["x"]>=0 and bx["x"]+bx["width"]<=412)
+    ck("empty page says 1 page, no page 2 mark", pg.get_by_text("about 1 page").count()==1 and pg.get_by_text("page 2 starts").count()==0)
     pg.get_by_role("button",name="Insert").click(); pg.get_by_role("button",name="Formal letter").click()
     t=pg.locator(".paper .body").inner_text(); ck("starter layout inserted", "Dear Sir/Madam" in t and "[Your name]" in t)
     pg.locator(".paper .body").click(); pg.keyboard.press("Control+End"); pg.keyboard.type(" extra words here"); pg.wait_for_timeout(2800)
