@@ -146,6 +146,7 @@ export default function PackPage() {
                 <textarea aria-label="Text read from the page" rows={6} value={ocr.text} onChange={(e) => setOcr({ ...ocr, text: e.target.value })} />
                 <div style={{ display: "flex", gap: ".4rem", marginTop: ".3rem" }}>
                   <button type="button" className="bt ghost sm" onClick={() => navigator.clipboard?.writeText(ocr.text)}>Copy</button>
+                  <a className="bt ghost sm" href="/studio/editor?space=personal&tpl=letterhead" onClick={() => { try { sessionStorage.setItem("officials_import_text", ocr.text); } catch {} }}>Put in a letter</a>
                   <button type="button" className="bt ghost sm" onClick={() => download(new Blob([ocr.text], { type: "text/plain" }), `${base}-text.txt`)}>Download .txt</button>
                 </div></> : <p className="muted">No text found on this page.</p>}
             </div>}

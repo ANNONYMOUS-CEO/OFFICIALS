@@ -73,6 +73,10 @@ export default function Editor({ space, initial, brand, defaults, stamp, signatu
       c.on("selection:created", pick); c.on("selection:updated", pick); c.on("selection:cleared", pick); c.on("object:modified", pick);
       await load(pages[0] || null);
       if (people?.length) await buildPeople(people); else if (startTemplate) await applyTemplate(startTemplate);
+      try { // text carried over from "Read the text" on Scan and pack: becomes a movable box on the page
+        const carried = sessionStorage.getItem("officials_import_text");
+        if (carried) { sessionStorage.removeItem("officials_import_text"); const m = fab.current!; const o = new m.Textbox(carried, { left: 48, top: 170, width: dim.w - 96, fontSize: 14, fill: "#1b2b26", fontFamily: ff() }); cv.current.add(o); cv.current.setActiveObject(o); }
+      } catch {}
       hist.current = { stack: [snap()], at: 0 }; setReady(true);
     })();
     const onResize = () => { if (cv.current) { fit(dim.w, dim.h); cv.current.renderAll(); } };

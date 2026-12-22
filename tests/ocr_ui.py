@@ -14,5 +14,8 @@ with sync_playwright() as p:
     t=pg.locator("textarea[aria-label='Text read from the page']").input_value(); print(repr(t))
     ck("reads typed words", "INVOICE" in t and "cement" in t and "340,000" in t)
     ck("nothing fetched from other sites", not ext); print(ext[:3])
+    pg.get_by_role("link",name="Put in a letter").click(); pg.wait_for_selector("canvas",timeout=20000); pg.wait_for_timeout(1500)
+    txt=pg.evaluate("(()=>{const t=document.querySelector('[role=tabpanel] textarea');return t?t.value:''})()")
+    ck("read text lands in the letter as a box", "INVOICE" in txt and "cement" in txt)
     b.close()
 sys.exit(0 if ok else 1)
