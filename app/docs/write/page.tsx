@@ -9,6 +9,7 @@ import { readText } from "../../../lib/ocr";
 import { signatureFromPhoto } from "../../../lib/signature";
 import { KIND_NAME, SPOTS, autoFit, hOf, makeLayer, removePaper, shapeImage, spotXY, topReserve, type Layer, type LayerKind, type LogoSpot, type Shape } from "../../../lib/layers";
 import { writePdf, type Header } from "../../../lib/writepdf";
+import { deleteTable, listTables, type SavedTable } from "../../../lib/mytables";
 import { answersText, esc, today, type Tpl } from "../../../lib/doctemplates";
 import { KINDS, markToHtml, restructure } from "../../../lib/restructure";
 import DocLibrary from "../../../components/DocLibrary";
@@ -39,7 +40,7 @@ export default function Write() {
   const [other, setOther] = useState({ name: "", address: "", phone: "", email: "" }); const [pgPx, setPgPx] = useState(1123); const [bodyH, setBodyH] = useState(0); const [stats, setStats] = useState({ words: 0, saved: "" });
   const [canTalk, setCanTalk] = useState(false); useEffect(() => setCanTalk(canDictate()), []);
   const phoneFile = useRef<HTMLInputElement>(null); type Kind = "logo" | "signature" | "stamp" | "pic" | "head" | "ocr";
-  const [ins, setIns] = useState<"home" | "studio" | "phone" | "details">("home"); const [phoneObj, setPhoneObj] = useState<File | null>(null); const [phoneThumb, setPhoneThumb] = useState(""); const [designPick, setDesignPick] = useState<DesignRow | null>(null);
+  const [ins, setIns] = useState<"home" | "studio" | "phone" | "details" | "tables">("home"); const [myTables, setMyTables] = useState<SavedTable[]>([]); const [phoneObj, setPhoneObj] = useState<File | null>(null); const [phoneThumb, setPhoneThumb] = useState(""); const [designPick, setDesignPick] = useState<DesignRow | null>(null);
   const [prev, setPrev] = useState(false); const [rs, setRs] = useState<null | { kind: string; hint: string; busy: boolean; err: string; scope: "all" | "sel"; text: string }>(null); const [bubble, setBubble] = useState<null | { x: number; y: number; inMv: boolean }>(null); const [tplSheet, setTplSheet] = useState<null | { id: string; step: "pick" | "how" | "ask" }>(null);
   const [view, setView] = useState<"choose" | "edit">("choose"); const [flow, setFlow] = useState<null | { tpl: Tpl; ai: boolean }>(null); const [hasDraft, setHasDraft] = useState(false);
 
@@ -212,7 +213,7 @@ export default function Write() {
   // ---- preview and downloads: what you see is exactly what is downloaded ----
   function outItems(): OutItem[] {
     const kinds = new Set<string>(); docPages().forEach((h) => { for (const m of h.matchAll(/data-kind="(\w+)"/g)) kinds.add(m[1]); }); layers.forEach((l) => l.on && kinds.add(l.kind));
-    const L2: [string, string][] = [["logo", "Logo"], ["signature", "Signature"], ["stamp", "Stamp"], ["pic", "Pictures"]];
+    const L2: [string, string][] = [["logo", "Logo"], ["signature", "Signature"], ["stamp", "Stamp"], ["table", "Table"], ["pic", "Pictures"]];
     return [...(hdr ? [{ key: "letterhead", label: "Letterhead" }] : []), ...L2.filter(([k]) => kinds.has(k)).map(([k, l]) => ({ key: k, label: l })), { key: "numbers", label: "Page numbers" }];
   }
   // every page is laid out in a hidden copy so the PDF and Word file are made from all the pages, in order
@@ -478,6 +479,7 @@ export default function Write() {
             <p className="muted" style={{ margin: 0 }}>Where is it coming from? It goes where your cursor is.</p>
             <button type="button" className="qs-item" onClick={() => { setIns("studio"); openDesigns(); }} style={{ textAlign: "left" }}><span className="ico">🎨</span><span style={{ flex: 1 }}><b>From Studio</b><br /><span>Letterheads, logos, signatures and stamps you made</span></span></button>
             <button type="button" className="qs-item" onClick={() => phoneFile.current?.click()} style={{ textAlign: "left" }}><span className="ico">📱</span><span style={{ flex: 1 }}><b>From my phone</b><br /><span>A photo or picture on this phone</span></span></button>
+            <button type="button" className="qs-item" onClick={() => { setMyTables(listTables()); setIns("tables"); }} style={{ textAlign: "left" }}><span className="ico">▦</span><span style={{ flex: 1 }}><b>My tables</b><br /><span>Tables you made and saved in the Table section</span></span></button>
             <button type="button" className="qs-item" onClick={() => setIns("details")} style={{ textAlign: "left" }}><span className="ico">👤</span><span style={{ flex: 1 }}><b>Details</b><br /><span>My address and phone, or someone else&apos;s</span></span></button>
             <button type="button" className="qs-item" onClick={() => { insertHtml(`<div>${esc(today())}</div>`); closeInsert(); }} style={{ textAlign: "left" }}><span className="ico">📅</span><span style={{ flex: 1 }}><b>Today&apos;s date</b><br /><span>Puts today&apos;s date in</span></span></button>
             {canTalk && <label style={{ marginTop: ".4rem" }}>Voice language<select value={lang} onChange={(e) => setLang(e.target.value)}>{LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
@@ -501,6 +503,12 @@ export default function Write() {
                 {!mine.brand?.logo && !mine.sig && !mine.stamp && <p className="muted" style={{ margin: 0 }}>You have not saved a logo, signature or stamp yet. Studio has a place for them.</p>}
               </div> : <button type="button" className="bt ghost" onClick={pickMine}>Bring in my saved logo, signature and stamp</button>}
               {mineMsg && <p className="muted" role="status" style={{ margin: 0 }}>{mineMsg}</p>}</>}
+          </div>}
+          {ins === "tables" && <div style={{ display: "grid", gap: ".5rem", marginTop: ".6rem" }}>
+            <p className="muted" style={{ margin: 0 }}>Pick a table. It is kept aside; tick it under Attached to this document when you want it on the page.</p>
+            {myTables.length === 0 ? <p className="muted">You have not saved a table yet. <a href="/docs/table">Make one in the Table section</a> and press Save.</p> :
+              myTables.map((t) => <div key={t.id} style={{ display: "flex", gap: ".4rem", alignItems: "stretch" }}><button type="button" className="qs-item" style={{ textAlign: "left", flex: 1 }} onClick={async () => { await addLayer("table", t.png, t.name); closeInsert(); }}><span className="ico"><img src={t.png} alt="" style={{ width: 44, height: 32, objectFit: "contain", background: "#fff", border: "1px solid #d6dfdb" }} /></span><span style={{ flex: 1 }}><b>{t.name}</b><br /><span>{t.doc.rows.length} row{t.doc.rows.length === 1 ? "" : "s"}</span></span></button>
+                <button type="button" className="bt ghost sm" aria-label={`Delete saved table ${t.name}`} onClick={() => { deleteTable(t.id); setMyTables(listTables()); }}>🗑</button></div>)}
           </div>}
           {ins === "phone" && <div style={{ display: "grid", gap: ".5rem", marginTop: ".6rem" }}>
             {phoneThumb && <img src={phoneThumb} alt="Your picture" style={{ maxHeight: 140, maxWidth: "100%", objectFit: "contain", borderRadius: 8, justifySelf: "start" }} />}

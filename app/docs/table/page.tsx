@@ -1,14 +1,16 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { loadMine } from "../../../lib/mydetails";
 import { download } from "../../../lib/scan";
 import OutputSheet from "../../../components/OutputSheet";
 import { tableXlsx } from "../../../lib/xlsx";
+import { saveTable } from "../../../lib/mytables";
+import { canDictate, startDictation, type Dictation } from "../../../lib/dictate";
 import { colTotal, fmt, num, tableCsv, tablePdf, type Col, type ColType, type TableDoc } from "../../../lib/tablepdf";
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 const PRESETS: Record<string, { label: string; title: string; cols: [string, ColType][] }> = {
-  invoice: { label: "Invoice or quotation", title: "Invoice", cols: [["Item", "text"], ["Quantity", "number"], ["Unit price", "money"], ["Amount", "money"]] },
+  invoice: { label: "Items with quantity and price (totals add up)", title: "Price table", cols: [["Item", "text"], ["Quantity", "number"], ["Unit price", "money"], ["Amount", "money"]] },
   prices: { label: "Price list", title: "Price list", cols: [["Product or service", "text"], ["Details", "text"], ["Price", "money"]] },
   attend: { label: "Attendance or list", title: "Attendance", cols: [["Name", "text"], ["Phone", "text"], ["Signature", "text"]] },
   expense: { label: "Expenses", title: "Expenses", cols: [["Date", "text"], ["Description", "text"], ["Amount", "money"]] },
@@ -17,7 +19,7 @@ const PRESETS: Record<string, { label: string; title: string; cols: [string, Col
 const mk = (k: string): TableDoc => { const p = PRESETS[k]; return { title: p.title, note: "", cols: p.cols.map(([name, type]) => ({ id: uid(), name, type, sum: name !== "Unit price" })), rows: [p.cols.map(() => "")], totals: true, accent: "#0f6b56", landscape: false, currency: "₦" }; };
 
 export default function TablePage() {
-  const [d, setD] = useState<TableDoc>(mk("invoice")); const [msg, setMsg] = useState(""); const [prev, setPrev] = useState(false);
+  const [d, setD] = useState<TableDoc>(mk("invoice")); const [msg, setMsg] = useState(""); const [prev, setPrev] = useState(false); const [raw, setRaw] = useState(""); const [rawOpen, setRawOpen] = useState(false); const [headFirst, setHeadFirst] = useState(true); const [talk, setTalk] = useState(false); const dict = useRef<Dictation | null>(null);
   const set = (p: Partial<TableDoc>) => setD((x) => ({ ...x, ...p }));
   const isInvoice = d.cols.length === 4 && d.cols[1].name === "Quantity" && d.cols[2].name === "Unit price" && d.cols[3].name === "Amount";
   function cell(r: number, c: number, v: string) {
@@ -27,6 +29,21 @@ export default function TablePage() {
   const addCol = () => setD((x) => ({ ...x, cols: [...x.cols, { id: uid(), name: `Column ${x.cols.length + 1}`, type: "text" }], rows: x.rows.map((r) => [...r, ""]) }));
   const delCol = (i: number) => setD((x) => x.cols.length > 1 ? { ...x, cols: x.cols.filter((_, j) => j !== i), rows: x.rows.map((r) => r.filter((_, j) => j !== i)) } : x);
   const col = (i: number, p: Partial<Col>) => setD((x) => ({ ...x, cols: x.cols.map((c, j) => (j === i ? { ...c, ...p } : c)) }));
+  // plain words in, table out: lines become rows; commas, tabs, | or wide gaps split the columns; the first line can be the heading
+  function structure() {
+    const lines = raw.split(/\n/).map((l) => l.trim()).filter(Boolean); if (!lines.length) { setMsg("Write or speak some data first."); return; }
+    const sep = lines.some((l) => l.includes("\t")) ? /\t+/ : lines.some((l) => l.includes("|")) ? /\s*\|\s*/ : lines.some((l) => l.includes(",")) ? /\s*,\s*/ : /\s{2,}/;
+    let cells = lines.map((l) => l.split(sep).map((c) => c.trim())); const n = Math.max(...cells.map((r) => r.length)); cells = cells.map((r) => [...r, ...Array(n - r.length).fill("")]);
+    const head = headFirst ? cells[0] : Array.from({ length: n }, (_, i) => `Column ${i + 1}`); const body = headFirst ? cells.slice(1) : cells; const rows = body.length ? body : [Array(n).fill("")];
+    const cols: Col[] = head.map((h, i) => { const vals = rows.map((r) => r[i]).filter(Boolean); const numeric = vals.length > 0 && vals.every((v) => /^[\s₦$£€]*-?[0-9][0-9,]*(\.[0-9]+)?\s*$/.test(v)); const money = numeric && /price|amount|cost|total|fee|pay|naira|₦|salary/i.test(h); return { id: uid(), name: h || `Column ${i + 1}`, type: (money ? "money" : numeric ? "number" : "text") as ColType, sum: numeric }; });
+    setD((x) => ({ ...x, cols, rows, title: x.title === "Price table" ? "Table" : x.title })); setMsg(`Made a table with ${cols.length} column${cols.length === 1 ? "" : "s"} and ${rows.length} row${rows.length === 1 ? "" : "s"}. Change anything below, then Save it.`);
+  }
+  function speakRaw() {
+    if (dict.current) { dict.current(); return; }
+    let base = raw ? raw.replace(/\s*$/, "\n") : ""; setTalk(true);
+    dict.current = startDictation("en-NG", (t: string) => { setRaw(base + t); }, (why) => { setTalk(false); dict.current = null; if (why) setMsg(why); });
+  }
+  function save() { try { const r = saveTable(d); setMsg(`Saved “${r.name}”. In a typed document, tap Insert, then My tables.`); } catch (e) { setMsg((e as Error).message || "Could not save the table"); } }
   const base = (d.title || "table").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "table";
   async function pdf() { setMsg("Making PDF…"); try { download(await tablePdf(d), `${base}.pdf`); setMsg("Done."); } catch (e) { setMsg((e as Error).message || "Could not make the PDF"); } }
   const csv = () => { download(new Blob(["\ufeff" + tableCsv(d)], { type: "text/csv" }), `${base}.csv`); setMsg("Done. Opens in Excel."); };
@@ -40,6 +57,15 @@ export default function TablePage() {
         <label>Title<input value={d.title} onChange={(e) => set({ title: e.target.value })} maxLength={80} /></label>
         <label>Note under the title (optional)<input value={d.note} onChange={(e) => set({ note: e.target.value })} placeholder="For example: Bill to Ada Stores, due in 14 days" maxLength={200} /></label>
         <button type="button" className="bt ghost sm" onClick={async () => { const m = await loadMine(); if (m) set({ note: [m.name, m.address, m.phone, m.email].filter(Boolean).join(" · ") }); else setMsg("Sign in to use your saved details, or type them above."); }}>Put my details in the note</button>
+      </section>
+      <section className="card" style={{ marginTop: ".8rem" }}>
+        <button type="button" className="bt ghost" aria-expanded={rawOpen} onClick={() => setRawOpen(!rawOpen)}>{rawOpen ? "▲ Hide" : "▼"} Write or speak plain data and I will make the table</button>
+        {rawOpen && <div style={{ display: "grid", gap: ".4rem", marginTop: ".5rem" }}>
+          <p className="muted" style={{ margin: 0 }}>One row on each line. Put commas between the parts, for example: <i>Item, Quantity, Price</i>. Say &quot;new line&quot; when you speak to start the next row.</p>
+          <textarea aria-label="Plain data" rows={6} value={raw} onChange={(e) => setRaw(e.target.value)} placeholder={"Name, Phone, Amount paid\nAda, 0803 111 2222, 15000\nTunde, 0802 333 4444, 20000"} />
+          <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={headFirst} onChange={(e) => setHeadFirst(e.target.checked)} />The first line is the heading</label>
+          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>{canDictate() && <button type="button" className={talk ? "bt" : "bt ghost"} onClick={speakRaw}>{talk ? "■ Stop speaking" : "🎤 Speak it"}</button>}<button type="button" className="bt" onClick={structure}>Make the table</button></div>
+        </div>}
       </section>
       <section className="card" style={{ marginTop: ".8rem", overflowX: "auto" }}>
         {isInvoice && <p className="muted" style={{ marginTop: 0 }}>The Amount fills itself from Quantity × Unit price.</p>}
@@ -69,7 +95,8 @@ export default function TablePage() {
           <label style={{ margin: 0 }}>Money sign <select value={d.currency} onChange={(e) => set({ currency: e.target.value })}><option value="₦">₦ Naira</option><option value="$">$ Dollar</option><option value="£">£ Pound</option><option value="">None</option></select></label>
         </div>
         <div style={{ display: "flex", gap: ".5rem", marginTop: ".7rem", flexWrap: "wrap" }}>
-          <button type="button" className="bt" onClick={() => setPrev(true)}>Preview and download</button>
+          <button type="button" className="bt" onClick={save}>Save this table</button>
+          <button type="button" className="bt ghost" onClick={() => setPrev(true)}>Preview and download</button>
           <button type="button" className="bt ghost" onClick={pdf}>Download PDF</button>
           <button type="button" className="bt ghost" onClick={csv}>Download for Excel</button>
         </div>

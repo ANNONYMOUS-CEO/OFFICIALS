@@ -1,5 +1,5 @@
 /** Attachments (logo, signature, stamp) kept aside as layers. They sit on the paper only when ticked, at a place measured in mm from the paper's top left. */
-export type LayerKind = "logo" | "signature" | "stamp";
+export type LayerKind = "logo" | "signature" | "stamp" | "table";
 export type Shape = "none" | "round" | "box";
 export type Layer = {
   id: string; kind: LayerKind; name: string;
@@ -9,8 +9,8 @@ export type Layer = {
   pg: number; all: boolean; // which page of the document it is on (0 is the first), or on every page
   placed: boolean; // true once it has been put somewhere (so ticking again keeps the place)
 };
-export const KIND_NAME: Record<LayerKind, string> = { logo: "Logo", signature: "Signature", stamp: "Stamp" };
-export const DEFAULT_W: Record<LayerKind, number> = { logo: 28, signature: 42, stamp: 34 };
+export const KIND_NAME: Record<LayerKind, string> = { logo: "Logo", signature: "Signature", stamp: "Stamp", table: "Table" };
+export const DEFAULT_W: Record<LayerKind, number> = { logo: 28, signature: 42, stamp: 34, table: 170 };
 export const hOf = (l: Layer) => l.w * (l.nh / (l.nw || 1));
 
 export function loadImg(src: string): Promise<HTMLImageElement> {
@@ -92,6 +92,7 @@ export function findAnchors(body: HTMLElement, mmPx: number): { closingBottom: n
 /** Puts signature and stamp where they belong. Returns the new x/y for each layer id. */
 export function autoFit(layers: Layer[], body: HTMLElement, mmPx: number, curPg = 0): Record<string, { x: number; y: number }> {
   const a = findAnchors(body, mmPx); const out: Record<string, { x: number; y: number }> = {};
+  layers.filter((l) => l.kind === "table" && l.on && l.pg === curPg && !l.placed).forEach((l, i) => { out[l.id] = { x: 20, y: a.lastBottom + 6 + i * 4 }; }); // a table goes under the last line of text
   const sig = layers.find((l) => l.kind === "signature" && l.on && l.pg === curPg); const stamp = layers.find((l) => l.kind === "stamp" && l.on && l.pg === curPg);
   let rowY: number; let sx = a.textLeft;
   if (sig) {
