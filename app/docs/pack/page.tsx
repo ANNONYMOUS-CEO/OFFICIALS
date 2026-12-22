@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { FILTERS, applyFilter, download, loadScaled, makeZip, dataUrlBytes, rotate, toJpeg, crop, autoTrim, NO_TRIM, type Trim, type Filter } from "../../../lib/scan";
+import { loadMine } from "../../../lib/mydetails";
 import { readText } from "../../../lib/ocr";
 import { buildFitted, type CoverStyle, type Paper, type PackItem, type PackOpts } from "../../../lib/packpdf";
 
@@ -160,6 +161,7 @@ export default function PackPage() {
         <h2 style={{ marginTop: 0 }}>Look of the pack</h2>
         <label>Title<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="For example: Company documents" maxLength={80} /></label>
         <label>Under the title (optional)<input value={subtitle} onChange={(e) => setSubtitle(e.target.value)} placeholder="For example: Prepared for Ministry of Works" maxLength={100} /></label>
+        <button type="button" className="bt ghost sm" onClick={async () => { const m = await loadMine(); if (m) { setTitle((t) => t || `${m.name} documents`); setSubtitle(m.name); } else setErr("Sign in to use your saved details, or type them above."); }}>Use my details</button>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: ".6rem" }}>
           <label>Cover<select value={cover} onChange={(e) => setCover(e.target.value as CoverStyle)}>{COVERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <label>Page background<select value={paper} onChange={(e) => setPaper(e.target.value as Paper)}>{PAPERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>

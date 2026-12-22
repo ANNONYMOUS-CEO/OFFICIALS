@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { loadMine } from "../../../lib/mydetails";
 import { download, loadScaled } from "../../../lib/scan";
 import { projectPdf, type Photo, type Project } from "../../../lib/projectpdf";
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -49,6 +50,8 @@ export default function ProjectDoc() {
       </section>
       <section className="card" style={{ marginTop: ".8rem" }}>
         {T("prepared", "Prepared by", "Your company name")}
+        <button type="button" className="bt ghost sm" onClick={async () => { const m = await loadMine(); if (m) set({ prepared: m.name }); else setErr("Sign in to use your saved details, or type them above."); }}>Use my details</button>
+        <span className="muted"> Or type the name of whoever you are doing this for.</span>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: ".6rem" }}>{T("signer", "Sign-off by (optional)", "Client's representative")}{T("role", "Their position", "Project manager")}</div>
         <label>Colour<input type="color" value={p.accent} onChange={(e) => set({ accent: e.target.value })} style={{ height: 42, padding: 2 }} /></label>
         {err && <p className="err" role="alert">{err}</p>}

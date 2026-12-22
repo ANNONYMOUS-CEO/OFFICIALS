@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { loadMine } from "../../../lib/mydetails";
 import { download } from "../../../lib/scan";
 import { colTotal, fmt, num, tableCsv, tablePdf, type Col, type ColType, type TableDoc } from "../../../lib/tablepdf";
 
@@ -36,6 +37,7 @@ export default function TablePage() {
         <label>Start from<select value="" onChange={(e) => e.target.value && setD(mk(e.target.value))}><option value="">Choose a type…</option>{Object.entries(PRESETS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
         <label>Title<input value={d.title} onChange={(e) => set({ title: e.target.value })} maxLength={80} /></label>
         <label>Note under the title (optional)<input value={d.note} onChange={(e) => set({ note: e.target.value })} placeholder="For example: Bill to Ada Stores, due in 14 days" maxLength={200} /></label>
+        <button type="button" className="bt ghost sm" onClick={async () => { const m = await loadMine(); if (m) set({ note: [m.name, m.address, m.phone, m.email].filter(Boolean).join(" · ") }); else setMsg("Sign in to use your saved details, or type them above."); }}>Put my details in the note</button>
       </section>
       <section className="card" style={{ marginTop: ".8rem", overflowX: "auto" }}>
         {isInvoice && <p className="muted" style={{ marginTop: 0 }}>The Amount fills itself from Quantity × Unit price.</p>}
