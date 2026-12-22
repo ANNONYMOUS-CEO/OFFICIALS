@@ -52,9 +52,9 @@ export async function writeDocx(rootIn: HTMLElement | HTMLElement[], o: WriteOpt
     const mkH = (runs: ImageRun[]) => new DHeader({ children: [new Paragraph({ children: runs.length ? runs : [new TextRun("")] })] });
     if (o.header?.every && !layerRuns.length) headers = { default: mkH(first) }; else { headers = { first: mkH(first), default: mkH(rest) }; titlePage = true; }
   }
-  if (o.header) top = Math.max(20, o.header.top); if (o.tops?.some((t) => t)) top = Math.max(top, ...o.tops);
+  if (o.header) top = Math.max(20, o.header.top); top += o.shift?.y || 0; if (o.tops?.some((t) => t)) top = Math.max(top, ...o.tops);
   const num = () => new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES], size: 18, color: "788480" })] })] });
   const footers = o.numbers ? { default: num(), first: num() } : undefined;
-  const doc = new Document({ title: o.title, creator: "Officials", sections: [{ properties: { titlePage, page: { size: { width: 11906, height: 16838 }, margin: { top: Math.round(top * MM), bottom: Math.round((o.header?.every ? 28 : 20) * MM), left: Math.round(20 * MM), right: Math.round(20 * MM), header: 0, footer: Math.round(8 * MM) } } }, headers, footers, children: kids }] });
+  const doc = new Document({ title: o.title, creator: "Officials", sections: [{ properties: { titlePage, page: { size: { width: 11906, height: 16838 }, margin: { top: Math.round(top * MM), bottom: Math.round((o.header ? (o.header.bottom ?? (o.header.every ? 28 : 20)) : 20) * MM), left: Math.round(((o.header?.left ?? 20) + (o.shift?.x || 0)) * MM), right: Math.round((o.header?.right ?? 20) * MM), header: 0, footer: Math.round(8 * MM) } } }, headers, footers, children: kids }] });
   return Packer.toBlob(doc);
 }

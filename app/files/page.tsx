@@ -78,8 +78,8 @@ export default function Files() {
           <button type="button" className="bt ghost sm" aria-label={`Delete table ${t.name}`} onClick={() => { if (confirm(`Delete the table “${t.name}”?`)) { deleteTable(t.id); void load(); } }} style={{ margin: 0 }}>Delete</button></Card>)}</div>}
 
       <h2>My saved items</h2>
-      {(["letterhead", "logo", "signature", "stamp"] as KeepKind[]).every((k) => !keepers[k]) ? <p className="muted">Nothing saved for good yet. In Type a document, attach a letterhead, logo, signature or stamp and tap “Save for good”.</p> :
-        <div style={{ display: "grid", gap: ".5rem" }}>{(["letterhead", "logo", "signature", "stamp"] as KeepKind[]).filter((k) => keepers[k]).map((k) => <Card key={k}><img src={keepers[k]!.src} alt="" style={{ width: 48, height: 48, objectFit: "contain", background: "#f3f6f4", borderRadius: 4 }} /><div style={{ flex: "1 1 160px" }}><b style={{ textTransform: "capitalize" }}>My {KEEP_NAME[k]}</b></div>
+      {(["letterhead", "logo", "signature", "stamp", "passport"] as KeepKind[]).every((k) => !keepers[k]) ? <p className="muted">Nothing saved for good yet. In Type a document, attach a letterhead, logo, signature or stamp and tap “Save for good”.</p> :
+        <div style={{ display: "grid", gap: ".5rem" }}>{(["letterhead", "logo", "signature", "stamp", "passport"] as KeepKind[]).filter((k) => keepers[k]).map((k) => <Card key={k}><img src={keepers[k]!.src} alt="" style={{ width: 48, height: 48, objectFit: "contain", background: "#f3f6f4", borderRadius: 4 }} /><div style={{ flex: "1 1 160px" }}><b style={{ textTransform: "capitalize" }}>My {KEEP_NAME[k]}</b></div>
           <button type="button" className="bt ghost sm" aria-label={`Forget my ${KEEP_NAME[k]}`} onClick={() => { unkeep(k); void load(); }} style={{ margin: 0 }}>Forget</button></Card>)}</div>}
 
       <h2>Copied pictures</h2>

@@ -5,8 +5,8 @@ type Run = { t: string; b: boolean; i: boolean; u: boolean; pt: number; f: "helv
 type Block =
   | { k: "p"; align: "left" | "center" | "right" | "justify"; runs: Run[]; lh: number; mark?: string; indent: number; after: number }
   | { k: "img"; src: string; wmm: number; hmm: number; align: string };
-export type Header = { src: string; w: number; h: number; every: boolean; top: number; dx?: number; dy?: number } | null; // a letterhead is a whole page picture behind the text; top = where typing starts (mm)
-export type WriteOpts = { header: Header; numbers: boolean; title: string; layers?: Layer[]; tops?: number[] }; // tops: how far down page one starts for each page of the document (a logo at the top pushes it down)
+export type Header = { src: string; w: number; h: number; every: boolean; top: number; dx?: number; dy?: number; left?: number; right?: number; bottom?: number } | null; // a letterhead is a whole page picture behind the text; top = where typing starts (mm)
+export type WriteOpts = { header: Header; numbers: boolean; title: string; layers?: Layer[]; tops?: number[]; shift?: { x: number; y: number } }; // tops: how far down page one starts for each page of the document (a logo at the top pushes it down)
 
 const PX_MM = 25.4 / 96, PT_MM = 25.4 / 72;
 const fam = (s: string): Run["f"] => /courier|mono/i.test(s) ? "courier" : /times|georgia|serif|cambria/i.test(s) && !/sans/i.test(s) ? "times" : "helvetica";
@@ -53,9 +53,9 @@ export function readBlocks(root: HTMLElement, pxPerMm: number): Block[] {
 
 export async function writePdf(rootIn: HTMLElement | HTMLElement[], o: WriteOpts): Promise<Blob> {
   const roots = Array.isArray(rootIn) ? rootIn : [rootIn]; const root0 = roots[0];
-  const { jsPDF } = await import("jspdf"); const doc = new jsPDF({ unit: "mm", format: "a4", compress: true }); const W = 210, H = 297, MX = 20, MT = 20; const MB = o.header?.every ? 28 : 20;
+  const { jsPDF } = await import("jspdf"); const doc = new jsPDF({ unit: "mm", format: "a4", compress: true }); const W = 210, H = 297, MX = 20, MT = 20; const MB = o.header ? (o.header.bottom ?? (o.header.every ? 28 : 20)) : 20; const SX = o.shift?.x || 0, SY = o.shift?.y || 0; const MXL = (o.header?.left ?? MX) + SX, MXR = o.header?.right ?? MX;
   const pxPerMm = root0.getBoundingClientRect().width / W; const hdr = o.header;
-  let page = 1; let y = MT; let ri = 0; let first = 1; const top = () => { let t = hdr && (hdr.every || page === 1) ? Math.max(MT, hdr.top) : MT; if (page === first) t = Math.max(t, o.tops?.[ri] || 0); return t; };
+  let page = 1; let y = MT + SY; let ri = 0; let first = 1; const top = () => { let t = hdr && (hdr.every || page === 1) ? Math.max(MT, hdr.top) : MT; if (page === first) t = Math.max(t, o.tops?.[ri] || 0); return t + SY; };
   const lays = (o.layers || []).filter((l) => l.on).map((l) => ({ ...l, x: Math.max(0, Math.min(l.x, W - Math.min(l.w, W))), y: Math.max(0, Math.min(l.y, H - hOf(l) - 4)) })); // a picture always stays on its sheet
   const mine = (l: Layer, z: string, sheet: number) => l.z === z && Math.floor(l.y / H) === sheet && ((l.pg ?? 0) === ri || (l.all && sheet === 0));
   const putLayer = (l: Layer, sheet: number) => doc.addImage(l.src, /png/i.test(l.src.slice(0, 20)) ? "PNG" : "JPEG", l.x, l.y - sheet * H, l.w, hOf(l), undefined, "FAST");
@@ -90,8 +90,8 @@ export async function writePdf(rootIn: HTMLElement | HTMLElement[], o: WriteOpts
     const root = roots[ri]; const blocks = readBlocks(root, pxPerMm);
     if (ri > 0) { doc.addPage(); } page = doc.getNumberOfPages(); first = page; drawHeader(); y = top();
     for (const b of blocks) {
-    if (b.k === "img") { let w = b.wmm, h = b.hmm; if (h > H - MB - top()) { h = H - MB - top(); w = h * (b.wmm / b.hmm); } if (y + h > H - MB) newPage(); const x = b.align === "center" ? (W - w) / 2 : b.align === "right" ? W - MX - w : MX; doc.addImage(b.src, /png/i.test(b.src.slice(0, 20)) ? "PNG" : "JPEG", x, y, w, h, undefined, "FAST"); y += h + 2; continue; }
-    layout(b, MX, W - 2 * MX, true, y, () => newPage()); y += b.after;
+    if (b.k === "img") { let w = b.wmm, h = b.hmm; if (h > H - MB - top()) { h = H - MB - top(); w = h * (b.wmm / b.hmm); } if (y + h > H - MB) newPage(); const x = b.align === "center" ? (W - w) / 2 : b.align === "right" ? W - MXR - w : MXL; doc.addImage(b.src, /png/i.test(b.src.slice(0, 20)) ? "PNG" : "JPEG", x, y, w, h, undefined, "FAST"); y += h + 2; continue; }
+    layout(b, MXL, W - MXL - MXR, true, y, () => newPage()); y += b.after;
   }
 
   // movable items: boxes and pictures sit where they were dropped (page = how far down the paper they are)

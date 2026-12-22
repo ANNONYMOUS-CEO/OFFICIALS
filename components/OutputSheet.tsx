@@ -57,6 +57,9 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
         const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); setDrag(null); if (Math.abs(cur.dx) + Math.abs(cur.dy) > 0.5 && onMoveBox) onMoveBox(b.id, Math.max(0, Math.min(210 - b.w, b.x + cur.dx)), Math.max(0, Math.min(297 - b.h - 2, b.y + cur.dy)), off); };
         window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up); }} />; });
   const goTo = (i: number) => { setIdx(i); if (mode === "swipe") { const el = sw.current; if (el) el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" }); } else box.current?.querySelector(`[data-pg="${i}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const [topOn, setTopOn] = useState(() => { try { return localStorage.getItem("officials_pv_top") !== "0"; } catch { return true; } });
+  const [botOn, setBotOn] = useState(() => { try { return localStorage.getItem("officials_pv_bot") !== "0"; } catch { return true; } });
+  const flip = (which: "top" | "bot") => { if (which === "top") { const v = !topOn; setTopOn(v); try { localStorage.setItem("officials_pv_top", v ? "1" : "0"); } catch { /* fine */ } } else { const v = !botOn; setBotOn(v); try { localStorage.setItem("officials_pv_bot", v ? "1" : "0"); } catch { /* fine */ } } };
   const toggle = (k: string) => setOff((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
   const w = () => box.current?.clientWidth || 360; const h = () => box.current?.clientHeight || 600;
   const ratio = pages[0] ? pages[0].height / pages[0].width : 1.414;
@@ -91,16 +94,17 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
     <div className="osheet" role="dialog" aria-modal="true" aria-label="Preview" style={{ position: "fixed", inset: 0, zIndex: 120, background: "#1c2420", display: "flex", flexDirection: "column", color: "#e7efec", overflow: "hidden", width: "100%", maxWidth: "100vw", boxSizing: "border-box" }}>
       <style>{`.osheet .bt.ghost{color:#e7efec !important;border-color:#5b6f67 !important;background:transparent !important}.osheet .bt.ghost:disabled{opacity:.5}.osheet label{color:#e7efec !important;text-transform:none !important;letter-spacing:0 !important}.osheet select{background:#fff;color:#10231e}`}</style>
       <div style={{ display: "flex", alignItems: "center", gap: ".4rem", padding: ".5rem .6rem", borderBottom: "1px solid #33423c", flexWrap: "wrap", maxWidth: "100vw", boxSizing: "border-box" }}>
-        <button type="button" className="bt sm" onClick={onClose} style={{ margin: 0, minHeight: 40, flex: "1 1 100%" }}>← Close preview, back to my document</button>
-        <span style={{ display: "flex", gap: ".25rem", alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>{G("−", () => zoom(1 / 1.25), "Zoom out")}<span aria-live="polite" style={{ minWidth: 44, textAlign: "center", fontSize: ".85rem" }}>{Math.round(z * 100)}%</span>{G("+", () => zoom(1.25), "Zoom in")}{G("Fit width", () => setZ(1))}{G("Whole page", fitPage)}{G("Real size", actual)}</span>
-        <span style={{ display: "flex", gap: ".25rem", width: "100%", flexWrap: "wrap" }}>{onArrange && <button type="button" className="bt ghost sm" onClick={() => onArrange(off)} style={{ margin: 0, minHeight: 38 }}>✥ Rearrange on the page</button>}{onRestructure && <button type="button" className="bt ghost sm" onClick={onRestructure} style={{ margin: 0, minHeight: 38 }}>✨ Restructure</button>}<button type="button" className={mode === "swipe" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "swipe"} onClick={() => setMode("swipe")} style={{ margin: 0, minHeight: 38 }}>Swipe pages</button><button type="button" className={mode === "scroll" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "scroll"} onClick={() => setMode("scroll")} style={{ margin: 0, minHeight: 38 }}>Scroll like a PDF</button></span>
+        <button type="button" className="bt sm" onClick={onClose} style={{ margin: 0, minHeight: 40, flex: "1 1 60%" }}>← Close preview, back to my document</button>
+        <button type="button" className="bt ghost sm" aria-pressed={topOn} aria-label={topOn ? "Hide the options at the top" : "Show the options at the top"} onClick={() => flip("top")} style={{ margin: 0, minHeight: 40, flex: "0 0 auto" }}>{topOn ? "▲ Hide options" : "▼ Options"}</button>
+        {topOn && <span style={{ display: "flex", gap: ".25rem", alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>{G("−", () => zoom(1 / 1.25), "Zoom out")}<span aria-live="polite" style={{ minWidth: 44, textAlign: "center", fontSize: ".85rem" }}>{Math.round(z * 100)}%</span>{G("+", () => zoom(1.25), "Zoom in")}{G("Fit width", () => setZ(1))}{G("Whole page", fitPage)}{G("Real size", actual)}</span>}
+        {topOn && <span style={{ display: "flex", gap: ".25rem", width: "100%", flexWrap: "wrap" }}>{onArrange && <button type="button" className="bt ghost sm" onClick={() => onArrange(off)} style={{ margin: 0, minHeight: 38 }}>✥ Rearrange on the page</button>}{onRestructure && <button type="button" className="bt ghost sm" onClick={onRestructure} style={{ margin: 0, minHeight: 38 }}>✨ Restructure</button>}<button type="button" className={mode === "swipe" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "swipe"} onClick={() => setMode("swipe")} style={{ margin: 0, minHeight: 38 }}>Swipe pages</button><button type="button" className={mode === "scroll" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "scroll"} onClick={() => setMode("scroll")} style={{ margin: 0, minHeight: 38 }}>Scroll like a PDF</button></span>}
       </div>
-      {items.length > 0 && <div style={{ padding: ".4rem .6rem", borderBottom: "1px solid #33423c", display: "flex", gap: ".4rem 1rem", flexWrap: "wrap", alignItems: "center" }}>
+      {topOn && items.length > 0 && <div style={{ padding: ".4rem .6rem", borderBottom: "1px solid #33423c", display: "flex", gap: ".4rem 1rem", flexWrap: "wrap", alignItems: "center" }}>
         <span style={{ fontSize: ".85rem", opacity: .8 }}>Tick what you want on it. I place it for you:</span>
         {items.map((it) => <label key={it.key} style={{ display: "flex", gap: ".35rem", alignItems: "center", margin: 0, fontSize: ".95rem", minHeight: 36 }}><input type="checkbox" style={{ width: 20, height: 20 }} checked={!off.has(it.key)} onChange={() => toggle(it.key)} />{it.label}</label>)}
         {(nudges.length > 0 || boxNow.length > 0) && <button type="button" className="bt ghost sm" aria-expanded={adj} onClick={() => setAdj(!adj)} style={{ margin: 0, minHeight: 36 }}>{adj ? "▲ Hide" : "✥ Move things"}</button>}
       </div>}
-      {adj && <div style={{ padding: ".4rem .6rem", borderBottom: "1px solid #33423c", display: "grid", gap: ".4rem" }}>
+      {topOn && adj && <div style={{ padding: ".4rem .6rem", borderBottom: "1px solid #33423c", display: "grid", gap: ".4rem" }}>
         {boxNow.length > 0 && <p style={{ margin: 0, fontSize: ".85rem", opacity: .85 }}>Drag the logo, signature or stamp on the page to move it. Use the arrows to move the whole letter or the letterhead.</p>}
         {nudges.map((n) => <div key={n.key} style={{ display: "flex", gap: ".3rem", alignItems: "center", flexWrap: "wrap" }}><span style={{ minWidth: 92, fontSize: ".9rem" }}>{n.label}</span>
           {([["▲", 0, -2], ["▼", 0, 2], ["◀", -2, 0], ["▶", 2, 0]] as [string, number, number][]).map(([g, dx, dy]) => <button key={g} type="button" className="bt ghost sm" aria-label={`Move ${n.label} ${g === "▲" ? "up" : g === "▼" ? "down" : g === "◀" ? "left" : "right"}`} onClick={() => onNudge?.(n.key, dx, dy)} style={{ margin: 0, minHeight: 36, minWidth: 40 }}>{g}</button>)}</div>)}
@@ -118,8 +122,9 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
       {srcs.length > 0 && <div role="tablist" aria-label="Pages overview" style={{ display: "flex", gap: ".4rem", overflowX: "auto", padding: ".4rem .6rem", background: "#16201c", borderTop: "1px solid #33423c" }}>
         {srcs.map((s, i) => <button key={i} type="button" role="tab" aria-selected={idx === i} aria-label={`Go to page ${i + 1}`} onClick={() => goTo(i)} style={{ flex: "0 0 auto", padding: 0, border: idx === i ? "2px solid #5ad1ae" : "2px solid transparent", borderRadius: 6, background: "#fff", width: 46, height: 64, overflow: "hidden", position: "relative" }}><img src={s} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }} /><span style={{ position: "absolute", bottom: 0, right: 0, background: "#16201c", color: "#fff", fontSize: ".65rem", padding: "0 4px", borderRadius: 4 }}>{i + 1}</span></button>)}
       </div>}
-      <div style={{ padding: ".5rem .6rem", borderTop: "1px solid #33423c", background: "#16201c", maxHeight: "34vh", overflowY: "auto", boxSizing: "border-box" }}>
-        {(msg || (busy && pages.length > 0)) && <p role="status" style={{ margin: "0 0 .35rem", fontSize: ".9rem" }}>{busy && pages.length ? busy : msg}</p>}
+      <div style={{ padding: ".3rem .6rem", borderTop: "1px solid #33423c", background: "#16201c", maxHeight: "34vh", overflowY: "auto", boxSizing: "border-box" }}>
+        <button type="button" className="bt ghost sm" aria-pressed={botOn} aria-label={botOn ? "Hide the buttons at the bottom" : "Show the buttons at the bottom"} onClick={() => flip("bot")} style={{ margin: "0 0 .3rem", minHeight: 34, width: "100%" }}>{botOn ? "▼ Hide download and print buttons" : "▲ Download, print and copy"}</button>
+        {botOn && <>{(msg || (busy && pages.length > 0)) && <p role="status" style={{ margin: "0 0 .35rem", fontSize: ".9rem" }}>{busy && pages.length ? busy : msg}</p>}
         <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap", alignItems: "center" }}>
           {B("Download PDF", dlPdf)}
           {word && B("Download Word", dlWord)}
@@ -127,7 +132,7 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
           <span style={{ display: "flex", gap: ".25rem", alignItems: "center" }}>{B("Download picture", dlPic)}<select aria-label="Picture type" value={fmt} onChange={(e) => setFmt(e.target.value as "jpg" | "png")} style={{ margin: 0, width: "auto", minHeight: 42 }}><option value="jpg">JPG</option><option value="png">PNG</option></select></span>
           {onCopy && B("📋 Copy this page as a picture", async () => { try { await onCopy(srcs[idx], idx); setMsg("Copied. Paste it from Insert, then My copied pictures, or in Studio."); } catch (e) { setErr((e as Error).message || "Could not copy"); } })}
           {B("Print", print)}
-        </div>
+        </div></>}
       </div>
     </div>
   );

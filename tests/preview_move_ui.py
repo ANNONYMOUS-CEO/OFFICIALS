@@ -29,6 +29,7 @@ with sync_playwright() as p:
     ck("signature box is on the preview and can be dragged", pv.locator("[data-box]").count()==1)
     pv.get_by_role("button",name="Whole page").click(); pg.wait_for_timeout(500)
     pv.get_by_role("button",name="✥ Move things").click(); pg.wait_for_timeout(300)
+    pv.get_by_label("Hide the buttons at the bottom").click(); pg.wait_for_timeout(400)
     box=pv.locator("[data-box]").first.bounding_box(); x0=box["x"]; y0=box["y"]
     pg.mouse.move(box["x"]+box["width"]/2,box["y"]+box["height"]/2); pg.mouse.down(); pg.mouse.move(box["x"]+box["width"]/2+60,box["y"]+box["height"]/2-40,steps=6); pg.mouse.up(); pg.wait_for_timeout(3500)
     b2=pv.locator("[data-box]").first.bounding_box(); ck(f"dragging the signature in the preview moves it ({round(b2['x']-x0)},{round(b2['y']-y0)})", b2["x"]-x0>30 and y0-b2["y"]>20)
@@ -36,6 +37,14 @@ with sync_playwright() as p:
     pv.get_by_label("Letterhead",exact=True).click(); pg.wait_for_timeout(3000)
     pv.get_by_role("button",name="Move Letter text down").click(); pv.get_by_role("button",name="Move Letterhead right").click(); pg.wait_for_timeout(3000)
     ck("arrows for letter text and letterhead are there and the preview still has one page", pv.locator('[role=tab]').count()==1)
+    ck("bottom buttons were hidden to see the page", pv.get_by_role("button",name="Download PDF").count()==0)
+    pv.get_by_label("Show the buttons at the bottom").click(); pg.wait_for_timeout(300)
+    ck("options on top are shown at first", pv.get_by_role("button",name="Zoom in").count()==1 and pv.get_by_role("button",name="Download PDF").count()==1)
+    hb=lambda: pv.locator('[data-pg="0"] img').first.bounding_box()["height"]
+    pv.get_by_label("Hide the options at the top").click(); pv.get_by_label("Hide the buttons at the bottom").click(); pg.wait_for_timeout(500)
+    ck("both option bars can be switched off, page stays and Close stays", pv.get_by_role("button",name="Zoom in").count()==0 and pv.get_by_role("button",name="Download PDF").count()==0 and pv.get_by_role("button",name="Close preview").count()==1 and pv.locator('[data-pg="0"] img').count()==1)
+    pv.get_by_label("Show the options at the top").click(); pv.get_by_label("Show the buttons at the bottom").click(); pg.wait_for_timeout(400)
+    ck("and switched on again", pv.get_by_role("button",name="Zoom in").count()==1 and pv.get_by_role("button",name="Download PDF").count()==1)
     ck("nothing sticks out sideways in the preview", pg.evaluate(SCAN)[0]<=pg.evaluate(SCAN)[1])
     pv.get_by_role("button",name="Close preview").click(); pg.wait_for_timeout(400)
     ck("page strip can be hidden", pg.locator(".pgstrip").first.is_visible()); pg.get_by_role("button",name="Hide the page strip").click(); pg.wait_for_timeout(200); ck("hidden", not pg.locator(".pgstrip").first.is_visible()); pg.get_by_role("button",name="Show the page strip").click()
