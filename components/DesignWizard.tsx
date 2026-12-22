@@ -7,6 +7,9 @@ import { download } from "../lib/scan";
 import { removePaper } from "../lib/layers";
 import { signatureFromPhoto } from "../lib/signature";
 import { readKeepers } from "../lib/keepers";
+import ShelfSheet from "./ShelfSheet";
+import { addShelf } from "../lib/shelf";
+import { keep } from "../lib/keepers";
 import { cleanAnswer } from "../lib/answers";
 import { parseItems, type DKind, type DField, type Vals } from "../lib/studiokinds";
 import { COLOR_SCHEMES, type ColorScheme } from "./design-studio/colorSchemes";
@@ -51,6 +54,11 @@ export default function DesignWizard({ kind, onClose }: { kind: DKind; onClose: 
   const f: DField = fields[Math.min(i, n - 1)]; const set = (k: string, v: string) => setVals((x) => ({ ...x, [k]: v }));
   const stopTalk = () => { dict.current?.(); dict.current = null; setTalk(false); };
   function speak() { if (dict.current) { stopTalk(); return; } const base = vals[f.k] ? vals[f.k].replace(/\s*$/, " ") : ""; setTalk(true); dict.current = startDictation("en-NG", (t) => set(f.k, base + t), (why) => { setTalk(false); dict.current = null; if (why) setErr(why); }); }
+  const [shelfFor, setShelfFor] = useState<null | "logo" | "signature" | "stamp">(null);
+  async function takeShelf(k: "logo" | "signature" | "stamp", p: { src: string; w?: number; h?: number }, once: boolean) {
+    if (!once) { const old = readKeepers()[k]; if (old && old.src !== p.src) { try { await addShelf(k, "Earlier main one", old.src, old.w, old.h); } catch { /* fine */ } } try { keep(k, { src: p.src, w: p.w, h: p.h, name: "Saved by me" }); setMine((m) => ({ ...m, [k === "signature" ? "sig" : k]: p.src })); } catch (e) { setErr((e as Error).message); } }
+    if (k === "logo") { set("companyLogo", p.src); setLogoPick("other"); } else if (k === "signature") { setOtherSig(p.src); setUseSig(true); } else { setOtherStamp(p.src); setUseStamp(true); }
+  }
   const [sug, setSug] = useState<null | { k: string; raw: string; value: string; next: number }>(null); const skipSug = useRef<Record<string, string>>({});
   function go(idx: number, force = false) {
     const cur = fields[Math.min(i, fields.length - 1)];
@@ -118,6 +126,7 @@ export default function DesignWizard({ kind, onClose }: { kind: DKind; onClose: 
             {mine.logo && <label className="qs-item" style={{ textAlign: "left", display: "flex", gap: ".5rem", alignItems: "center" }}><input type="radio" name="logo" checked={logoPick === "saved"} onChange={() => logoChoice("saved")} style={{ width: "auto" }} /><img src={mine.logo} alt="" style={{ width: 44, height: 44, objectFit: "contain", background: "#f3f6f4", borderRadius: 6 }} /><span><b>Use my saved logo</b></span></label>}
             <label className="qs-item" style={{ textAlign: "left", display: "flex", gap: ".5rem", alignItems: "center" }}><input type="radio" name="logo" checked={logoPick === "other"} onChange={() => setLogoPick("other")} style={{ width: "auto" }} /><span style={{ flex: 1 }}><b>Attach a different one</b>{logoPick === "other" && <><br /><input type="file" accept="image/*" aria-label="Attach a logo" onChange={(e) => attach(e.target.files?.[0], "companyLogo")} />{vals.companyLogo && logoPick === "other" && <img src={vals.companyLogo} alt="Chosen logo" style={{ height: 44, display: "block", marginTop: 4 }} />}</>}</span></label>
             <label className="qs-item" style={{ textAlign: "left", display: "flex", gap: ".5rem", alignItems: "center" }}><input type="radio" name="logo" checked={logoPick === "none"} onChange={() => logoChoice("none")} style={{ width: "auto" }} /><span><b>No logo</b></span></label></fieldset>}
+          {f.type === "logo" && <button type="button" className="bt ghost sm" aria-label="Choose another logo" onClick={() => setShelfFor("logo")} style={{ justifySelf: "start" }}>Choose another logo from my shelf</button>}
           {f.type === "photo" && <div style={{ display: "grid", gap: ".4rem" }}><input type="file" accept="image/*" aria-label="Attach their photo" onChange={(e) => attach(e.target.files?.[0], f.k)} />{vals[f.k] && <img src={vals[f.k]} alt="Chosen photo" style={{ height: 80, borderRadius: 6 }} />}<p className="muted" style={{ margin: 0 }}>You can skip this and the card shows initials.</p></div>}
           {f.type === "items" && <div style={{ display: "grid", gap: ".5rem" }}>
             {items.map((r, j) => <div key={j} className="card" style={{ padding: ".5rem", display: "grid", gap: ".3rem" }}>
@@ -125,6 +134,7 @@ export default function DesignWizard({ kind, onClose }: { kind: DKind; onClose: 
               <div style={{ display: "flex", gap: ".4rem" }}><input aria-label={`Item ${j + 1} quantity`} inputMode="decimal" placeholder="How many" value={r.qty} onChange={(e) => setItem(j, { qty: e.target.value })} style={{ margin: 0 }} /><input aria-label={`Item ${j + 1} price of one`} inputMode="decimal" placeholder="Price of one" value={r.unitPrice} onChange={(e) => setItem(j, { unitPrice: e.target.value })} style={{ margin: 0 }} />
                 {items.length > 1 && <button type="button" className="bt ghost sm" aria-label={`Remove item ${j + 1}`} onClick={() => setItems((a) => a.filter((_, k) => k !== j))}>✕</button>}</div></div>)}
             <button type="button" className="bt ghost" onClick={() => setItems((a) => [...a, { description: "", qty: "1", unitPrice: "" }])}>＋ Add another item</button></div>}
+          {shelfFor && <ShelfSheet kind={shelfFor} name={shelfFor} main={readKeepers()[shelfFor]} onOnce={(p) => void takeShelf(shelfFor, p, true)} onMain={(p) => void takeShelf(shelfFor, p, false)} onClose={() => setShelfFor(null)} />}
           {err && <p className="err" role="alert">{err}</p>}
           {sug && <div className="card" role="group" aria-label="Suggestion" style={{ padding: ".6rem", display: "grid", gap: ".4rem", borderLeft: "5px solid #0f6b56" }}><b>Use this?</b><span style={{ fontSize: "1.05rem", overflowWrap: "anywhere" }}>“{sug.value}”</span><span className="muted" style={{ fontSize: ".85rem" }}>You wrote: {sug.raw}</span>
             <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt" onClick={() => { const s0 = sug; setVals((v) => ({ ...v, [s0.k]: s0.value })); setSug(null); go(s0.next, true); }}>✓ Accept</button><button type="button" className="bt ghost" onClick={() => { const s0 = sug; skipSug.current[s0.k] = s0.raw; setSug(null); go(s0.next, true); }}>No, keep mine</button></div></div>}
@@ -150,9 +160,9 @@ export default function DesignWizard({ kind, onClose }: { kind: DKind; onClose: 
           {kind.marks && <div style={{ display: "grid", gap: ".35rem" }}>
             <p style={{ margin: 0 }}><b>Add to this {kind.label.toLowerCase()}</b></p>
             <label style={{ display: "flex", gap: ".5rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={useSig} disabled={!sigSrc} onChange={(e) => setUseSig(e.target.checked)} />{sigSrc ? <img src={sigSrc} alt="" style={{ height: 28 }} /> : null}My signature{!sigSrc && <span className="muted"> (none saved yet)</span>}</label>
-            <label style={{ margin: 0 }}>Or attach a signature<input type="file" accept="image/*" aria-label="Attach a signature" onChange={async (e) => { const fl = e.target.files?.[0]; if (!fl) return; try { setOtherSig(await signatureFromPhoto(fl)); setUseSig(true); } catch (x) { setErr((x as Error).message); } }} /></label>
+            <label style={{ margin: 0 }}>Or attach a signature<input type="file" accept="image/*" aria-label="Attach a signature" onChange={async (e) => { const fl = e.target.files?.[0]; if (!fl) return; try { setOtherSig(await signatureFromPhoto(fl)); setUseSig(true); } catch (x) { setErr((x as Error).message); } }} /></label><button type="button" className="bt ghost sm" aria-label="Choose another signature" onClick={() => setShelfFor("signature")} style={{ justifySelf: "start" }}>Choose another signature from my shelf</button>
             <label style={{ display: "flex", gap: ".5rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={useStamp} disabled={!stampSrc} onChange={(e) => setUseStamp(e.target.checked)} />{stampSrc ? <img src={stampSrc} alt="" style={{ height: 28 }} /> : null}My stamp{!stampSrc && <span className="muted"> (none saved yet)</span>}</label>
-            <label style={{ margin: 0 }}>Or attach a stamp<input type="file" accept="image/*" aria-label="Attach a stamp" onChange={async (e) => { const fl = e.target.files?.[0]; if (!fl) return; try { setOtherStamp(await removePaper(fl)); setUseStamp(true); } catch (x) { setErr((x as Error).message); } }} /></label>
+            <label style={{ margin: 0 }}>Or attach a stamp<input type="file" accept="image/*" aria-label="Attach a stamp" onChange={async (e) => { const fl = e.target.files?.[0]; if (!fl) return; try { setOtherStamp(await removePaper(fl)); setUseStamp(true); } catch (x) { setErr((x as Error).message); } }} /></label><button type="button" className="bt ghost sm" aria-label="Choose another stamp" onClick={() => setShelfFor("stamp")} style={{ justifySelf: "start" }}>Choose another stamp from my shelf</button>
           </div>}
           <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={foot} onChange={(e) => setFoot(e.target.checked)} />Show the small “Made with Officials” note at the bottom</label>
           {busy && <p role="status" className="muted" style={{ margin: 0 }}>{busy}</p>}{msg && <p role="status" style={{ margin: 0 }}>{msg}</p>}{err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}

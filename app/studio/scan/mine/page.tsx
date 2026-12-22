@@ -4,6 +4,7 @@ import { api } from "../../../../lib/api";
 import { download } from "../../../../lib/scan";
 import { removePaper } from "../../../../lib/layers";
 import { signatureFromPhoto } from "../../../../lib/signature";
+import { addShelf } from "../../../../lib/shelf";
 import { detectArea } from "../../../../lib/letterhead";
 import { KEEP_NAME, addCustomKind, allKinds, customKinds, keep, readKeepers, removeCustomKind, unkeep, type KeepKind } from "../../../../lib/keepers";
 
@@ -38,6 +39,11 @@ export default function ScanClean() {
       const im2 = await loadImg(out); setWh([im2.naturalWidth, im2.naturalHeight]); setSrc(out);
     } catch (e) { setErr((e as Error).message || "Could not use that picture"); } finally { setBusy(""); if (pick.current) pick.current.value = ""; if (cam.current) cam.current.value = ""; }
   }
+  const [shelfName, setShelfName] = useState("");
+  async function toShelf() {
+    if (!src) return; setErr(""); setMsg("");
+    try { await addShelf(kind, shelfName, src, wh[0], wh[1]); setMsg(`Put on my shelf as “${shelfName.trim() || "No name"}”. My main ${KEEP_NAME[kind]} is not changed. Choose it any time with “Choose another”.`); setShelfName(""); setSrc(null); } catch (e) { setErr((e as Error).message || "Could not save it"); }
+  }
   async function save() {
     if (!src) return; setErr(""); setMsg("");
     if (has && !confirm(`This replaces your saved ${KEEP_NAME[kind]}. Only one is kept. Continue?`)) return;
@@ -70,7 +76,7 @@ export default function ScanClean() {
         {busy && <p role="status" className="muted" style={{ margin: 0 }}>{busy}</p>}{err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}{msg && <p role="status" style={{ margin: 0 }}>{msg}</p>}
         {src && <>
           <div style={{ background: "repeating-conic-gradient(#e6ece9 0% 25%, #fff 0% 50%) 0 0/16px 16px", borderRadius: 8, padding: 8, textAlign: "center" }}><img src={src} alt="Cleaned picture" style={{ maxWidth: "100%", maxHeight: 320, objectFit: "contain" }} /></div>
-          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt" onClick={save}>{has ? `Save as my ${KEEP_NAME[kind]} (replaces the old one)` : `Save as my ${KEEP_NAME[kind]}`}</button>
+          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><input aria-label="Whose is this one (shelf name)" value={shelfName} onChange={(e) => setShelfName(e.target.value)} placeholder="Or a name, for example Mr Okoro" maxLength={40} style={{ flex: "1 1 180px", margin: 0 }} /><button type="button" className="bt ghost" onClick={() => void toShelf()}>Put on my shelf under that name</button><button type="button" className="bt" onClick={save}>{has ? `Save as my ${KEEP_NAME[kind]} (replaces the old one)` : `Save as my ${KEEP_NAME[kind]}`}</button>
             <button type="button" className="bt ghost" onClick={async () => { const b = await (await fetch(src)).blob(); download(b, `${KEEP_NAME[kind].replace(/\s+/g, "-")}.${b.type.includes("png") ? "png" : "jpg"}`); }}>Download</button><button type="button" className="bt ghost" onClick={() => setSrc(null)}>Try another</button></div>
           <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>To use a different one just once, for someone else, open Type a document and tap “Use another just now”. That one is not saved.</p></>}
       </section>

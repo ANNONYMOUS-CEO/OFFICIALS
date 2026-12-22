@@ -35,7 +35,7 @@ with sync_playwright() as p:
     ck("sheet closed", pg.get_by_role("dialog",name="Choose another signature").count()==0)
     ck("main now Mr Okoro's", pg.evaluate("JSON.parse(localStorage.getItem('officials_keepers')).signature.src")!=L)
     pg.get_by_role("button",name="Choose another signature").click(); d=pg.get_by_role("dialog",name="Choose another signature")
-    ck("old main kept on shelf", d.get_by_text("Earlier main one").count()==1)
+    pg.wait_for_timeout(600); ck("old main kept on shelf", d.get_by_text("Earlier main one").count()==1)
     d.get_by_role("button",name="Use Cloud Client just now").click(); pg.wait_for_timeout(1000)
     ck("used just now, main unchanged", "Temporary signature" in pg.content() or pg.get_by_text("for this document only").count()>=1)
     pg.get_by_role("button",name="Choose another signature").click(); d=pg.get_by_role("dialog",name="Choose another signature")
