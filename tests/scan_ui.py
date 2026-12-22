@@ -12,6 +12,11 @@ def route(r):
     if P=="/me/signature" and q.method=="PUT": PUTS.append(1)
     r.fulfill(status=200,headers=H,content_type="application/json",body="{}")
 SCAN="""()=>[document.documentElement.scrollWidth,document.documentElement.clientWidth]"""
+def OPEN(pg):
+    b=pg.get_by_role("button",name="Open attach to your document")
+    if b.count(): b.click(); pg.wait_for_timeout(200)
+    b2=pg.get_by_role("button",name="Open My main ones")
+    if b2.count(): b2.click(); pg.wait_for_timeout(200)
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={"width":412,"height":900},accept_downloads=True); pg=ctx.new_page(); errs=[]
     pg.on("pageerror",lambda e:errs.append(str(e)[:150])); pg.route("http://localhost:8000/**",route); pg.on("dialog",lambda d:d.accept())
@@ -33,13 +38,14 @@ with sync_playwright() as p:
     pg.goto("http://localhost:3100/docs/write"); pg.wait_for_timeout(700); pg.get_by_text("Blank page").first.click(); pg.wait_for_timeout(500)
     if pg.get_by_role("dialog",name="Who is this for").count(): pg.get_by_role("dialog",name="Who is this for").get_by_role("button").first.click()
     pg.locator(".paper .body").click(); pg.keyboard.insert_text("Dear Sir, this text must sit inside the letterhead and not on the blue bars. "*8)
+    OPEN(pg)
     pan=pg.locator('[aria-label="My saved items"]'); pan.get_by_label("Use my letterhead",exact=True).click(); pg.wait_for_timeout(1500)
     ck("typed text starts below the letterhead header", pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.paper .body')).paddingTop)/3.78")>=30)
     ck("left margin clears the blue side bar", pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.paper .body')).paddingLeft)/3.78")>=20)
     pg.set_input_files('input[aria-label="Choose a picture to use just now"]',"/tmp/sig_photo2.png") if False else None
     pan.get_by_role("button",name="Use another signature just now").click() if False else None
-    pan.get_by_role("button",name="Choose another signature").click()
-    with pg.expect_file_chooser() as fc: pg.get_by_role("dialog",name="Choose another signature").get_by_role("button",name="From my phone").click()
+    pg.get_by_role("button",name="Open Use just this time").click(); pg.get_by_role("button",name="Add a signature for this time").click()
+    with pg.expect_file_chooser() as fc: pg.get_by_role("dialog",name="Where is the signature from?").get_by_role("button",name="From my phone files or gallery").click()
     fc.value.set_files("/tmp/sig_photo.png"); pg.wait_for_selector("text=for this document only",timeout=20000)
     ck("temporary signature used on the page", pg.locator(".paper .lay").count()==1)
     ck("temporary one cannot be saved for good", pg.get_by_role("button",name=re.compile("Save signature Temporary")).count()==0)

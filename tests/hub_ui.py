@@ -8,6 +8,11 @@ def route(r):
     if r.request.method=="OPTIONS": return r.fulfill(status=204,headers=H)
     r.fulfill(status=200,headers=H,content_type="application/json",body="{}")
 OV="()=>[document.documentElement.scrollWidth,document.documentElement.clientWidth]"
+def OPEN(pg):
+    b=pg.get_by_role("button",name="Open attach to your document")
+    if b.count(): b.click(); pg.wait_for_timeout(200)
+    b2=pg.get_by_role("button",name="Open My main ones")
+    if b2.count(): b2.click(); pg.wait_for_timeout(200)
 with sync_playwright() as p:
     b=p.chromium.launch(); pg=b.new_context(viewport={"width":412,"height":900}).new_page(); errs=[]; pg.on("pageerror",lambda e:errs.append(str(e)[:120])); pg.route("http://localhost:8000/**",route); pg.on("dialog",lambda d:d.accept())
     pg.goto("http://localhost:3100/studio/scan"); pg.wait_for_timeout(600)
@@ -24,11 +29,12 @@ with sync_playwright() as p:
     pg.goto("http://localhost:3100/docs/write"); pg.wait_for_timeout(700); pg.get_by_text("Blank page").first.click(); pg.wait_for_timeout(500)
     d=pg.get_by_role("dialog",name="Who is this for")
     if d.count(): d.get_by_role("button").first.click()
+    OPEN(pg)
     pan=pg.locator('[aria-label="My saved items"]'); ck("my own name is listed in the typing page", pan.get_by_label("Use my My name",exact=True).count()==1 and pan.get_by_label("Use my passport photo",exact=True).count()==0 or pan.get_by_text("passport photo").count()>=1)
     pan.get_by_label("Use my My name",exact=True).click(); pg.wait_for_timeout(900)
     ck("ticking it puts it on the page", pg.locator(".paper .lay").count()==1)
     # editable table
-    pg.get_by_role("button",name="Add a table").click(); dlg=pg.get_by_role("dialog",name="Make a table"); dlg.get_by_label("Plain data").fill("Name, Amount\nAda, 100"); dlg.get_by_role("button",name="Make the table").click()
+    pg.get_by_role("button",name="Insert table").click(); dlg=pg.get_by_role("dialog",name="Make a table"); dlg.get_by_label("Plain data").fill("Name, Amount\nAda, 100"); dlg.get_by_role("button",name="Make the table").click()
     dlg.get_by_role("button",name="Put the table in my document").click(); pg.wait_for_timeout(1200)
     pg.get_by_role("button",name=re.compile("Change table")).first.click(); d2=pg.get_by_role("dialog",name="Make a table"); d2.wait_for()
     ck("the table opens again with its cells", d2.get_by_label("Name row 1").input_value()=="Ada" and d2.get_by_role("button",name="Update the table in my document").count()==1)

@@ -13,7 +13,7 @@ with sync_playwright() as p:
     body=pg.locator(".paper .body"); body.click(); pg.keyboard.type("Plain first line"); pg.keyboard.press("Enter"); pg.keyboard.type("Move me please"); pg.keyboard.press("Enter"); pg.keyboard.type("Last line here"); pg.wait_for_timeout(700)
     ck("undo/redo always visible in the top bar", pg.get_by_role("button",name="Undo").is_visible() and pg.get_by_role("button",name="Redo").is_visible())
     pg.evaluate(SEL,"Move me"); pg.wait_for_selector(".wbubble",timeout=5000)
-    ck("highlighting shows Movable box + Delete", pg.get_by_role("button",name="Movable box").count()==1 and pg.get_by_role("button",name="Delete").count()==1)
+    ck("highlighting shows Movable box + Delete", pg.get_by_role("button",name="Movable box").count()==1 and pg.locator(".wbubble").get_by_role("button",name="Delete").count()==1)
     pg.get_by_role("button",name="Movable box").click(); pg.wait_for_selector(".mv")
     mv=pg.locator(".mv")
     pg.get_by_role("button",name="Hide tools").click(); pg.wait_for_timeout(400)

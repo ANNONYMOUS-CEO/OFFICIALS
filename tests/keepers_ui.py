@@ -9,6 +9,11 @@ def route(r):
     P=r.request.url.split("8000")[1].split("?")[0]
     b={"name":"Acme","logo":L} if P.startswith("/brand/") else ({"signature":S} if P=="/me/signature" else {})
     r.fulfill(status=200,headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"*"},content_type="application/json",body=json.dumps(b))
+def OPEN(pg):
+    b=pg.get_by_role("button",name="Open attach to your document")
+    if b.count(): b.click(); pg.wait_for_timeout(200)
+    b2=pg.get_by_role("button",name="Open My main ones")
+    if b2.count(): b2.click(); pg.wait_for_timeout(200)
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={"width":412,"height":900}); pg=ctx.new_page(); errs=[]
     pg.on("pageerror",lambda e:errs.append(str(e)[:150])); pg.route("http://localhost:8000/**",route)
@@ -17,6 +22,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(500)
     if pg.get_by_role("dialog",name="Who is this for").count(): pg.get_by_role("dialog",name="Who is this for").get_by_role("button").first.click()
     pg.wait_for_selector(".paper .body"); pg.locator(".paper .body").click(); pg.keyboard.type("Dear Sir, this is my letter.\nYours faithfully")
+    OPEN(pg)
     panel=pg.locator('[aria-label="My saved items"]'); pg.wait_for_timeout(600)
     ck("saved items panel is there", panel.count()==1)
     ck("saved logo and signature offered without importing", panel.get_by_label("Use my logo").count()==1 and panel.get_by_label("Use my signature").count()==1)
@@ -33,6 +39,7 @@ with sync_playwright() as p:
     if pg.get_by_role("button",name="Continue").count(): pg.get_by_role("button",name="Continue").first.click()
     pg.wait_for_timeout(400)
     if pg.get_by_role("dialog",name="Who is this for").count(): pg.get_by_role("dialog",name="Who is this for").get_by_role("button").first.click()
+    OPEN(pg)
     panel=pg.locator('[aria-label="My saved items"]'); ck("letterhead saved earlier is offered in a new visit", panel.get_by_label("Use my letterhead").count()==1)
     panel.get_by_label("Use my letterhead").click(); pg.wait_for_timeout(500); ck("letterhead ticked and attached", panel.get_by_label("Use my letterhead").is_checked())
     panel.get_by_label("Use my stamp").click(); pg.wait_for_timeout(500); ck("stamp used with one tick", panel.get_by_label("Use my stamp").is_checked())

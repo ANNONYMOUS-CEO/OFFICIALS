@@ -3,6 +3,11 @@ from playwright.sync_api import sync_playwright
 ok=True
 def ck(n,c):
     global ok; print(("PASS " if c else "FAIL ")+n); ok=ok and c
+def OPEN(pg):
+    b=pg.get_by_role("button",name="Open attach to your document")
+    if b.count(): b.click(); pg.wait_for_timeout(200)
+    b2=pg.get_by_role("button",name="Open My main ones")
+    if b2.count(): b2.click(); pg.wait_for_timeout(200)
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={"width":412,"height":900},accept_downloads=True,has_touch=True); pg=ctx.new_page(); errs=[]
     pg.on("pageerror", lambda e: errs.append(str(e)[:200])); pg.on("dialog", lambda d: d.accept())
@@ -44,6 +49,7 @@ with sync_playwright() as p:
     pg.get_by_role("button",name=re.compile("Insert")).first.click()
     with pg.expect_file_chooser() as fc: pg.locator("button.qs-item",has_text="From my phone").click()
     fc.value.set_files("/tmp/logo.png"); pg.get_by_role("button",name="It is a logo").click(); pg.wait_for_timeout(600)
+    OPEN(pg)
     pg.get_by_label(re.compile("^Use the logo")).check(); pg.wait_for_timeout(300)
     ck("logo ticked on page 3 shows there", pg.locator(".lay[data-kind=logo]").count()==1)
     thumbs().nth(0).click(); pg.wait_for_timeout(200); ck("and not on page 1", pg.locator(".lay[data-kind=logo]").count()==0)

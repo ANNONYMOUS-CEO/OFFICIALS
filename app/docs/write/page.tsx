@@ -22,6 +22,7 @@ import DocLibrary from "../../../components/DocLibrary";
 import { addShelf } from "../../../lib/shelf";
 import { useBackLayer } from "../../../lib/backlayer";
 import VoiceBar from "../../../components/VoiceBar";
+import AttachPanel from "../../../components/AttachPanel";
 import PeopleSheet from "../../../components/PeopleSheet";
 import ShelfSheet from "../../../components/ShelfSheet";
 import TemplateFlow from "../../../components/TemplateFlow";
@@ -228,7 +229,7 @@ export default function Write() {
   function keepForGood(k: KeepKind, src: string, w?: number, h?: number) {
     try { keep(k, { src, w, h, name: "Saved by me" }); setKept(readKeepers()); setKeptMsg(`Saved for good. You will find “Use my ${KEEP_NAME[k]}” in every document from now on.`); } catch (e) { setErr((e as Error).message); }
   }
-  const [thingsOpen, setThingsOpen] = useState(() => { try { return localStorage.getItem("officials_things_open") !== "0"; } catch { return true; } });
+  const [thingsOpen, setThingsOpen] = useState(false); useEffect(() => { try { if (localStorage.getItem("officials_attach_open") === "1") setThingsOpen(true); } catch { /* fine */ } }, []);
   const tempFile = useRef<HTMLInputElement>(null); const tempKind = useRef<KeepKind>("signature");
   const [shelfFor, setShelfFor] = useState<KeepKind | null>(null);
   async function useShelf(k: KeepKind, p: { src: string; w?: number; h?: number }, once: boolean) {
@@ -239,6 +240,16 @@ export default function Write() {
       const ex = layerOf(k); if (ex) setLayers((a) => a.filter((l) => l.id !== ex.id));
       const l = await addLayer(layerKindOf(k), p.src, `${once ? "Temporary" : SAVED} ${KEEP_NAME[k]}`); tick(l.id, true); if (once) setKeptMsg(`Using this ${KEEP_NAME[k]} for this document only. It is not saved as my main one.`);
     } catch (e) { setErr((e as Error).message || "Could not use that one"); }
+  }
+  const [actsOpen, setActsOpen] = useState(true); useEffect(() => { try { if (localStorage.getItem("officials_acts_open") === "0") setActsOpen(false); } catch { /* fine */ } }, []);
+  const [delOpen, setDelOpen] = useState(false); useBackLayer(delOpen, () => setDelOpen(false));
+  const delLayer = (id: string) => { snap(); setLayers((a) => a.filter((l) => l.id !== id)); if (selLay === id) setSelLay(null); setLive("Deleted."); };
+  async function deleteSomething() {
+    const sl = window.getSelection();
+    if (sl && !sl.isCollapsed && body.current?.contains(sl.anchorNode)) { snap(); document.execCommand("delete"); save(); return; }
+    if (selLay && layers.some((l) => l.id === selLay)) { delLayer(selLay); return; }
+    if (layers.length || (hdrOn && header)) { setDelOpen(true); return; }
+    setLive("Nothing to delete. Highlight some text first, or tap Select all.");
   }
   const [ppl, setPpl] = useState(false); const [rowShut, setRowShut] = useState<Record<string, boolean>>({});
   function peopleNow(): { kind: string; src: string; w?: number; h?: number }[] {
@@ -327,6 +338,7 @@ export default function Write() {
   const [sg, setSg] = useState<null | { busy: boolean; err: string; mine: string; html: string; view: "suggested" | "mine"; pages: number }>(null);
   // (the Insert sheet is not a back layer: closing it by Back scrolled the page away from the picture just added)
   useBackLayer(!!sg, () => setSg(null));
+  useBackLayer(ppl, () => setPpl(false));
   useBackLayer(!!rs, () => setRs(null));
   async function checkSuggested() {
     setPrev(false); docPages(); const list = pagesRef.current; const parts: string[] = [];
@@ -598,20 +610,23 @@ body.wfocus .pwrap{margin:0}
 
       <div className="wstick">
       <div className="wbar">
-        <button type="button" className="bt ghost sm" aria-label="Undo" disabled={!hs.u} onMouseDown={(e) => e.preventDefault()} onClick={() => goHist(-1)} style={{ margin: 0, minWidth: 40 }}>↶</button>
-        <button type="button" className="bt ghost sm" aria-label="Redo" disabled={!hs.r} onMouseDown={(e) => e.preventDefault()} onClick={() => goHist(1)} style={{ margin: 0, minWidth: 40 }}>↷</button>
+        <button type="button" className="bt ghost sm" aria-label="Undo" disabled={!hs.u} onMouseDown={(e) => e.preventDefault()} onClick={() => goHist(-1)} style={{ margin: 0 }}>↶ Undo</button>
+        <button type="button" className="bt ghost sm" aria-label="Redo" disabled={!hs.r} onMouseDown={(e) => e.preventDefault()} onClick={() => goHist(1)} style={{ margin: 0 }}>↷ Redo</button>
         <button type="button" className="bt ghost sm" aria-expanded={tools} onMouseDown={(e) => e.preventDefault()} onClick={() => setTools(!tools)} style={{ margin: 0 }}>{tools ? "▲ Hide tools" : "▼ Tools"}</button>
+        <button type="button" className="bt ghost sm" aria-expanded={actsOpen} onMouseDown={(e) => e.preventDefault()} onClick={() => { const v = !actsOpen; setActsOpen(v); try { localStorage.setItem("officials_acts_open", v ? "1" : "0"); } catch { /* fine */ } }} style={{ margin: 0 }}>{actsOpen ? "▲ Hide buttons" : "▼ Buttons"}</button>
+        {actsOpen && <>
         {canTalk && (!talk ? <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={speak} style={{ margin: 0 }}>🎤 Speak</button> : <>
           {paused ? <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={resumeTalk} style={{ margin: 0 }}>▶ Continue</button> : <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={pauseTalk} style={{ margin: 0 }}>⏸ Pause</button>}
           <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={speak} style={{ margin: 0 }}>■ Stop</button></>)}
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { setIns("home"); setSheet(true); }} style={{ margin: 0 }}>＋ Insert</button>
-        <button type="button" className="bt ghost sm" aria-label="Select all the text" onMouseDown={(e) => e.preventDefault()} onClick={() => { body.current?.focus(); document.execCommand("selectAll"); setLive("Everything is selected. Now change the font, size or colour, or press Delete."); }} title="Select all" style={{ margin: 0 }}>▣</button>
-        <button type="button" className="bt ghost sm" aria-label="Remove the selected text" onMouseDown={(e) => e.preventDefault()} onClick={() => { const sl = window.getSelection(); if (!sl || sl.isCollapsed || !body.current?.contains(sl.anchorNode)) { setLive("Select some text first, or press Select all."); return; } snap(); document.execCommand("delete"); save(); }} title="Remove the selected text" style={{ margin: 0 }}>🗑</button>
+        <button type="button" className="bt ghost sm" aria-label="Select all the text" onMouseDown={(e) => e.preventDefault()} onClick={() => { body.current?.focus(); document.execCommand("selectAll"); setLive("Everything is selected. Now change the font, size or colour, or press Delete."); }} style={{ margin: 0 }}>▣ Select all</button>
+        <button type="button" className="bt ghost sm" aria-label="Delete" onMouseDown={(e) => e.preventDefault()} onClick={() => void deleteSomething()} style={{ margin: 0 }}>🗑 Delete</button>
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setView("choose"); }} style={{ margin: 0 }}>▤ Templates</button>
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={openRestructure} style={{ margin: 0 }}>Restructure</button>
-        <button type="button" className="bt ghost sm" aria-label="Add a table" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setTblEdit(null); setTblOpen(true); }} style={{ margin: 0 }}>▦ Table</button>
-        <button type="button" className="bt ghost sm" aria-label="Write with a pen on the page" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); void openPreview(true); }} style={{ margin: 0, minWidth: 40 }}>✍</button>
+        <button type="button" className="bt ghost sm" aria-label="Insert table" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setTblEdit(null); setTblOpen(true); }} style={{ margin: 0 }}>▦ Insert table</button>
+        <button type="button" className="bt ghost sm" aria-label="Write with a pen on the page" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); void openPreview(true); }} style={{ margin: 0 }}>✍ Write with a pen</button>
         <button type="button" className="bt ghost sm" aria-label="Focus on the page" onMouseDown={(e) => e.preventDefault()} onClick={() => setFocusOn(true)} style={{ margin: "0 0 0 auto" }}>⛶ Focus</button>
+        </>}
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); void openPreview(); }} style={{ margin: 0 }}>👁 Preview</button>
       </div>
       <div className="wtray" style={{ maxHeight: tools ? "32vh" : 0, opacity: tools ? 1 : 0 }}><div className="wtool" role="toolbar" aria-label="Formatting">
@@ -658,19 +673,18 @@ body.wfocus .pwrap{margin:0}
       <section className="card" style={{ marginTop: ".6rem" }}>
         <label>File name<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} /></label>
         <div className="lay-panel card things" style={{ padding: ".5rem .6rem", margin: ".4rem 0" }} aria-label="My saved items">
-          <button type="button" className="foldhead" aria-expanded={thingsOpen} aria-label={thingsOpen ? "Fold away my logo, letterhead, signature and stamp" : "Open my logo, letterhead, signature and stamp"} onClick={() => { const v = !thingsOpen; setThingsOpen(v); try { localStorage.setItem("officials_things_open", v ? "1" : "0"); } catch { /* fine */ } }}><span aria-hidden="true">{thingsOpen ? "▾" : "▸"}</span> My letterhead, logo, signature and stamp</button>
+          <button type="button" className="foldhead" aria-expanded={thingsOpen} aria-label={thingsOpen ? "Close attach to your document" : "Open attach to your document"} onClick={() => { const v = !thingsOpen; setThingsOpen(v); try { localStorage.setItem("officials_attach_open", v ? "1" : "0"); } catch { /* fine */ } }}><span aria-hidden="true">{thingsOpen ? "▾" : "▸"}</span> <b>📎 Attach to your document</b></button>
+          {!thingsOpen && <p className="muted" style={{ margin: ".1rem 0 0", fontSize: ".9rem" }}>Add your letterhead, logo, signature, stamp or any file you use. Tap to open.</p>}
           {thingsOpen && <>
-          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
-            <button type="button" className="bt sm" aria-label="My people" onClick={() => setPpl(true)} style={{ margin: 0 }}>👤 My people</button>
-            <button type="button" className="bt ghost sm" aria-label="Fold all the settings" onClick={() => setRowShut(Object.fromEntries(kinds.map((k) => [k, true])))} style={{ margin: 0 }}>▾ Fold all</button>
-            <button type="button" className="bt ghost sm" aria-label="Open all the settings" onClick={() => setRowShut({})} style={{ margin: 0 }}>▸ Open all</button></div>
-          {kinds.map((k) => { const it = kept[k]; const lay = k === "letterhead" ? null : layerOf(k);
+          <AttachPanel kinds={kinds} kept={kept} isUsed={isUsed} onUseKept={(k, on) => void useKept(k, on)} onTemp={(k, pic) => useShelf(k, pic, true)} onMain={(k, pic) => useShelf(k, pic, false)} onForget={forget} onSet={(a) => void applyPeople(a)} current={peopleNow()} onKindsChanged={() => setKinds(allKinds())} />
+          {(layers.length > 0 || (hdrOn && header)) && <b style={{ marginTop: ".3rem" }}>On this page now</b>}
+{kinds.map((k) => { const it = kept[k]; const lay = k === "letterhead" ? null : layerOf(k);
             const others = k === "letterhead" || layerKindOf(k) === "item" ? [] : layers.filter((l) => l.kind === k && !l.name.startsWith(SAVED));
             return <div key={k} style={{ display: "contents" }} data-shut={rowShut[k] ? "1" : "0"}>
-              {it ? <div className="trow">
+              {it && isUsed(k) ? <div className="trow">
                 <img className="th" src={it.src} alt="" style={{ height: k === "letterhead" ? 56 : 44, objectFit: k === "letterhead" ? "cover" : "contain" }} />
-                <label className="tick"><input type="checkbox" checked={isUsed(k)} onChange={(e) => useKept(k, e.target.checked)} />Use my {KEEP_NAME[k]}</label>
-                <div className="acts"><button type="button" className="bt ghost sm" aria-label={`Choose another ${KEEP_NAME[k]}`} onClick={() => setShelfFor(k)}>Choose another</button><button type="button" className="bt ghost sm" aria-expanded={!rowShut[k]} aria-label={rowShut[k] ? `Open the ${KEEP_NAME[k]} settings` : `Fold away the ${KEEP_NAME[k]} settings`} onClick={() => setRowShut((r) => ({ ...r, [k]: !r[k] }))}>{rowShut[k] ? "▸" : "▾"}</button><a className="bt ghost sm" href={`/studio/scan?tab=mine&kind=${k}`} aria-label={`Replace my saved ${KEEP_NAME[k]}`}>Replace</a>{readKeepers()[k] && <button type="button" className="bt ghost sm" aria-label={`Stop keeping my ${KEEP_NAME[k]}`} onClick={() => forget(k)}>Forget</button>}</div>
+                <span className="tick"><b>{KEEP_NAME[k]}</b> <span className="muted">is on this page</span></span>
+                <div className="acts"><button type="button" className="bt ghost sm" aria-label={`Take the ${KEEP_NAME[k]} off this page`} onClick={() => void useKept(k, false)}>Take it off</button><button type="button" className="bt ghost sm" aria-expanded={!rowShut[k]} aria-label={rowShut[k] ? `Open the ${KEEP_NAME[k]} settings` : `Fold away the ${KEEP_NAME[k]} settings`} onClick={() => setRowShut((r) => ({ ...r, [k]: !r[k] }))}>{rowShut[k] ? "▸" : "▾"}</button></div>
                 {k === "letterhead" && header && header.name?.startsWith(SAVED) && <div className="ctl">{hdrOn && header && <><label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={header.every} onChange={(e) => setHeader({ ...header, every: e.target.checked })} />Repeat it on every page</label>
               <p className="muted" style={{ margin: 0 }}>Your text is kept inside the empty part of the letterhead. I found it for you. Change it if it is not right.</p>
               {([["top", "From the top", 20, 120], ["bottom", "From the bottom", 10, 90], ["left", "From the left", 10, 60], ["right", "From the right", 10, 60]] as [keyof NonNullable<Header>, string, number, number][]).map(([k, lab, lo, hi]) => <label key={k} style={{ margin: 0 }}>{lab} (mm): {Number(header[k] ?? 20)}<input type="range" aria-label={`Text ${lab.toLowerCase()}`} min={lo} max={hi} value={Number(header[k] ?? 20)} onChange={(e) => setHeader({ ...header, [k]: Number(e.target.value) })} /></label>)}
@@ -685,10 +699,7 @@ body.wfocus .pwrap{margin:0}
                 {!l.all && l.pg !== cur && <button type="button" className="bt ghost sm" onClick={() => patch(l.id, { pg: curRef.current })}>It is on page {l.pg + 1}. Bring it here</button>}
                 <label style={{ margin: 0 }}>Size {Math.round(l.w)} mm<input type="range" aria-label={`Size of the ${KIND_NAME[l.kind]}`} min={8} max={190} value={l.w} onChange={(e) => patch(l.id, { w: Number(e.target.value), placed: true })} /></label>
               </div>); })()}
-              </div> : <div className="trow">
-                <span className="th none" aria-hidden="true">＋</span><span className="tick muted">No {KEEP_NAME[k]} saved yet</span>
-                <div className="acts"><a className="bt ghost sm" href={`/studio/scan?tab=mine&kind=${k}`}>Scan one and save it</a><button type="button" className="bt ghost sm" aria-label={`Choose another ${KEEP_NAME[k]}`} onClick={() => setShelfFor(k)}>Choose from my shelf</button></div>
-              </div>}
+              </div> : null}
               {others.map((l) => <div key={l.id} className="trow">
                 <img className="th" src={l.src} alt="" style={{ height: 44, objectFit: "contain" }} />
                 <label className="tick"><input type="checkbox" checked={l.on} onChange={(e) => tick(l.id, e.target.checked)} />Use the {KIND_NAME[l.kind].toLowerCase()} <span className="muted">({l.name})</span></label>
@@ -825,7 +836,18 @@ body.wfocus .pwrap{margin:0}
         </div>
       </div>}
 
-      {ppl && <PeopleSheet current={peopleNow()} onApply={(a) => void applyPeople(a)} onClose={() => setPpl(false)} />}
+      {delOpen && <div className="sheet" role="dialog" aria-modal="true" aria-label="What do you want to delete?" onClick={(e) => e.target === e.currentTarget && setDelOpen(false)}>
+        <div className="sheet-in" style={{ maxWidth: "36rem", display: "grid", gap: ".5rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h2 style={{ margin: 0 }}>What do you want to delete?</h2><button type="button" className="bt ghost sm" aria-label="Close" onClick={() => setDelOpen(false)}>✕</button></div>
+          <p className="muted" style={{ margin: 0 }}>To delete words, highlight them first. Pick a table, picture or handwriting below to take it off the page.</p>
+          {hdrOn && header && <div className="qs-item" style={{ display: "flex", gap: ".6rem", alignItems: "center" }}><img src={header.src} alt="" style={{ height: 40, maxWidth: 90, objectFit: "cover" }} /><b style={{ flex: 1 }}>Letterhead</b><button type="button" className="bt ghost sm" aria-label="Delete the letterhead" onClick={() => { snap(); setHdrOn(false); setDelOpen(false); }} style={{ margin: 0 }}>🗑 Delete</button></div>}
+          {layers.map((l) => <div key={l.id} className="qs-item" style={{ display: "flex", gap: ".6rem", alignItems: "center" }}><img src={l.src} alt="" style={{ height: 40, maxWidth: 90, objectFit: "contain", background: "#fff" }} /><b style={{ flex: 1, overflowWrap: "anywhere" }}>{KIND_NAME[l.kind]}{l.name && !l.name.startsWith("Temporary") && !l.name.startsWith(SAVED) ? ` · ${l.name}` : ""}</b><button type="button" className="bt ghost sm" aria-label={`Delete the ${KIND_NAME[l.kind].toLowerCase()} ${l.name}`} onClick={() => { delLayer(l.id); if (layers.length <= 1 && !(hdrOn && header)) setDelOpen(false); }} style={{ margin: 0 }}>🗑 Delete</button></div>)}
+        </div></div>}
+      {ppl && <div className="sheet" role="dialog" aria-modal="true" aria-label="Attach to your document" style={{ zIndex: 200 }} onClick={(e) => e.target === e.currentTarget && setPpl(false)}>
+        <div className="sheet-in" style={{ maxWidth: "42rem", display: "grid", gap: ".6rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h2 style={{ margin: 0 }}>📎 Attach to your document</h2><button type="button" className="bt ghost sm" onClick={() => setPpl(false)} aria-label="Close">✕</button></div>
+          <AttachPanel kinds={kinds} kept={kept} isUsed={isUsed} onUseKept={(k, on) => { void useKept(k, on).then(refreshPrev); }} onTemp={async (k, pic) => { await useShelf(k, pic, true); refreshPrev(); }} onMain={async (k, pic) => { await useShelf(k, pic, false); refreshPrev(); }} onForget={forget} onSet={(a) => void applyPeople(a)} current={peopleNow()} onKindsChanged={() => setKinds(allKinds())} />
+        </div></div>}
       {shelfFor && <ShelfSheet kind={shelfFor} name={KEEP_NAME[shelfFor]} main={kept[shelfFor]} onOnce={(p) => void useShelf(shelfFor, p, true)} onMain={(p) => void useShelf(shelfFor, p, false)} onClose={() => setShelfFor(null)} />}
       {tblOpen && <div className="sheet" style={{ zIndex: 200 }} role="dialog" aria-modal="true" aria-label="Make a table" onClick={(e) => e.target === e.currentTarget && (setTblOpen(false), setTblEdit(null))}>
         <div className="sheet-in" style={{ maxWidth: "42rem" }}><h2 style={{ marginTop: 0 }}>{tblEdit ? "Change the table" : "Make a table"}</h2><TableBuilder key={tblEdit || "new"} mode="doc" initial={tblEdit ? (layers.find((l) => l.id === tblEdit)?.tdoc as import("../../../lib/tablepdf").TableDoc | undefined) : undefined} onUse={(d) => void putTable(d)} onCancel={() => { setTblOpen(false); setTblEdit(null); }} /></div></div>}

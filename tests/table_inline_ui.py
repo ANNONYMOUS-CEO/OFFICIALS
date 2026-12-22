@@ -15,7 +15,7 @@ with sync_playwright() as p:
     d=pg.get_by_role("dialog",name="Who is this for")
     if d.count(): d.get_by_role("button").first.click()
     pg.locator(".paper .body").click(); pg.keyboard.insert_text("Here is the list of what was paid.")
-    pg.get_by_role("button",name="Add a table").click(); dlg=pg.get_by_role("dialog",name="Make a table"); dlg.wait_for()
+    pg.get_by_role("button",name="Insert table").click(); dlg=pg.get_by_role("dialog",name="Make a table"); dlg.wait_for()
     o=pg.evaluate(OV); ck(f"table sheet fits the phone {o}", o[0]<=o[1])
     ck("table sheet content not wider than sheet", dlg.evaluate("e=>{const i=e.querySelector('.sheet-in');return i.scrollWidth<=i.clientWidth+1}"))
     dlg.get_by_label("Plain data").fill("Name, Amount paid\nAda, 15000\nTunde, 20000"); dlg.get_by_role("button",name="Make the table").click(); pg.wait_for_timeout(300)

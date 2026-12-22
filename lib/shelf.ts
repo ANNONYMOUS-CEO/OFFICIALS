@@ -18,3 +18,9 @@ export async function cloudShelf(kind: string): Promise<{ id: string; label: str
   const l = await cloudList(); return l.items.filter((x) => x.kind === "clip" && x.id.startsWith("shelf-") && x.name.startsWith(kind + ": ")).map((x) => ({ id: x.id, label: x.name.slice(kind.length + 2) }));
 }
 export async function cloudShelfPull(id: string): Promise<ShelfItem> { const d = (await cloudGet("clip", id)) as ShelfItem; await idbPut("shelf", d); return d; }
+
+// ---- names (people, customers, files) that hold a set of pictures; a name can exist before anything is saved under it ----
+const NK = "officials_set_names";
+export const storedNames = (): string[] => { try { const a = JSON.parse(localStorage.getItem(NK) || "[]"); return Array.isArray(a) ? a.filter((x) => typeof x === "string") : []; } catch { return []; } };
+export function addName(n: string): string { const nm = n.replace(/\s+/g, " ").trim().slice(0, 40); if (!nm) throw new Error("Type or say a name first."); const all = storedNames(); if (!all.some((x) => x.toLowerCase() === nm.toLowerCase())) { try { localStorage.setItem(NK, JSON.stringify([...all, nm])); } catch { throw new Error("This phone has no room left."); } } return all.find((x) => x.toLowerCase() === nm.toLowerCase()) || nm; }
+export function removeName(n: string) { try { localStorage.setItem(NK, JSON.stringify(storedNames().filter((x) => x !== n))); } catch { /* fine */ } }
