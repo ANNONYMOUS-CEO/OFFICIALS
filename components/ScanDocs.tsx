@@ -9,6 +9,9 @@ import { removePaper } from "../lib/layers";
 import { keep, allKinds, KEEP_NAME } from "../lib/keepers";
 import { readText } from "../lib/ocr";
 import { useBackLayer } from "../lib/backlayer";
+import CameraSheet from "./CameraSheet";
+import { OUT_LANGS, getOutLang, setOutLang } from "../lib/outlang";
+import { blocksDocx, blocksHtml, blocksText, tablesXlsx, transcribePage, type Read } from "../lib/transcribe";
 
 type Pg = { id: string; raw: HTMLCanvasElement; rot: number; trim: Trim; quad: Quad | null; filter: Filter; bright: number; canvas: HTMLCanvasElement; thumb: string };
 type Doc = { id: string; name: string; pages: Pg[] };
@@ -32,7 +35,7 @@ const CSS = `.sc-lay{display:grid;gap:.6rem;grid-template-columns:minmax(0,1fr)}
 .sc-h{position:absolute;width:30px;height:30px;margin:-15px;border-radius:50%;background:#0f6b56;border:3px solid #fff;touch-action:none}`;
 
 /** Scan documents, like a phone scanner: a small strip of pages, the page you are on shown big, crop, brighten, PDFs you can join, then one PDF, pictures, share or print. */
-export default function ScanDocs({ embedded = false }: { embedded?: boolean }) {
+export default function ScanDocs({ embedded = false, convert = false }: { embedded?: boolean; convert?: boolean }) {
   const [docs, setDocs] = useState<Doc[]>([{ id: uid(), name: "Scan " + new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" }), pages: [] }]); const [cur, setCur] = useState(0); const [pgId, setPgId] = useState<string | null>(null);
   const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [note, setNote] = useState("");
   const [auto, setAuto] = useState(true); const [defFilter, setDefFilter] = useState<Filter>("clean"); const [limit, setLimit] = useState(0);
@@ -40,6 +43,10 @@ export default function ScanDocs({ embedded = false }: { embedded?: boolean }) {
   const [cropOn, setCropOn] = useState(false); const [box, setBox] = useState<Quad>(FULL_QUAD()); const [prev, setPrev] = useState(false); const [saved, setSaved] = useState<ScanFile[] | null>(null);
   const [mine, setMine] = useState(false); const [mineKind, setMineKind] = useState("signature"); const [mineOut, setMineOut] = useState<string>("");
   const [ocr, setOcr] = useState<{ text: string; conf: number } | null>(null); const [ocrBusy, setOcrBusy] = useState("");
+  const [many, setMany] = useState(true); const [cam, setCam] = useState(false);
+  const [lang, setLang] = useState("Same as I speak"); const [reading, setReading] = useState(""); const [done, setDone] = useState<{ title: string; blocks: Read["blocks"]; how: string } | null>(null);
+  useEffect(() => { setLang(getOutLang() === "English" ? "Same as I speak" : getOutLang()); }, []);
+  const cache = useRef(new WeakMap<HTMLCanvasElement, Record<string, Read>>());
   const fileRef = useRef<HTMLInputElement>(null); const camRef = useRef<HTMLInputElement>(null); const imgBox = useRef<HTMLDivElement>(null); const dragPg = useRef<string | null>(null);
   const doc = docs[Math.min(cur, docs.length - 1)]; const pages = doc.pages; const page = pages.find((p) => p.id === pgId) || pages[0] || null; const pi = page ? pages.indexOf(page) : -1;
   useBackLayer(prev, () => setPrev(false)); useBackLayer(cropOn, () => setCropOn(false));
@@ -93,6 +100,26 @@ export default function ScanDocs({ embedded = false }: { embedded?: boolean }) {
     setCur(Math.max(0, docs.filter((d) => !ids.includes(d.id) || d.id === first.id).findIndex((d) => d.id === first.id))); setTicked({}); setNote(`Joined ${list.length} PDFs into “${merged.name}”: ${merged.pages.length} pages.`); setErr(""); setPgId(null);
   }
 
+  // ---- convert: read every page with the helper, then make Word, Excel, text, or open it in the typing page ----
+  async function readAll(): Promise<{ title: string; blocks: Read["blocks"]; how: string } | null> {
+    if (!pages.length) { setErr("Add at least one page first."); return null; } setErr(""); setOutLang(lang === "Same as I speak" ? "English" : lang);
+    const blocks: Read["blocks"] = []; let title = ""; let how = "helper";
+    try {
+      for (let i = 0; i < pages.length; i++) {
+        setReading(`Reading page ${i + 1} of ${pages.length}…`); const m = cache.current.get(pages[i].canvas) || {}; let r = m[lang];
+        if (!r) { r = await transcribePage(pages[i].canvas, lang); m[lang] = r; cache.current.set(pages[i].canvas, m); }
+        if (r.how === "offline") how = "offline"; if (!title && r.title) title = r.title; blocks.push(...r.blocks);
+      }
+    } catch (e) { setErr((e as Error).message || "Could not read the pages"); setReading(""); return null; }
+    setReading(""); const out = { title: title || doc.name, blocks, how }; setDone(out);
+    if (!blocks.length) setNote("I could not find any writing on these pages."); else if (how === "offline") setNote("The page reader is busy, so I used the offline reader. Typed pages come out well; handwriting may need checking."); else setNote(`Read ${pages.length} page${pages.length === 1 ? "" : "s"}. Check the words before you use them.`);
+    return out;
+  }
+  async function toWord() { const r = await readAll(); if (r?.blocks.length) { download(await blocksDocx(r.blocks, r.title), `${base}.docx`); } }
+  async function toExcel() { const r = await readAll(); if (!r?.blocks.length) return; const f = tablesXlsx(r.blocks, r.title); if (!f.length) { setErr("I found no table or list to put in Excel on these pages."); return; } if (f.length === 1) download(f[0].blob, f[0].name); else { download(makeZip(await Promise.all(f.map(async (x) => ({ name: x.name, data: new Uint8Array(await x.blob.arrayBuffer()) })))), `${base}-excel.zip`); } }
+  async function toText() { await readAll(); }
+  async function toTyping() { const r = await readAll(); if (!r?.blocks.length) return; try { sessionStorage.setItem("officials_import_html", blocksHtml(r.blocks)); } catch { setErr("This is too long to carry across. Download it as Word instead."); return; } location.href = "/docs/write?from=scan"; }
+  async function toStudio() { const r = await readAll(); if (!r?.blocks.length) return; try { sessionStorage.setItem("officials_import_text", blocksText(r.blocks)); } catch { /* fine */ } location.href = "/studio/editor?space=personal&tpl=letterhead"; }
   const items = (): PackItem[] => pages.map((p) => ({ kind: "page" as const, id: p.id, canvas: p.canvas }));
   const opts = (): PackOpts => ({ title: doc.name || "Scan", subtitle: "", cover: "none", numbers: false, contents: false, paper: "white", accent: "#0f6b56", maxMB: limit });
   const need = () => { if (!pages.length) { setErr("Add at least one page first."); return false; } setErr(""); return true; };
@@ -136,14 +163,14 @@ export default function ScanDocs({ embedded = false }: { embedded?: boolean }) {
     <div style={{ display: "grid", gap: ".7rem" }}>
       <style>{CSS}</style>
       {!embedded && <h1>Scan documents</h1>}
-      <p className="muted" style={{ margin: 0 }}>Snap or pick your papers. I trim and clean them. Then save, share or print one PDF. Everything happens on this phone.</p>
+      <p className="muted" style={{ margin: 0 }}>{convert ? "Snap or attach a page, a PDF or pictures. Then turn it into Word, Excel, text, a typed document or a PDF." : "Snap or pick your papers. I trim and clean them. Then save, share or print one PDF. Everything happens on this phone."}</p>
 
       {draft && <section className="card" role="status" aria-label="Unfinished scans" style={{ padding: ".6rem", display: "grid", gap: ".4rem", borderColor: "#0f6b56" }}>
         <b>You have scans you did not finish</b>
         <span className="muted">{draft.docs.reduce((n, d) => n + d.pages.length, 0)} page{draft.docs.reduce((n, d) => n + d.pages.length, 0) === 1 ? "" : "s"} in {draft.docs.filter((d) => d.pages.length).length} PDF{draft.docs.filter((d) => d.pages.length).length === 1 ? "" : "s"}, kept on this phone.</span>
         <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt sm" onClick={() => void resume()} style={{ margin: 0 }}>Continue where I stopped</button><button type="button" className="bt ghost sm" onClick={() => { void clearDraft(); setDraft(null); }} style={{ margin: 0 }}>Start fresh</button></div>
       </section>}
-      <section className="card" aria-label="My PDFs" style={{ padding: ".6rem" }}>
+      {!convert && <section className="card" aria-label="My PDFs" style={{ padding: ".6rem" }}>
         <b>My PDFs</b> <span className="muted">Tap one to work on it. Tick two or more to join them into one.</span>
         <div className="sc-strip" role="list" style={{ marginTop: ".3rem" }}>
           {docs.map((d, i) => <div key={d.id} role="listitem" className={"sc-doc" + (over === d.id ? " over" : "")} aria-current={i === cur} draggable onDragStart={(e) => { e.dataTransfer.setData("text/plain", d.id); dragPg.current = "doc:" + d.id; }} onDragOver={(e) => { e.preventDefault(); setOver(d.id); }} onDragLeave={() => setOver(null)} onDrop={(e) => { e.preventDefault(); setOver(null); const f = dragPg.current; dragPg.current = null; if (f?.startsWith("doc:") && f.slice(4) !== d.id) join([f.slice(4), d.id], d.id); }}>
@@ -158,12 +185,16 @@ export default function ScanDocs({ embedded = false }: { embedded?: boolean }) {
           {docs.length > 1 && <button type="button" className="bt ghost sm" onClick={() => removeDoc(doc.id)} style={{ margin: 0 }}>🗑 Remove this PDF</button>}
         </div>
         <p className="muted" style={{ margin: ".3rem 0 0", fontSize: ".85rem" }}>On a computer you can also drag one PDF onto another to join them.</p>
-      </section>
+      </section>}
 
       <section className="card" style={{ padding: ".6rem", display: "grid", gap: ".5rem" }}>
         <label style={{ margin: 0 }}>Name of this PDF<input aria-label="Name of this PDF" value={doc.name} maxLength={60} onChange={(e) => setDoc((d) => ({ ...d, name: e.target.value }))} /></label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: ".5rem" }}>
-          <label className="bt" style={{ cursor: "pointer", margin: 0 }}>📷 Snap a page<input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => add(e.target.files)} aria-label="Snap a page" /></label>
+          <button type="button" className="bt" onClick={() => setCam(true)} style={{ margin: 0 }} aria-label="Open the camera">📷 Snap {many ? "pages" : "a page"}</button>
+          <span role="group" aria-label="How many pages" style={{ display: "inline-flex", gap: 0 }}>
+            <button type="button" aria-pressed={!many} className={!many ? "bt sm" : "bt ghost sm"} onClick={() => setMany(false)} style={{ margin: 0, borderRadius: "8px 0 0 8px" }}>One page</button>
+            <button type="button" aria-pressed={many} className={many ? "bt sm" : "bt ghost sm"} onClick={() => setMany(true)} style={{ margin: 0, borderRadius: "0 8px 8px 0" }}>Many pages</button>
+          </span>
           <label className="bt ghost" style={{ cursor: "pointer", margin: 0 }}>🖼 Pick pictures or a PDF<input ref={fileRef} type="file" accept="image/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx" multiple hidden onChange={(e) => add(e.target.files)} aria-label="Pick pictures or a PDF" /></label>
         </div>
         <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", alignItems: "center" }}>
@@ -234,7 +265,26 @@ export default function ScanDocs({ embedded = false }: { embedded?: boolean }) {
           </div>}
         </section>}
 
-      {pages.length > 0 && <section className="card" style={{ padding: ".6rem", display: "grid", gap: ".5rem" }} aria-label="Finish">
+      {pages.length > 0 && <section className="card" style={{ padding: ".6rem", display: "grid", gap: ".5rem", borderColor: "#0f6b56" }} aria-label="Convert">
+        <b>Convert “{doc.name}” to another kind of file</b>
+        <span className="muted" style={{ fontSize: ".9rem" }}>Word, Excel, text and the typing page need me to read the writing on the pages first. I read printed and handwritten pages, keep tables as tables, and you can ask for the result in another language.</span>
+        <label style={{ margin: 0 }}>Write the result in<select aria-label="Write the result in" value={lang} onChange={(e) => setLang(e.target.value)}>{OUT_LANGS.map((l) => <option key={l} value={l}>{l === "Same as I speak" ? "The same language as the page" : l}</option>)}</select></label>
+        <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}>
+          <button type="button" className="bt" disabled={!!reading || !!busy} onClick={() => void doPdf()} style={{ margin: 0 }}>📄 PDF</button>
+          <button type="button" className="bt" disabled={!!reading} onClick={() => void toWord()} style={{ margin: 0 }}>📝 Word (.docx)</button>
+          <button type="button" className="bt" disabled={!!reading} onClick={() => void toExcel()} style={{ margin: 0 }}>📊 Excel (.xlsx)</button>
+          <button type="button" className="bt ghost" disabled={!!reading} onClick={() => void toText()} style={{ margin: 0 }}>🔤 Just the text</button>
+          <button type="button" className="bt ghost" disabled={!!reading} onClick={() => void toTyping()} style={{ margin: 0 }}>✍ Open in the typing page</button>
+          <button type="button" className="bt ghost" disabled={!!reading} onClick={() => void toStudio()} style={{ margin: 0 }}>🎨 Open in Studio</button>
+        </div>
+        {reading && <p role="status" className="muted" style={{ margin: 0 }}>{reading}</p>}
+        {done && done.blocks.length > 0 && <div style={{ display: "grid", gap: ".4rem" }}>
+          <b>What I read</b>
+          <textarea aria-label="The text I read" rows={8} value={blocksText(done.blocks)} readOnly />
+          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt ghost sm" onClick={() => navigator.clipboard?.writeText(blocksText(done.blocks))} style={{ margin: 0 }}>Copy</button><button type="button" className="bt ghost sm" onClick={() => download(new Blob([blocksText(done.blocks)], { type: "text/plain" }), `${base}.txt`)} style={{ margin: 0 }}>Download .txt</button></div>
+        </div>}
+      </section>}
+      {!convert && pages.length > 0 && <section className="card" style={{ padding: ".6rem", display: "grid", gap: ".5rem" }} aria-label="Finish">
         <b>Finish “{doc.name}”</b>
         <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}>
           <button type="button" className="bt" onClick={() => setPrev(true)} style={{ margin: 0 }}>👁 Preview as PDF</button>
@@ -249,6 +299,7 @@ export default function ScanDocs({ embedded = false }: { embedded?: boolean }) {
         <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>Nothing is uploaded and there is no watermark. Your scans are kept on this phone while you work, so you can come back to them.</p>
       </section>}
 
+      {cam && <CameraSheet batch={many} onDone={(f) => { setCam(false); const dt = new DataTransfer(); f.forEach((x) => dt.items.add(x)); void add(dt.files); }} onClose={() => setCam(false)} />}
       {prev && <div className="sheet" role="dialog" aria-modal="true" aria-label="Preview of the PDF" style={{ zIndex: 230 }}>
         <div className="sheet-in" style={{ maxWidth: "46rem", display: "grid", gap: ".5rem", maxHeight: "94vh", overflow: "auto" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: ".4rem" }}><h2 style={{ margin: 0 }}>{doc.name} · {pages.length} page{pages.length === 1 ? "" : "s"}</h2><button type="button" className="bt ghost sm" aria-label="Close preview" onClick={() => setPrev(false)} style={{ margin: 0 }}>✕</button></div>
