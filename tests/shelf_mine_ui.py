@@ -16,6 +16,6 @@ with sync_playwright() as p:
     pg.get_by_label("Whose is this one (shelf name)").fill("Mr Okoro"); pg.get_by_role("button",name="Put on my shelf under that name").click(); pg.wait_for_timeout(800)
     ck("put on shelf, main untouched", pg.get_by_text("Put on my shelf as “Mr Okoro”").count()==1 and pg.evaluate("JSON.parse(localStorage.getItem('officials_keepers')||'{}').stamp")==None)
     pg.goto("http://localhost:3100/docs/write"); pg.get_by_role("button",name="Blank page").click(); pg.get_by_text("Just start typing").click(); pg.wait_for_timeout(500)
-    pg.get_by_role("button",name="Choose another stamp").first.click(); pg.wait_for_timeout(500)
-    ck("shows on the typing page shelf", pg.get_by_role("button",name="Use Mr Okoro just now").count()==1)
+    pg.get_by_role("button",name="Open attach to your document").evaluate("e=>e.click()"); pg.get_by_role("button",name="Open Saved under a name").evaluate("e=>e.click()"); pg.wait_for_timeout(400)
+    ck("shows on the typing page under its name", pg.get_by_role("button",name="Open Mr Okoro").count()==1)
     ck("no page errors", not errs); print("ALL PASS" if ok else "SOME FAILED", errs)

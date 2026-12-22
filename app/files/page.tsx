@@ -74,7 +74,7 @@ export default function Files() {
           <a className="bt sm" href={`/studio/editor?space=${encodeURIComponent(activeSpaceId())}&id=${d.id}`} style={{ margin: 0 }}>Open</a><button type="button" className="bt ghost sm" onClick={() => copyDesign(d)} style={{ margin: 0 }}>📋 Copy as picture</button></Card>)}</div>}
 
       <h2>Scanned documents</h2>
-      {scans.filter((d) => ok(d.name)).length === 0 ? <p className="muted">No scanned documents yet. Scan some in <a href="/docs/pack">Scan documents</a> and tap “Save in My files”.</p> :
+      {scans.filter((d) => ok(d.name)).length === 0 ? <p className="muted">No scanned documents yet. Scan some in <a href="/studio/scan?tab=docs">Scan documents</a> and tap “Save in My files”.</p> :
         <div style={{ display: "grid", gap: ".5rem" }}>{scans.filter((d) => ok(d.name)).map((d) => <Card key={d.id}>
           <div style={{ flex: "1 1 200px", minWidth: 0 }}><b>{d.name}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{when(d.created)} · {d.pages} page{d.pages === 1 ? "" : "s"} · {(d.size / 1e6).toFixed(2)} MB</span></div>
           <button type="button" className="bt sm" aria-label={`Download scanned document ${d.name}`} onClick={() => { const u = URL.createObjectURL(d.pdf); const a = document.createElement("a"); a.href = u; a.download = `${d.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "scan"}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); }} style={{ margin: 0 }}>Download PDF</button>

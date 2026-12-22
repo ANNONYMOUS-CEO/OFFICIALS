@@ -152,3 +152,35 @@ export function autoTrim(src: HTMLCanvasElement): Trim {
   const pc = (v: number, n: number) => Math.max(0, Math.min(30, (v / n) * 100));
   return { l: pc(l, W), t: pc(t, H), r: pc(W - 1 - r, W), b: pc(H - 1 - b, H) };
 }
+
+/** Four corners of a page in a photo, as percent of the picture: top-left, top-right, bottom-right, bottom-left. */
+export type Quad = [number, number][];
+export const FULL_QUAD = (): Quad => [[0, 0], [100, 0], [100, 100], [0, 100]];
+export const quadOfTrim = (t: Trim): Quad => [[t.l, t.t], [100 - t.r, t.t], [100 - t.r, 100 - t.b], [t.l, 100 - t.b]];
+export const isFullQuad = (q: Quad) => q[0][0] < .5 && q[0][1] < .5 && q[1][0] > 99.5 && q[1][1] < .5 && q[2][0] > 99.5 && q[2][1] > 99.5 && q[3][0] < .5 && q[3][1] > 99.5;
+
+/** Straightens a page photographed at an angle: the four corners become a flat rectangle (what phone scanners call perspective correction). */
+export function warpQuad(src: HTMLCanvasElement, q: Quad): HTMLCanvasElement {
+  const P = q.map(([x, y]) => [(x / 100) * src.width, (y / 100) * src.height]); const d = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  let w = Math.round(Math.max(d(P[0], P[1]), d(P[3], P[2]))), h = Math.round(Math.max(d(P[0], P[3]), d(P[1], P[2]))); const k = Math.min(1, 2000 / Math.max(w, h, 1)); w = Math.max(20, Math.round(w * k)); h = Math.max(20, Math.round(h * k));
+  const [x0, y0] = P[0], [x1, y1] = P[1], [x2, y2] = P[2], [x3, y3] = P[3];
+  const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+  let g = 0, hh = 0, a: number, b: number, d2: number, e: number;
+  if (Math.abs(dx3) < 1e-9 && Math.abs(dy3) < 1e-9) { a = x1 - x0; b = x3 - x0; d2 = y1 - y0; e = y3 - y0; }
+  else { const den = dx1 * dy2 - dy1 * dx2 || 1e-9; g = (dx3 * dy2 - dy3 * dx2) / den; hh = (dx1 * dy3 - dy1 * dx3) / den; a = x1 - x0 + g * x1; b = x3 - x0 + hh * x3; d2 = y1 - y0 + g * y1; e = y3 - y0 + hh * y3; }
+  const sg = src.getContext("2d")!.getImageData(0, 0, src.width, src.height); const sd = sg.data, SW = src.width, SH = src.height;
+  const out = document.createElement("canvas"); out.width = w; out.height = h; const og = out.getContext("2d")!; const od = og.createImageData(w, h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const u = i / (w - 1), v = j / (h - 1), z = g * u + hh * v + 1; const sx = (a * u + b * v + x0) / z, sy = (d2 * u + e * v + y0) / z;
+    const fx = Math.max(0, Math.min(SW - 1.001, sx)), fy = Math.max(0, Math.min(SH - 1.001, sy)); const ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy; const o = (j * w + i) * 4;
+    for (let c = 0; c < 4; c++) { const p00 = sd[(iy * SW + ix) * 4 + c], p10 = sd[(iy * SW + ix + 1) * 4 + c], p01 = sd[((iy + 1) * SW + ix) * 4 + c], p11 = sd[((iy + 1) * SW + ix + 1) * 4 + c]; od.data[o + c] = (p00 * (1 - tx) + p10 * tx) * (1 - ty) + (p01 * (1 - tx) + p11 * tx) * ty; }
+  }
+  og.putImageData(od, 0, 0); return out;
+}
+
+/** Two sides of a card or ID, one above the other on one white page. */
+export function twoSides(a: HTMLCanvasElement, b: HTMLCanvasElement): HTMLCanvasElement {
+  const W = 1240, H = 1754, M = 90; const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d")!; g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+  const fit = (s: HTMLCanvasElement, y: number, hh: number) => { const k = Math.min((W - 2 * M) / s.width, hh / s.height); const w = s.width * k, h = s.height * k; g.drawImage(s, (W - w) / 2, y + (hh - h) / 2, w, h); g.strokeStyle = "#cfd9d5"; g.strokeRect((W - w) / 2, y + (hh - h) / 2, w, h); };
+  const half = (H - 3 * M) / 2; fit(a, M, half); fit(b, M * 2 + half, half); return c;
+}

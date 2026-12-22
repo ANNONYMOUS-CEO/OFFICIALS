@@ -3,10 +3,11 @@ import { useEffect, useState } from "react";
 import { allKinds, readKeepers, KEEP_NAME } from "../../../lib/keepers";
 import { useBackLayer } from "../../../lib/backlayer";
 import ScanDocs from "../../../components/ScanDocs";
+import ScanPack from "../../../components/ScanPack";
 import ScanMine from "../../../components/ScanMine";
 import ScanPassport from "../../../components/ScanPassport";
 
-type Tab = "docs" | "mine" | "passport";
+type Tab = "docs" | "mine" | "passport" | "pack";
 const CARDS: { id: Tab; ico: string; title: string; sub: string }[] = [
   { id: "docs", ico: "📄", title: "Documents", sub: "Snap many pages, clean and brighten them, put them in order, and get one PDF, Word file or pictures." },
   { id: "mine", ico: "⭐", title: "My things I use often", sub: "Signature, stamp, letterhead, logo, or a name you add. Scan once, save it, and tick it anywhere you work." },
@@ -15,11 +16,11 @@ const CARDS: { id: Tab; ico: string; title: string; sub: string }[] = [
 /** One Scan page: say what you are scanning, then do it right here. */
 export default function Scan() {
   const [tab, setTab] = useState<Tab | null>(null); const [saved, setSaved] = useState<string[]>([]);
-  useEffect(() => { const t = new URLSearchParams(location.search).get("tab"); if (t === "docs" || t === "mine" || t === "passport") setTab(t); const k = readKeepers(); setSaved(allKinds().filter((x) => k[x]).map((x) => KEEP_NAME[x])); }, []);
+  useEffect(() => { const t = new URLSearchParams(location.search).get("tab"); if (t === "docs" || t === "mine" || t === "passport" || t === "pack") setTab(t); const k = readKeepers(); setSaved(allKinds().filter((x) => k[x]).map((x) => KEEP_NAME[x])); }, []);
   useBackLayer(tab !== null, () => setTab(null), () => undefined);
   const pick = (t: Tab | null) => { setTab(t); try { window.scrollTo(0, 0); } catch { /* fine */ } };
   return (
-    <main className="wrap" style={{ maxWidth: tab === "docs" ? 880 : 640 }}>
+    <main className="wrap" style={{ maxWidth: tab === "docs" || tab === "pack" ? 1000 : 640 }}>
       <p style={{ margin: 0 }}><a href="/studio">← Studio</a></p>
       <h1 style={{ margin: ".3rem 0" }}>Scan</h1>
       <p className="muted" style={{ margin: "0 0 .7rem" }}>{tab ? "What are you scanning?" : "What do you want to scan?"}</p>
@@ -31,6 +32,7 @@ export default function Scan() {
         <p className="muted" style={{ marginTop: ".4rem" }}>{saved.length ? `Saved on this phone: ${saved.join(", ")}.` : "Nothing saved yet in My things."} Everything stays on this phone. You can see it all in <a href="/files">My files</a>.</p>
       </div>}
       {tab === "docs" && <ScanDocs embedded />}
+      {tab === "pack" && <><p style={{ margin: 0 }}><a href="/studio/scan?tab=docs">← Scan documents</a></p><h2 style={{ marginTop: ".3rem" }}>Document pack with a cover and contents</h2><ScanPack embedded /></>}
       {tab === "mine" && <ScanMine embedded />}
       {tab === "passport" && <ScanPassport embedded />}
     </main>

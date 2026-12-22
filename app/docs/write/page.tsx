@@ -686,7 +686,7 @@ body.wfocus .pwrap{margin:0}
           style={{ position: "relative", zIndex: 1, padding: `${(Math.max(20, hdr ? hdr.top : 0, reserve) + shift.y) * mmPx}px ${(hdr?.right ?? 20) * mmPx}px ${(hdr ? (hdr.bottom ?? (hdr.every ? 28 : 20)) : 20) * mmPx}px ${(shift.x + (hdr?.left ?? 20)) * mmPx}px` }}
           onInput={save} onClick={onBodyClick} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) { e.preventDefault(); goHist(e.key.toLowerCase() === "y" || e.shiftKey ? 1 : -1); } }} onPointerDown={onDown} onPointerUp={cancelPress} onPointerMove={() => { /* a small wobble is fine */ }} onPointerCancel={cancelPress} onContextMenu={onCtx} />
       </div></div></div>
-      <p className="muted" style={{ marginTop: ".2rem" }}>{stats.words} words on this page · page {cur + 1} of {pages.length}{stats.saved ? ` · saved on this phone at ${stats.saved}` : ""}. When a page is full, the rest goes onto the next page by itself.</p>
+      <p className="muted" style={{ marginTop: ".2rem" }}>{stats.words} words on this page · page {cur + 1} of {pages.length}{stats.saved ? ` · ✓ saved by itself at ${stats.saved}, nothing to press. Find it again in My files` : ""}. When a page is full, the rest goes onto the next page by itself.</p>
 
       <section className="card" style={{ marginTop: ".6rem" }}>
         <label>File name<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} /></label>
