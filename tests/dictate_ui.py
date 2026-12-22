@@ -14,6 +14,6 @@ with sync_playwright() as p:
     txt=pg.evaluate("""()=>{const t=document.querySelector('[role=tabpanel] textarea');return t?t.value:null}""")
     print(repr(txt)); ck("spoken words placed with punctuation", txt is not None and "Dear sir," in txt and "Thank you." in txt and "\n" in txt)
     ck("stop button shown", pg.get_by_role("button",name="Stop").count()==1)
-    pg.get_by_role("button",name="Stop").click(); ck("back to speak", pg.get_by_role("button",name="Speak").count()==1)
+    pg.get_by_role("button",name="Stop").click(); pg.wait_for_timeout(600); ck("back to speak", pg.get_by_role("button",name="Speak").count()==1)
     b.close()
 sys.exit(0 if ok else 1)
