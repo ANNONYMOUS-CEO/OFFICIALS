@@ -37,7 +37,6 @@ export default function Designs() {
       {err && <p className="err" role="alert">{err}</p>}
       <h2>Start a new one</h2>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(10rem,1fr))", gap: ".6rem" }}>
-        <a className="tl" href="/docs/pack"><b>Scan and pack</b><span>Snap papers, clean them, one numbered PDF · Free, on your phone</span></a>
         {TEMPLATES.map((t) => <a key={t.id} className="tl" href={`/studio/editor?space=${q}&tpl=${t.id}`}><b>{t.name}</b><span>{t.note} · {SIZES[t.size].label}</span></a>)}
       </div>
       {!guest && <h2>Saved</h2>}

@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FILTERS, applyFilter, download, loadScaled, makeZip, dataUrlBytes, rotate, toJpeg, crop, autoTrim, NO_TRIM, type Trim, type Filter } from "../../../lib/scan";
 import { readText } from "../../../lib/ocr";
 import { buildFitted, type CoverStyle, type Paper, type PackItem, type PackOpts } from "../../../lib/packpdf";
@@ -25,6 +25,8 @@ export default function PackPage() {
   const [numbers, setNumbers] = useState(true); const [contents, setContents] = useState(true); const [paper, setPaper] = useState<Paper>("white");
   const [accent, setAccent] = useState("#0f6b56"); const [limit, setLimit] = useState(0); const [defFilter, setDefFilter] = useState<Filter>("clean");
   const [edit, setEdit] = useState<string | null>(null); const fileRef = useRef<HTMLInputElement>(null); const camRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { const k = new URLSearchParams(location.search).get("kit"); if (k && KITS[k]) { useKit(k); } // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const pages = items.filter((i): i is Pg => i.kind === "page");
 
   async function add(files: FileList | null) {

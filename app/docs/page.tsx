@@ -1,35 +1,37 @@
 "use client";
 import Icon from "../../components/Icon";
 
-// Every kind of document starts here. Each card says what you get and how long it takes.
-const KINDS: { icon: string; title: string; text: string; href: string; time: string }[] = [
-  { icon: "doc", title: "Scan and pack", text: "Snap or pick papers, clean them, name the sections, get one numbered PDF with a cover and contents.", href: "/docs/pack", time: "2 minutes" },
-  { icon: "doc", title: "Company profile", text: "Fill your company page once. Download one branded PDF with cover, contents and a QR code to your live page.", href: "/account", time: "Uses your company page" },
-  { icon: "doc", title: "Letter with letterhead", text: "Your logo and address on top, signature and stamp at the bottom. Speak or type the words.", href: "/studio/editor?space=personal&tpl=letterhead", time: "3 minutes" },
-  { icon: "doc", title: "Table maker", text: "Choose your columns, fill the rows, totals add up by themselves. Invoices, price lists, tabulations. PDF or Excel.", href: "/docs/table", time: "2 minutes" },
-  { icon: "doc", title: "Invoice with your letterhead", text: "A designed invoice page with your logo and brand, edited like a letter.", href: "/studio/editor?space=personal&tpl=invoice", time: "3 minutes" },
-  { icon: "doc", title: "Certificate", text: "Awards, training and appreciation on a framed landscape page.", href: "/studio/editor?space=personal&tpl=certificate", time: "2 minutes" },
-  { icon: "doc", title: "Project documentation", text: "Facts, scope and photos before, during and after, with captions and a sign-off page. For tenders and clients.", href: "/docs/project", time: "10 minutes" },
-  { icon: "doc", title: "Cover page and report", text: "A front page for a project report or tender. Add the pages behind it with Scan and pack.", href: "/studio/editor?space=personal&tpl=cover", time: "2 minutes" },
-  { icon: "doc", title: "CV", text: "Your CV as a picture and PDF you can show on the feed and send to employers.", href: "/cvcard", time: "5 minutes" },
-  { icon: "doc", title: "Blank page", text: "Start from nothing: type, speak, add pictures, boxes and a QR code and move everything.", href: "/studio/editor?space=personal&tpl=blank", time: "Your pace" },
+// Documentation is for typing and arranging. Designs (letterhead, logo, signature, stamp, certificates) live in Studio and are brought in from here.
+const ITEMS: { icon: string; title: string; sub: string; href: string }[] = [
+  { icon: "pen", title: "Type a document", sub: "Letters, reports and any writing, with fonts, justify and lists. Speak it or type it", href: "/docs/write" },
+  { icon: "doc", title: "Scan and pack", sub: "Snap or pick papers, clean them, name the sections, one numbered PDF", href: "/docs/pack" },
+  { icon: "doc", title: "Table maker", sub: "Invoices, price lists and tabulations where the totals add up", href: "/docs/table" },
+  { icon: "doc", title: "Project documentation", sub: "Facts, scope and photos before, during and after, with sign-off", href: "/docs/project" },
+  { icon: "building", title: "Company or tender pack", sub: "CAC, tax and other papers arranged under a cover and contents", href: "/docs/pack?kit=company" },
+  { icon: "user", title: "CV", sub: "Your CV as a picture and PDF for the feed and for employers", href: "/cvcard" },
 ];
 
 export default function DocsHub() {
   return (
-    <main className="wrap" style={{ maxWidth: 880 }}>
-      <h1>Documentation</h1>
-      <p className="muted">Pick what you want to make. Everything here is free and works on your phone. You can try it without an account.</p>
-      <div style={{ display: "grid", gap: ".6rem", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))" }}>
-        {KINDS.map((k) => (
-          <a key={k.title} className="tl" href={k.href} style={{ display: "block" }}>
-            <b><Icon name={k.icon} className="" /> {k.title}</b>
-            <span style={{ display: "block", margin: ".25rem 0" }}>{k.text}</span>
-            <span className="muted" style={{ fontSize: ".8rem" }}>{k.time}</span>
-          </a>
-        ))}
+    <main className="wrap" style={{ maxWidth: 560 }}>
+      <div className="sheet-in" style={{ position: "static", boxShadow: "none", maxWidth: "none", padding: 0 }}>
+        <h1 style={{ margin: 0 }}>Documentation</h1>
+        <p className="muted" style={{ margin: ".3rem 0 .6rem" }}>What do you want to do? Pick one. You can use your own details or type new ones, so it works for other people too.</p>
+        <div className="qs-bar">
+          <a href="/"><Icon name="feed" />Feed</a>
+          <a href="/studio"><Icon name="palette" />Studio</a>
+        </div>
+        <div style={{ display: "grid", gap: ".5rem" }}>
+          {ITEMS.map((it) => (
+            <a key={it.title} className="qs-item" href={it.href}>
+              <span className="ico"><Icon name={it.icon} /></span>
+              <span style={{ flex: 1 }}><b>{it.title}</b><br /><span>{it.sub}</span></span>
+              <Icon name="arrow" />
+            </a>
+          ))}
+        </div>
+        <p className="muted" style={{ marginTop: ".9rem" }}>Need a design first, like a letterhead, logo, signature, stamp or certificate? Make it in <a href="/studio">Studio</a>, then bring it into your document from here.</p>
       </div>
-      <p className="muted" style={{ marginTop: "1rem" }}>Want ready-made designs with your brand colours? <a href="/studio/designs">See all templates</a>.</p>
     </main>
   );
 }
