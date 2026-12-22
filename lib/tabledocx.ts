@@ -1,6 +1,7 @@
 import { AlignmentType, Document, Packer, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from "docx";
-import { colTotal, fmt, num, type TableDoc } from "./tablepdf";
-export async function tableDocx(d: TableDoc): Promise<Blob> {
+import { colTotal, fmt, num, resolveTable, type TableDoc } from "./tablepdf";
+export async function tableDocx(d0: TableDoc): Promise<Blob> {
+  const d = resolveTable(d0);
   const acc = (d.accent || "#0f6b56").replace("#", ""); const cur = d.currency;
   const cell = (t: string, o: { head?: boolean; right?: boolean; bold?: boolean; fill?: string } = {}) => new TableCell({ shading: o.head ? { type: ShadingType.CLEAR, fill: acc, color: "auto" } : o.fill ? { type: ShadingType.CLEAR, fill: o.fill, color: "auto" } : undefined, margins: { top: 60, bottom: 60, left: 90, right: 90 },
     children: [new Paragraph({ alignment: o.right ? AlignmentType.RIGHT : AlignmentType.LEFT, children: [new TextRun({ text: t, bold: o.head || o.bold, color: o.head ? "FFFFFF" : "1E2824", size: 20, font: "Arial" })] })] });

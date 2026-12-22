@@ -2,8 +2,8 @@
 const DB = "officials_files";
 function open(): Promise<IDBDatabase> {
   return new Promise((res, rej) => {
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => { const d = r.result; for (const s of ["docs", "clips"]) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: "id" }); };
+    const r = indexedDB.open(DB, 2);
+    r.onupgradeneeded = () => { const d = r.result; for (const s of ["docs", "clips", "scans"]) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: "id" }); };
     r.onsuccess = () => res(r.result); r.onerror = () => rej(new Error("This phone would not let me save files here."));
   });
 }

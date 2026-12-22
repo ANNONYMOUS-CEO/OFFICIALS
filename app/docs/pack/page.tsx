@@ -1,11 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { FILTERS, applyFilter, download, loadScaled, makeZip, dataUrlBytes, rotate, toJpeg, crop, autoTrim, NO_TRIM, type Trim, type Filter } from "../../../lib/scan";
+import { FILTERS, applyFilter, download, loadScaled, makeZip, dataUrlBytes, rotate, toJpeg, crop, autoTrim, brighten, NO_TRIM, type Trim, type Filter } from "../../../lib/scan";
+import { renderPdf } from "../../../lib/pdfpreview";
+import { scansDocx } from "../../../lib/scandocx";
+import { addScanFile } from "../../../lib/myfiles";
 import { loadMine } from "../../../lib/mydetails";
 import { readText } from "../../../lib/ocr";
 import { buildFitted, type CoverStyle, type Paper, type PackItem, type PackOpts } from "../../../lib/packpdf";
 
-type Pg = { kind: "page"; id: string; raw: HTMLCanvasElement; rot: number; trim: Trim; filter: Filter; canvas: HTMLCanvasElement; thumb: string };
+type Pg = { kind: "page"; id: string; raw: HTMLCanvasElement; rot: number; trim: Trim; filter: Filter; bright: number; canvas: HTMLCanvasElement; thumb: string };
 type Hd = { kind: "heading"; id: string; text: string };
 type Item = Pg | Hd;
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -18,7 +21,7 @@ const KITS: Record<string, { label: string; title: string; heads: string[] }> = 
 const COVERS: [CoverStyle, string][] = [["none", "No cover"], ["plain", "Plain"], ["band", "Colour band"], ["dark", "Dark"], ["gold", "Gold frame"]];
 const PAPERS: [Paper, string][] = [["white", "White"], ["cream", "Cream"], ["grey", "Light grey"], ["tint", "Soft colour"]];
 
-function render(raw: HTMLCanvasElement, rot: number, f: Filter, tr: Trim = NO_TRIM) { const r = crop(rotate(raw, rot), tr); const c = applyFilter(r, f); return { canvas: c, thumb: toJpeg(c, 360, 0.6) }; }
+function render(raw: HTMLCanvasElement, rot: number, f: Filter, tr: Trim = NO_TRIM, br = 0) { const r = crop(rotate(raw, rot), tr); const c = brighten(applyFilter(r, f), br); return { canvas: c, thumb: toJpeg(c, 360, 0.6) }; }
 
 export default function PackPage() {
   const [items, setItems] = useState<Item[]>([]); const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [note, setNote] = useState("");
@@ -35,7 +38,10 @@ export default function PackPage() {
     const made: Pg[] = [];
     for (let n = 0; n < files.length; n++) {
       setBusy(`Preparing page ${n + 1} of ${files.length}…`);
-      try { const raw = await loadScaled(files[n]); const r = render(raw, 0, defFilter); made.push({ kind: "page", id: uid(), raw, rot: 0, trim: NO_TRIM, filter: defFilter, ...r }); }
+      try {
+        if (files[n].type === "application/pdf" || /\.pdf$/i.test(files[n].name)) { setBusy(`Opening ${files[n].name}…`); const cs = await renderPdf(files[n], 1500); for (const raw of cs) made.push({ kind: "page", id: uid(), raw, rot: 0, trim: NO_TRIM, filter: "original", bright: 0, ...render(raw, 0, "original") }); continue; }
+        if (/\.(docx?|xlsx?|pptx?)$/i.test(files[n].name)) { setErr(`"${files[n].name}" is a Word or Excel file. I cannot open those here yet. Save it as a PDF first, then pick the PDF.`); continue; }
+        const raw = await loadScaled(files[n]); const r = render(raw, 0, defFilter); made.push({ kind: "page", id: uid(), raw, rot: 0, trim: NO_TRIM, filter: defFilter, bright: 0, ...r }); }
       catch { setErr(`"${files[n].name}" is not a picture. Use a photo or a JPG/PNG file.`); }
     }
     setItems((l) => [...l, ...made]); setBusy("");
@@ -44,14 +50,14 @@ export default function PackPage() {
   const [target, setTarget] = useState<string | null>(null); const tgtRef = useRef<HTMLInputElement>(null); const tgtCam = useRef<HTMLInputElement>(null);
   async function addHere(list: FileList | null, hid: string) {
     const files = list ? Array.from(list) : []; if (!files.length) return; setBusy("Preparing pages…"); const made: Pg[] = [];
-    for (let n = 0; n < files.length; n++) { try { const raw = await loadScaled(files[n]); made.push({ kind: "page", id: uid(), raw, rot: 0, trim: NO_TRIM, filter: defFilter, ...render(raw, 0, defFilter) }); } catch { setErr(`"${files[n].name}" is not a picture.`); } }
+    for (let n = 0; n < files.length; n++) { try { const raw = await loadScaled(files[n]); made.push({ kind: "page", id: uid(), raw, rot: 0, trim: NO_TRIM, filter: defFilter, bright: 0, ...render(raw, 0, defFilter) }); } catch { setErr(`"${files[n].name}" is not a picture.`); } }
     setItems((l) => { const i = l.findIndex((x) => x.id === hid); let j = i + 1; while (j < l.length && l[j].kind === "page") j++; return [...l.slice(0, j), ...made, ...l.slice(j)]; }); setBusy("");
   }
   const useKit = (k: string) => { const kit = KITS[k]; if (!kit) return; setTitle((t) => t || kit.title); setItems((l) => [...l, ...kit.heads.map((text) => ({ kind: "heading" as const, id: uid(), text }))]); };
   const patch = (id: string, p: Partial<Pg>) => setItems((l) => l.map((i) => (i.id === id && i.kind === "page" ? { ...i, ...p } : i)));
-  function change(id: string, up: { rot?: number; filter?: Filter; trim?: Trim }) {
-    const pg = pages.find((p) => p.id === id); if (!pg) return; const rot = up.rot ?? pg.rot; const filter = up.filter ?? pg.filter; const trim = up.trim ?? (up.rot !== undefined ? NO_TRIM : pg.trim);
-    setBusy("Updating…"); setTimeout(() => { patch(id, { rot, filter, trim, ...render(pg.raw, rot, filter, trim) }); setBusy(""); }, 20);
+  function change(id: string, up: { rot?: number; filter?: Filter; trim?: Trim; bright?: number }) {
+    const pg = pages.find((p) => p.id === id); if (!pg) return; const rot = up.rot ?? pg.rot; const filter = up.filter ?? pg.filter; const trim = up.trim ?? (up.rot !== undefined ? NO_TRIM : pg.trim); const bright = up.bright ?? pg.bright;
+    setBusy("Updating…"); setTimeout(() => { patch(id, { rot, filter, trim, bright, ...render(pg.raw, rot, filter, trim, bright) }); setBusy(""); }, 20);
   }
   const move = (id: string, d: number) => setItems((l) => { const i = l.findIndex((x) => x.id === id), j = i + d; if (i < 0 || j < 0 || j >= l.length) return l; const c = [...l]; [c[i], c[j]] = [c[j], c[i]]; return c; });
   const remove = (id: string) => setItems((l) => l.filter((x) => x.id !== id));
@@ -77,6 +83,16 @@ export default function PackPage() {
     try { const files = pages.map((p, n) => ({ name: `${String(n + 1).padStart(2, "0")}.jpg`, data: dataUrlBytes(toJpeg(p.canvas, 1700, 0.85)) })); download(makeZip(files), `${base}-pictures.zip`); setNote(`Done: ${files.length} pictures in one ZIP.`); }
     catch (e) { setErr((e as Error).message || "Could not make the ZIP"); } finally { setBusy(""); }
   }
+  async function makeWordFile() {
+    if (!pages.length) { setErr("Add at least one page first."); return; }
+    setBusy("Making the Word file…"); setErr("");
+    try { download(await scansDocx(pages.map((p) => p.canvas)), `${base}.docx`); setNote(`Done: ${pages.length} pages as pictures in a Word file.`); } catch (e) { setErr((e as Error).message || "Could not make the Word file"); } finally { setBusy(""); }
+  }
+  async function saveToFiles() {
+    if (!pages.length) { setErr("Add at least one page first."); return; }
+    setBusy("Saving in My files…"); setErr("");
+    try { const b = await buildFitted(toPack(), opts()); await addScanFile(title.trim() || "Scanned document", b.pages, b.blob); setNote(`Saved in My files: ${b.pages} pages, ${(b.blob.size / 1e6).toFixed(2)} MB. It stays on this phone.`); } catch (e) { setErr((e as Error).message || "Could not save it here"); } finally { setBusy(""); }
+  }
   const [ocr, setOcr] = useState<{ text: string; conf: number } | null>(null); const [ocrBusy, setOcrBusy] = useState("");
   async function read(p: Pg) { setOcr(null); setOcrBusy("Loading the reader (first time only)…"); try { const r = await readText(p.canvas, (x) => setOcrBusy(`Reading… ${Math.round(x * 100)}%`)); setOcr({ text: r.text, conf: r.confidence }); } catch { setErr("Could not read this page. Try Clean or Black & white first."); } finally { setOcrBusy(""); } }
   const cur = edit ? pages.find((p) => p.id === edit) : null; let n = 0;
@@ -88,7 +104,7 @@ export default function PackPage() {
       <section className="card">
         <div style={{ display: "flex", flexWrap: "wrap", gap: ".5rem" }}>
           <label className="bt" style={{ cursor: "pointer", margin: 0 }}>Snap a page<input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => add(e.target.files)} /></label>
-          <label className="bt ghost" style={{ cursor: "pointer", margin: 0 }}>Pick pictures<input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => add(e.target.files)} /></label>
+          <label className="bt ghost" style={{ cursor: "pointer", margin: 0 }}>Pick pictures or a PDF<input ref={fileRef} type="file" accept="image/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx" multiple hidden aria-label="Pick pictures or a PDF" onChange={(e) => add(e.target.files)} /></label>
           <button type="button" className="bt ghost" onClick={addHeading}>Add a section name</button>
         </div>
         {items.length === 0 && <label style={{ marginTop: ".6rem" }}>Or start from a checklist
@@ -131,7 +147,12 @@ export default function PackPage() {
           <div style={{ display: "flex", flexWrap: "wrap", gap: ".4rem", marginTop: ".6rem" }}>
             {FILTERS.map((f) => <button key={f.id} type="button" className={cur.filter === f.id ? "bt" : "bt ghost"} onClick={() => change(cur.id, { filter: f.id })}>{f.label}</button>)}
           </div>
+          <label style={{ margin: ".5rem 0 0" }}>Brightness {cur.bright > 0 ? "+" : ""}{cur.bright}<input type="range" aria-label="Brightness" min={-50} max={50} step={5} value={cur.bright} onChange={(e) => patch(cur.id, { bright: Number(e.target.value) })} onPointerUp={(e) => change(cur.id, { bright: Number((e.target as HTMLInputElement).value) })} onKeyUp={(e) => change(cur.id, { bright: Number((e.target as HTMLInputElement).value) })} /></label>
+          <details style={{ marginTop: ".4rem" }}><summary style={{ cursor: "pointer", minHeight: 36, display: "flex", alignItems: "center", fontWeight: 600 }}>Cut the edges myself</summary>
+            {([["l", "Left"], ["t", "Top"], ["r", "Right"], ["b", "Bottom"]] as [keyof Trim, string][]).map(([k, lab]) => <label key={k} style={{ margin: ".2rem 0" }}>{lab} {Math.round(cur.trim[k])}%<input type="range" aria-label={`Cut from the ${lab.toLowerCase()}`} min={0} max={40} step={1} value={cur.trim[k]} onChange={(e) => patch(cur.id, { trim: { ...cur.trim, [k]: Number(e.target.value) } })} onPointerUp={(e) => change(cur.id, { trim: { ...cur.trim, [k]: Number((e.target as HTMLInputElement).value) } })} onKeyUp={(e) => change(cur.id, { trim: { ...cur.trim, [k]: Number((e.target as HTMLInputElement).value) } })} /></label>)}
+          </details>
           <div style={{ display: "flex", gap: ".4rem", marginTop: ".5rem", flexWrap: "wrap" }}>
+            <button type="button" className="bt ghost" onClick={() => change(cur.id, { rot: 0, filter: "original", trim: NO_TRIM, bright: 0 })}>↺ Back to how I snapped it</button>
             <button type="button" className="bt ghost" onClick={() => change(cur.id, { trim: autoTrim(rotate(cur.raw, cur.rot)) })}>Trim edges</button>
             <button type="button" className="bt ghost" disabled={!(cur.trim.l || cur.trim.t || cur.trim.r || cur.trim.b)} onClick={() => change(cur.id, { trim: NO_TRIM })}>Undo trim</button>
           </div>
@@ -175,6 +196,8 @@ export default function PackPage() {
         <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}>
           <button type="button" className="bt" onClick={makePdf} disabled={!!busy}>Download PDF</button>
           <button type="button" className="bt ghost" onClick={makeZipFile} disabled={!!busy}>Download pictures (ZIP)</button>
+          <button type="button" className="bt ghost" onClick={makeWordFile} disabled={!!busy}>Download Word</button>
+          <button type="button" className="bt ghost" onClick={saveToFiles} disabled={!!busy}>Save in My files</button>
         </div>
         {note && <p role="status" style={{ marginTop: ".6rem" }}>{note}</p>}
         <p className="safety" role="note" style={{ marginTop: ".6rem" }}>Do not put ID, passport or bank card numbers in a pack you will share. Cover only what the other person needs to see.</p>

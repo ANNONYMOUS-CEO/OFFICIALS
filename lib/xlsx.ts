@@ -1,11 +1,12 @@
 /** A small, real .xlsx writer (opens in Excel, WPS, Google Sheets). Totals are live SUM formulas. */
 import { makeZip } from "./scan";
-import { colTotal, num, type TableDoc } from "./tablepdf";
+import { colTotal, num, resolveTable, type TableDoc } from "./tablepdf";
 const enc = new TextEncoder();
 const X = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string)).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
 const colL = (i: number) => { let s = ""; for (let n = i; n >= 0; n = Math.floor(n / 26) - 1) s = String.fromCharCode(65 + (n % 26)) + s; return s; };
 
-export function tableXlsx(d: TableDoc): Blob {
+export function tableXlsx(d0: TableDoc): Blob {
+  const d = resolveTable(d0);
   const rows: string[] = []; let r = 1;
   const str = (ref: string, t: string, s = 0) => `<c r="${ref}" t="inlineStr"${s ? ` s="${s}"` : ""}><is><t xml:space="preserve">${X(t)}</t></is></c>`;
   rows.push(`<row r="${r}">${str("A1", d.title || "Table", 1)}</row>`); r++;

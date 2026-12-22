@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { activeSpaceId } from "../../lib/spaces";
 import { designPicture, listDesigns, type DesignRow } from "../../lib/designimg";
-import { addClip, deleteClip, deleteDocFile, getDocFile, listClips, listDocFiles, newId, saveDocFile, when, type Clip, type DocFile } from "../../lib/myfiles";
+import { deleteScanFile, listScanFiles, type ScanFile, addClip, deleteClip, deleteDocFile, getDocFile, listClips, listDocFiles, newId, saveDocFile, when, type Clip, type DocFile } from "../../lib/myfiles";
 import { deleteTable, listTables, type SavedTable } from "../../lib/mytables";
 import { KEEP_NAME, allKinds, readKeepers, unkeep, type KeepKind } from "../../lib/keepers";
 import { download } from "../../lib/scan";
@@ -11,10 +11,10 @@ import { autoOn, cloudDel, cloudGet, cloudList, markPulled, mb, pushClip, pushDo
 const Card = ({ children }: { children: React.ReactNode }) => <div className="card" style={{ padding: ".6rem", display: "flex", gap: ".6rem", alignItems: "center", flexWrap: "wrap" }}>{children}</div>;
 
 export default function Files() {
-  const [docs, setDocs] = useState<DocFile[] | null>(null); const [designs, setDesigns] = useState<DesignRow[] | null>(null); const [tables, setTables] = useState<SavedTable[]>([]);
+  const [docs, setDocs] = useState<DocFile[] | null>(null); const [designs, setDesigns] = useState<DesignRow[] | null>(null); const [tables, setTables] = useState<SavedTable[]>([]); const [scans, setScans] = useState<ScanFile[]>([]);
   const [clips, setClips] = useState<Clip[]>([]); const [keepers, setKeepers] = useState<ReturnType<typeof readKeepers>>({}); const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [q, setQ] = useState("");
   const load = useCallback(async () => {
-    setDocs(await listDocFiles()); setClips(await listClips()); setTables(listTables()); setKeepers(readKeepers());
+    setDocs(await listDocFiles()); setClips(await listClips()); setScans(await listScanFiles()); setTables(listTables()); setKeepers(readKeepers());
     try { setDesigns(await listDesigns(activeSpaceId())); } catch { setDesigns([]); }
   }, []);
   const [cloud, setCloud] = useState<CloudList | null>(null); const [auto, setAutoS] = useState(false); const [busy, setBusy] = useState(""); const [inn, setInn] = useState(false);
@@ -70,6 +70,13 @@ export default function Files() {
         <div style={{ display: "grid", gap: ".5rem" }}>{designs.filter((d) => ok(d.name)).map((d) => <Card key={d.id}>
           {d.thumb && <img src={d.thumb} alt="" style={{ width: 44, height: 56, objectFit: "cover", borderRadius: 4 }} />}<div style={{ flex: "1 1 160px" }}><b>{d.name}</b></div>
           <a className="bt sm" href={`/studio/editor?space=${encodeURIComponent(activeSpaceId())}&id=${d.id}`} style={{ margin: 0 }}>Open</a><button type="button" className="bt ghost sm" onClick={() => copyDesign(d)} style={{ margin: 0 }}>📋 Copy as picture</button></Card>)}</div>}
+
+      <h2>Scanned documents</h2>
+      {scans.filter((d) => ok(d.name)).length === 0 ? <p className="muted">No scanned documents yet. Scan some in <a href="/docs/pack">Scan documents</a> and tap “Save in My files”.</p> :
+        <div style={{ display: "grid", gap: ".5rem" }}>{scans.filter((d) => ok(d.name)).map((d) => <Card key={d.id}>
+          <div style={{ flex: "1 1 200px", minWidth: 0 }}><b>{d.name}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{when(d.created)} · {d.pages} page{d.pages === 1 ? "" : "s"} · {(d.size / 1e6).toFixed(2)} MB</span></div>
+          <button type="button" className="bt sm" aria-label={`Download scanned document ${d.name}`} onClick={() => { const u = URL.createObjectURL(d.pdf); const a = document.createElement("a"); a.href = u; a.download = `${d.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "scan"}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); }} style={{ margin: 0 }}>Download PDF</button>
+          <button type="button" className="bt ghost sm" aria-label={`Delete scanned document ${d.name}`} onClick={() => { if (confirm(`Delete “${d.name}”?`)) { void deleteScanFile(d.id).then(load); } }} style={{ margin: 0 }}>Delete</button></Card>)}</div>}
 
       <h2>Tables</h2>
       {tables.filter((t) => ok(t.name)).length === 0 ? <p className="muted">No saved tables. Make one in <a href="/docs/table">Table</a>.</p> :

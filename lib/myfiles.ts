@@ -16,3 +16,9 @@ export async function addClip(name: string, src: string, w: number, h: number, f
 export async function listClips(): Promise<Clip[]> { try { return (await idbAll<Clip>("clips")).sort((a, b) => b.created - a.created); } catch { return []; } }
 export const deleteClip = (id: string) => idbDel("clips", id);
 export const when = (t: number) => new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+/** A scanned document kept on this phone: the finished PDF, so it can be opened or downloaded from My files later. */
+export type ScanFile = { id: string; name: string; created: number; pages: number; size: number; pdf: Blob };
+export async function addScanFile(name: string, pages: number, pdf: Blob): Promise<ScanFile> { const f: ScanFile = { id: uid(), name: name.slice(0, 60) || "Scanned document", created: Date.now(), pages, size: pdf.size, pdf }; await idbPut("scans", f); return f; }
+export async function listScanFiles(): Promise<ScanFile[]> { try { return (await idbAll<ScanFile>("scans")).sort((a, b) => b.created - a.created); } catch { return []; } }
+export const deleteScanFile = (id: string) => idbDel("scans", id);

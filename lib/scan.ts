@@ -1,11 +1,12 @@
 /** Scanner tools that run on the phone itself: nothing is uploaded, so there is no limit, no watermark and no account. */
-export type Filter = "original" | "clean" | "bw" | "bright";
+export type Filter = "original" | "clean" | "bw" | "bright" | "magic";
 
 export const FILTERS: { id: Filter; label: string }[] = [
   { id: "original", label: "Original" },
   { id: "clean", label: "Clean" },
   { id: "bw", label: "Black & white" },
   { id: "bright", label: "Bright" },
+  { id: "magic", label: "Magic (no shadows)" },
 ];
 
 /** Reads a picture file and shrinks it so a phone does not run out of memory (a camera photo can be 12 million pixels). */
@@ -56,8 +57,27 @@ function flatten(src: HTMLCanvasElement): ImageData {
   return a;
 }
 
+/** Brightness from -50 to +50: 0 leaves the picture as it is. */
+export function brighten(src: HTMLCanvasElement, amount: number): HTMLCanvasElement {
+  if (!amount) return src; const out = document.createElement("canvas"); out.width = src.width; out.height = src.height; const g = out.getContext("2d")!; g.drawImage(src, 0, 0);
+  const d = g.getImageData(0, 0, out.width, out.height); const add = amount * 2.2; const k = 1 + amount / 160;
+  for (let i = 0; i < d.data.length; i += 4) for (let ch = 0; ch < 3; ch++) d.data[i + ch] = Math.max(0, Math.min(255, (d.data[i + ch] - 128) * k + 128 + add));
+  g.putImageData(d, 0, 0); return out;
+}
+/** Takes out shadows and uneven light: every pixel is compared with the paper around it. */
+function magic(src: HTMLCanvasElement): HTMLCanvasElement {
+  const out = document.createElement("canvas"); out.width = src.width; out.height = src.height; const g = out.getContext("2d")!; g.fillStyle = "#fff"; g.fillRect(0, 0, out.width, out.height); g.drawImage(src, 0, 0);
+  const sw = Math.max(8, Math.round(src.width / 24)), sh = Math.max(8, Math.round(src.height / 24)); const small = document.createElement("canvas"); small.width = sw; small.height = sh; const sg = small.getContext("2d")!; sg.drawImage(out, 0, 0, sw, sh);
+  const sd = sg.getImageData(0, 0, sw, sh); const bgc = document.createElement("canvas"); bgc.width = sw; bgc.height = sh; const bg = bgc.getContext("2d")!; const bd = bg.createImageData(sw, sh); const R = 2;
+  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) for (let ch = 0; ch < 3; ch++) { let m = 0; for (let yy = Math.max(0, y - R); yy <= Math.min(sh - 1, y + R); yy++) for (let xx = Math.max(0, x - R); xx <= Math.min(sw - 1, x + R); xx++) m = Math.max(m, sd.data[(yy * sw + xx) * 4 + ch]); bd.data[(y * sw + x) * 4 + ch] = m; bd.data[(y * sw + x) * 4 + 3] = 255; }
+  bg.putImageData(bd, 0, 0); const big = document.createElement("canvas"); big.width = out.width; big.height = out.height; const bgg = big.getContext("2d")!; bgg.imageSmoothingEnabled = true; bgg.drawImage(bgc, 0, 0, out.width, out.height);
+  const d = g.getImageData(0, 0, out.width, out.height), b = bgg.getImageData(0, 0, out.width, out.height);
+  for (let i = 0; i < d.data.length; i += 4) for (let ch = 0; ch < 3; ch++) { const v = Math.min(255, (d.data[i + ch] / Math.max(40, b.data[i + ch])) * 255); d.data[i + ch] = v > 225 ? 255 : Math.max(0, (v - 10) * 1.04); }
+  g.putImageData(d, 0, 0); return out;
+}
 export function applyFilter(src: HTMLCanvasElement, f: Filter): HTMLCanvasElement {
   if (f === "original") return src;
+  if (f === "magic") return magic(src);
   const out = document.createElement("canvas"); out.width = src.width; out.height = src.height;
   const g = out.getContext("2d")!;
   if (f === "bright") {
