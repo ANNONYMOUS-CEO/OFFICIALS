@@ -47,7 +47,7 @@ with sync_playwright() as p:
     pg.locator(".paper .body").evaluate("""b=>{const d=[...b.querySelectorAll('div')].find(x=>x.innerText.includes('Mr Bello'));const r=document.createRange();r.selectNodeContents(d);const s=getSelection();s.removeAllRanges();s.addRange(r)}""")
     pg.locator(".paper .body").click(button="right", position={"x":60,"y":300}) if False else None
     pg.evaluate("document.querySelector('.paper .body').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:100,clientY:300}))")
-    pg.get_by_role("menuitem",name="movable box").click(); ck("highlighted words become a movable box", pg.locator(".mv .mvh").count()==1 and "Mr Bello" in pg.locator(".mv").inner_text())
+    pg.get_by_role("menuitem",name="movable box").click(); ck("highlighted words become a movable box", pg.locator(".mv .mvd").count()==1 and "Mr Bello" in pg.locator(".mv").inner_text())
     with pg.expect_download(timeout=60000) as d: pg.get_by_role("button",name="Download PDF").click()
     path=d.value.path(); open("/tmp/write.pdf","wb").write(open(path,"rb").read()); t=text(path)
     fonts=subprocess.run(["pdffonts",path],capture_output=True,text=True).stdout; print(fonts)

@@ -220,7 +220,7 @@ export default function Write() {
     if (mv && img) setMenu({ x, y, kind: "mvimg", el: mv }); else if (mv) setMenu({ x, y, kind: "mv", el: mv }); else if (img) setMenu({ x, y, kind: "img", el: img });
     else if (s && !s.isCollapsed && body.current?.contains(s.anchorNode)) setMenu({ x, y, kind: "text" }); else return false; return true;
   }
-  const onDown = (e: React.PointerEvent) => { setMenu(null); if (e.button > 0) return; const t = e.target as HTMLElement; if (t.closest("[data-act]")) return; if (t.closest(".mvd") || (t.closest(".mv") && t.tagName === "IMG")) { startDrag(e, t.closest(".mv") as HTMLElement); return; } const x = e.clientX, y = e.clientY; pressT.current = setTimeout(() => openMenuAt(x, y, t), 550); };
+  const onDown = (e: React.PointerEvent) => { setMenu(null); if (e.button > 0) return; const t = e.target as HTMLElement; if (t.closest("[data-act]")) return; if (t.closest(".mvg")) { startResize(e, t.closest(".mv") as HTMLElement); return; } if (t.closest(".mvd") || (t.closest(".mv") && t.tagName === "IMG") || t.classList.contains("mv")) { startDrag(e, t.closest(".mv") as HTMLElement); return; } const x = e.clientX, y = e.clientY; pressT.current = setTimeout(() => openMenuAt(x, y, t), 550); };
   const cancelPress = () => { if (pressT.current) clearTimeout(pressT.current); pressT.current = null; };
   const onCtx = (e: React.MouseEvent) => { if (openMenuAt(e.clientX, e.clientY, e.target as HTMLElement)) e.preventDefault(); };
 
@@ -229,10 +229,17 @@ export default function Write() {
     const move = (m: PointerEvent) => { mv.style.left = Math.max(0, Math.min(pr.width - 40, ox + m.clientX - sx)) + "px"; mv.style.top = Math.max(0, oy + m.clientY - sy) + "px"; };
     const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); saveNow(); }; window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
   }
-  function mvStrip(isImg: boolean) {
-    const h = document.createElement("div"); h.className = "mvh"; h.contentEditable = "false";
-    h.innerHTML = `<span class="mvd" title="Hold and drag to move">✥ Drag</span><button type="button" data-act="smaller" aria-label="Make smaller">−</button><button type="button" data-act="bigger" aria-label="Make bigger">+</button><button type="button" data-act="normal">${isImg ? "In the text" : "Normal text"}</button><button type="button" data-act="del" aria-label="Delete this box">🗑 Delete</button>`; return h;
+  function startResize(e: React.PointerEvent, mv: HTMLElement) {
+    e.preventDefault(); e.stopPropagation(); const sx = e.clientX, ow = mv.getBoundingClientRect().width; const el = e.target as HTMLElement; try { el.setPointerCapture?.(e.pointerId); } catch { /* fine */ }
+    const maxW = body.current!.getBoundingClientRect().width - mv.offsetLeft;
+    const move = (m: PointerEvent) => { mv.style.width = Math.max(60, Math.min(maxW, ow + m.clientX - sx)) + "px"; };
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); saveNow(); }; window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
   }
+  function mvStrip(isImg: boolean) { // just a small handle to move it by; the edge of the box also moves it, the corner dot makes it bigger or smaller
+    void isImg; const h = document.createElement("div"); h.className = "mvh"; h.contentEditable = "false";
+    h.innerHTML = `<span class="mvd" title="Hold and drag to move">✥</span>`; return h;
+  }
+  function mvGrip() { const g = document.createElement("span"); g.className = "mvh mvg"; g.contentEditable = "false"; g.title = "Drag to make bigger or smaller"; return g; }
   function scaleMv(mv: HTMLElement, f: number) {
     const w = mv.getBoundingClientRect().width; mv.style.width = Math.max(70, Math.round(w * f)) + "px";
     if (!mv.querySelector("img")) { const inner = mv.querySelector(":scope > div:not(.mvh)") as HTMLElement | null; if (inner) [inner, ...Array.from(inner.querySelectorAll<HTMLElement>("*"))].forEach((e) => { const px = parseFloat(getComputedStyle(e).fontSize) || 16; e.style.fontSize = Math.max(6, Math.round(px * f * 10) / 10) + "px"; }); }
@@ -247,8 +254,8 @@ export default function Write() {
     const b = body.current!; const br = b.getBoundingClientRect(); const id = uid(); const mv = document.createElement("div"); mv.className = "mv"; mv.dataset.id = id;
     const place = (r: DOMRect) => { mv.style.left = Math.max(0, r.left - br.left) + "px"; mv.style.top = Math.max(0, r.top - br.top) + "px"; };
     const ph = document.createElement("span"); ph.className = "ph"; ph.dataset.for = id; ph.contentEditable = "false";
-    if (el && el.tagName === "IMG") { const r = el.getBoundingClientRect(); place(r); mv.style.width = r.width + "px"; el.replaceWith(ph); const im = el as HTMLImageElement; im.style.width = "100%"; mv.appendChild(mvStrip(true)); mv.appendChild(im); }
-    else { const s = window.getSelection(); if (!s || s.isCollapsed || !s.rangeCount) return; const rg = s.getRangeAt(0); const r = rg.getBoundingClientRect(); place(r); mv.style.width = Math.max(160, r.width + 24) + "px"; const frag = rg.extractContents(); mv.appendChild(mvStrip(false)); const inner = document.createElement("div"); inner.appendChild(frag); mv.appendChild(inner); rg.insertNode(ph); s.removeAllRanges(); }
+    if (el && el.tagName === "IMG") { const r = el.getBoundingClientRect(); place(r); mv.style.width = r.width + "px"; el.replaceWith(ph); const im = el as HTMLImageElement; im.style.width = "100%"; mv.appendChild(mvStrip(true)); mv.appendChild(im); mv.appendChild(mvGrip()); }
+    else { const s = window.getSelection(); if (!s || s.isCollapsed || !s.rangeCount) return; const rg = s.getRangeAt(0); const r = rg.getBoundingClientRect(); place(r); mv.style.width = Math.max(160, r.width + 24) + "px"; const frag = rg.extractContents(); mv.appendChild(mvStrip(false)); const inner = document.createElement("div"); inner.appendChild(frag); mv.appendChild(inner); mv.appendChild(mvGrip()); rg.insertNode(ph); s.removeAllRanges(); }
     b.appendChild(mv); setMenu(null); saveNow();
   }
   function keepInText(mv: HTMLElement) {
@@ -282,8 +289,8 @@ export default function Write() {
       <style>{`.paper{position:relative;background-color:#fff !important;color:#1b2b26 !important;border:1px solid #d6dfdb;box-shadow:0 2px 12px rgba(0,0,0,.08);margin:.6rem auto;max-width:794px}
 .paper .body{box-sizing:border-box;outline:0;color:#1b2b26 !important;min-height:var(--pg);font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.4;color:#1b2b26;position:relative;word-wrap:break-word}
 .paper .body img{max-width:100%;cursor:pointer}.paper .body img:active{outline:2px solid var(--seal)}
-.mv{position:absolute;border:1.5px dashed var(--seal);background:rgba(255,255,255,.92);padding:.25rem;min-width:80px;resize:horizontal;overflow:auto;z-index:3}
-.mv .mvh{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center;font-size:.8rem;color:#0b4a3a;user-select:none;margin-bottom:.25rem;font-family:Arial,sans-serif;line-height:1}.mvh .mvd{cursor:grab;touch-action:none;padding:.5rem .55rem;border:1px dashed #0f6b56;border-radius:8px;background:#e6f3ee}.mvh button{min-width:36px;min-height:36px;border:1px solid #0f6b56;background:#fff;color:#0b4a3a;border-radius:8px;font-size:.85rem;padding:0 .45rem}.mvh button[data-act=del]{border-color:#b3261e;color:#b3261e}.wbubble{position:fixed;z-index:95;display:flex;gap:.3rem;background:#fff;border:1px solid #d6dfdb;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:.3rem}.wbubble button{min-height:40px;padding:0 .7rem;border:1px solid #0f6b56;background:#fff;color:#0b4a3a;border-radius:8px;font-size:.9rem}.wbubble button.del{border-color:#b3261e;color:#b3261e}
+.mv{position:absolute;border:1.5px dashed var(--seal);background:rgba(255,255,255,.92);padding:.55rem;min-width:60px;overflow:visible;z-index:3;cursor:move}.mv>div:not(.mvh){cursor:text}
+.mv .mvh{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center;font-size:.8rem;color:#0b4a3a;user-select:none;margin-bottom:.25rem;font-family:Arial,sans-serif;line-height:1}.mvh .mvd{cursor:grab;touch-action:none;padding:.5rem .55rem;border:1px dashed #0f6b56;border-radius:8px;background:#e6f3ee}.mvh.mvg{position:absolute;right:-10px;bottom:-10px;width:22px;height:22px;margin:0;padding:0;border-radius:50%;background:var(--seal,#0f6b56);border:2px solid #fff;touch-action:none;cursor:nwse-resize;display:block}.mvh button{min-width:36px;min-height:36px;border:1px solid #0f6b56;background:#fff;color:#0b4a3a;border-radius:8px;font-size:.85rem;padding:0 .45rem}.mvh button[data-act=del]{border-color:#b3261e;color:#b3261e}.wbubble{position:fixed;z-index:95;display:flex;gap:.3rem;background:#fff;border:1px solid #d6dfdb;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:.3rem}.wbubble button{min-height:40px;padding:0 .7rem;border:1px solid #0f6b56;background:#fff;color:#0b4a3a;border-radius:8px;font-size:.9rem}.wbubble button.del{border-color:#b3261e;color:#b3261e}
 .mv img{touch-action:none;cursor:grab;display:block}.ph{display:inline}
 .wstick{position:sticky;top:0;z-index:20;background:var(--paper,#fff);border-bottom:1px solid #d6dfdb}.wbar{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;padding:.35rem 0}.wbar .bt{min-height:40px}.wtray{overflow-y:auto;overflow-x:hidden;transition:max-height .25s ease,opacity .2s ease}.wtool{padding:.1rem 0 .35rem;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}.wtool .bt{min-width:40px;min-height:40px;padding:.2rem .55rem}.wtool select{min-height:40px;max-width:46vw}.wsep{display:none}
 .wmenu{position:fixed;z-index:90;background:#fff;border:1px solid #d6dfdb;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:.3rem;display:grid;min-width:190px}
