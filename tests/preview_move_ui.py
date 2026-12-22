@@ -47,7 +47,7 @@ with sync_playwright() as p:
     ck("and switched on again", pv.get_by_role("button",name="Zoom in").count()==1 and pv.get_by_role("button",name="Download PDF").count()==1)
     ck("nothing sticks out sideways in the preview", pg.evaluate(SCAN)[0]<=pg.evaluate(SCAN)[1])
     pv.get_by_role("button",name="Close preview").click(); pg.wait_for_timeout(400)
-    ck("page strip can be hidden", pg.locator(".pgstrip").first.is_visible()); pg.get_by_role("button",name="Hide the page strip").click(); pg.wait_for_timeout(200); ck("hidden", not pg.locator(".pgstrip").first.is_visible()); pg.get_by_role("button",name="Show the page strip").click()
+    ck("page strip can be hidden", pg.locator(".pgstrip").first.is_visible()); pg.get_by_role("button",name="Fold away the pages bar").click(); pg.wait_for_timeout(200); ck("hidden", not pg.locator(".pgstrip").first.is_visible()); pg.get_by_role("button",name="Open the pages bar").click()
     pg.locator(".paper .body").click()
     ck("shift kept: the letter text moved down in the editor", pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.paper .body')).paddingTop)")>20*3.78+5)
     # attach a signature and check the Attached panel fits the phone
