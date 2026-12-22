@@ -1,4 +1,5 @@
 "use client";
+import { readKeepers, keep, unkeep, KEEP_NAME, type KeepKind, type Keeper } from "../../../lib/keepers";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../../lib/api";
 import { activeSpaceId } from "../../../lib/spaces";
@@ -7,7 +8,7 @@ import { designPicture, listDesigns, type DesignRow } from "../../../lib/designi
 import { loadScaled, download, toJpeg } from "../../../lib/scan";
 import { readText } from "../../../lib/ocr";
 import { signatureFromPhoto } from "../../../lib/signature";
-import { KIND_NAME, SPOTS, autoFit, hOf, makeLayer, removePaper, shapeImage, spotXY, topReserve, type Layer, type LayerKind, type LogoSpot, type Shape } from "../../../lib/layers";
+import { KIND_NAME, SPOTS, autoFit, hOf, loadImg, makeLayer, removePaper, shapeImage, spotXY, topReserve, type Layer, type LayerKind, type LogoSpot, type Shape } from "../../../lib/layers";
 import { writePdf, type Header } from "../../../lib/writepdf";
 import { deleteTable, listTables, type SavedTable } from "../../../lib/mytables";
 import { answersText, esc, today, type Tpl } from "../../../lib/doctemplates";
@@ -36,7 +37,9 @@ export default function Write() {
   const docPages = () => { if (body.current) pagesRef.current[curRef.current] = body.current.innerHTML; return pagesRef.current; }; const [title, setTitle] = useState("Document");
   const [sheet, setSheet] = useState(false); const [menu, setMenu] = useState<null | { x: number; y: number; kind: "img" | "text" | "mv" | "mvimg"; el?: HTMLElement }>(null);
   const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [designs, setDesigns] = useState<DesignRow[] | null>(null);
-  const [lang, setLang] = useState("en-NG"); const [talk, setTalk] = useState(false); const [live, setLive] = useState(""); const stopTalk = useRef<null | Dictation>(null); const [paused, setPaused] = useState(false); const [tools, setTools] = useState(true);
+  const [lang, setLang] = useState("en-NG"); const [talk, setTalk] = useState(false); const [live, setLive] = useState(""); const stopTalk = useRef<null | Dictation>(null); const [paused, setPaused] = useState(false); const [tools, setTools] = useState(true); const [focusOn, setFocusOn] = useState(false);
+  useEffect(() => { document.body.classList.toggle("wfocus", focusOn); return () => document.body.classList.remove("wfocus"); }, [focusOn]);
+  useEffect(() => { if (!focusOn) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") setFocusOn(false); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [focusOn]);
   const [other, setOther] = useState({ name: "", address: "", phone: "", email: "" }); const [pgPx, setPgPx] = useState(1123); const [bodyH, setBodyH] = useState(0); const [stats, setStats] = useState({ words: 0, saved: "" });
   const [canTalk, setCanTalk] = useState(false); useEffect(() => setCanTalk(canDictate()), []);
   const phoneFile = useRef<HTMLInputElement>(null); type Kind = "logo" | "signature" | "stamp" | "pic" | "head" | "ocr";
@@ -177,10 +180,43 @@ export default function Write() {
     const sel = window.getSelection(); if (sel && !sel.isCollapsed) return; if (Math.abs(dx) > 90 && Math.abs(dy) < 45) gotoPage(curRef.current + (dx < 0 ? 1 : -1));
   }
 
+
+  // ---- my saved items: kept for good, one tick to use anywhere ----
+  const [kept, setKept] = useState<Partial<Record<KeepKind, Keeper>>>({}); const [keptMsg, setKeptMsg] = useState("");
+  useEffect(() => {
+    let live = true; const local = readKeepers(); setKept(local);
+    (async () => {
+      const got: Partial<Record<KeepKind, Keeper>> = {};
+      try { const sp = activeSpaceId(); const b = await api(`/brand/${encodeURIComponent(sp)}`); if (b?.logo && !local.logo) got.logo = { src: b.logo, name: "From my brand kit" };
+        try { const sg = (await api("/me/signature")).signature; if (sg && !local.signature) got.signature = { src: sg, name: "My saved signature" }; } catch { /* none */ }
+        const m = /^company:(.+)$/.exec(sp); if (m && !local.stamp) { try { const st = (await api(`/companies/${m[1]}`)).stamp; if (st) got.stamp = { src: st, name: "My company stamp" }; } catch { /* none */ } }
+      } catch { /* not signed in */ }
+      if (live && Object.keys(got).length) setKept((k) => ({ ...got, ...k }));
+    })();
+    return () => { live = false; };
+  }, []);
+  const SAVED = "My saved";
+  const layerOf = (k: KeepKind) => layers.find((l) => l.kind === k && l.name.startsWith(SAVED));
+  const isUsed = (k: KeepKind) => (k === "letterhead" ? !!(header && header.name?.startsWith(SAVED) && hdrOn) : !!layerOf(k)?.on);
+  async function useKept(k: KeepKind, on: boolean) {
+    setErr(""); const it = kept[k]; if (!it) return;
+    try {
+      if (k === "letterhead") {
+        if (on) { if (!header || !header.name?.startsWith(SAVED)) { const img = await loadImg(it.src); setHeader({ src: it.src, w: it.w || img.naturalWidth, h: it.h || img.naturalHeight, every: false, top: 40, name: `${SAVED} letterhead` }); } setHdrOn(true); } else setHdrOn(false);
+        return;
+      }
+      const ex = layerOf(k); if (ex) { tick(ex.id, on); return; } if (!on) return;
+      const l = await addLayer(k, it.src, `${SAVED} ${KEEP_NAME[k]}`); tick(l.id, true);
+    } catch (e) { setErr((e as Error).message || "Could not use that"); }
+  }
+  function keepForGood(k: KeepKind, src: string, w?: number, h?: number) {
+    try { keep(k, { src, w, h, name: "Saved by me" }); setKept(readKeepers()); setKeptMsg(`Saved for good. You will find “Use my ${KEEP_NAME[k]}” in every document from now on.`); } catch (e) { setErr((e as Error).message); }
+  }
+  function forget(k: KeepKind) { unkeep(k); setKept(readKeepers()); setKeptMsg(`Removed from My saved items.`); }
   // ---- attachments kept aside as layers: they appear on the paper only when ticked ----
   async function addLayer(kind: LayerKind, orig: string, name: string) {
     const l = await makeLayer(kind, orig, name); setLayers((s) => [...s, l]);
-    setLive(`${KIND_NAME[kind]} attached and kept aside. Tick “Use it” under Attached to this document when you want it on the page.`);
+    setLive(`${KIND_NAME[kind]} attached and kept aside. Tick “Use it” under Attached to this document when you want it on the page.`); return l;
   }
   const patch = (id: string, p: Partial<Layer>) => setLayers((s) => s.map((x) => (x.id === id ? { ...x, ...p } : x)));
   function tick(id: string, on: boolean) {
@@ -347,6 +383,15 @@ export default function Write() {
     <main className="wrap" style={{ maxWidth: 900, paddingBottom: "6rem" }}>
       {view === "choose" && <DocLibrary hasDraft={hasDraft} onBack={stats.words > 0 ? () => setView("edit") : undefined} onBlank={() => setView("edit")} onContinue={() => setView("edit")} onPick={(tpl, ai) => { setWho("none"); setView("edit"); setFlow({ tpl, ai }); }} />}
       <div style={{ display: view === "edit" ? undefined : "none" }}>
+      {focusOn && <div className="wfx" role="toolbar" aria-label="Focus controls">
+        {canTalk && <button type="button" className={talk ? "bt sm" : "bt ghost sm"} onMouseDown={(e) => e.preventDefault()} onClick={speak} style={{ margin: 0 }}>{talk ? "■ Stop" : "🎤"}</button>}
+        <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => setFocusOn(false)} style={{ margin: 0 }}>✕ Show everything</button></div>}
+      <style>{`.wfx{position:fixed;right:.6rem;bottom:.8rem;z-index:60;display:flex;gap:.4rem;background:rgba(255,255,255,.95);padding:.35rem;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+body.wfocus .hdr,body.wfocus .bnav{display:none !important}
+body.wfocus main.wrap{padding-top:.3rem !important;max-width:none !important}
+body.wfocus main.wrap>div>*:not(.paper):not(style):not(.wfx){display:none !important}
+body.wfocus .paper{margin:0 auto;max-width:100%}
+`}</style>
       <style>{`.paper{position:relative;background-color:#fff !important;color:#1b2b26 !important;border:1px solid #d6dfdb;box-shadow:0 2px 12px rgba(0,0,0,.08);margin:.6rem auto;max-width:794px}
 .paper .body{box-sizing:border-box;outline:0;color:#1b2b26 !important;min-height:var(--pg);font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.4;color:#1b2b26;position:relative;word-wrap:break-word}
 .paper .body img{max-width:100%;cursor:pointer}.paper .body img:active{outline:2px solid var(--seal)}
@@ -374,7 +419,8 @@ export default function Write() {
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { setIns("home"); setSheet(true); }} style={{ margin: 0 }}>＋ Insert</button>
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setView("choose"); }} style={{ margin: 0 }}>▤ Templates</button>
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={openRestructure} style={{ margin: 0 }}>✨ Restructure</button>
-        <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); setPrev(true); }} style={{ margin: "0 0 0 auto" }}>👁 Preview</button>
+        <button type="button" className="bt ghost sm" aria-label="Focus on the page" onMouseDown={(e) => e.preventDefault()} onClick={() => setFocusOn(true)} style={{ margin: "0 0 0 auto" }}>⛶ Focus</button>
+        <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); setPrev(true); }} style={{ margin: 0 }}>👁 Preview</button>
       </div>
       <div className="wtray" style={{ maxHeight: tools ? "32vh" : 0, opacity: tools ? 1 : 0 }}><div className="wtool" role="toolbar" aria-label="Formatting">
         
@@ -417,20 +463,30 @@ export default function Write() {
 
       <section className="card" style={{ marginTop: ".6rem" }}>
         <label>File name<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} /></label>
+        <div className="lay-panel card" style={{ padding: ".6rem", display: "grid", gap: ".4rem", margin: ".4rem 0" }} aria-label="My saved items">
+          <h3 style={{ margin: 0 }}>My saved items</h3>
+          <p className="muted" style={{ margin: 0 }}>Things you use again and again. Tick one and it is placed on your letter. Do this when your text is done, then check it in Preview.</p>
+          {(["letterhead", "logo", "signature", "stamp"] as KeepKind[]).map((k) => { const it = kept[k]; return it ? <div key={k} style={{ display: "flex", gap: ".5rem", alignItems: "center" }}>
+            <img src={it.src} alt="" style={{ width: 36, height: k === "letterhead" ? 48 : 36, objectFit: k === "letterhead" ? "cover" : "contain", background: "#f3f6f4", borderRadius: 4 }} />
+            <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0, flex: 1 }}><input type="checkbox" style={{ width: "auto" }} checked={isUsed(k)} onChange={(e) => useKept(k, e.target.checked)} />Use my {KEEP_NAME[k]}</label>
+            {readKeepers()[k] && <button type="button" className="bt ghost sm" aria-label={`Stop keeping my ${KEEP_NAME[k]}`} onClick={() => forget(k)}>Forget</button>}</div>
+            : <p key={k} className="muted" style={{ margin: 0 }}>No {KEEP_NAME[k]} saved yet. Add one with ＋ Insert, then tap “Save for good”.</p>; })}
+          {keptMsg && <p role="status" style={{ margin: 0 }}>{keptMsg}</p>}
+        </div>
         {(header || layers.length > 0) && <div className="lay-panel" style={{ display: "grid", gap: ".5rem", margin: ".4rem 0" }}>
           <h3 style={{ margin: 0 }}>Attached to this document</h3>
           <p className="muted" style={{ margin: 0 }}>These are kept aside. Tick one when your letter is done and it appears on the page.</p>
           {header && <div className="card" style={{ padding: ".5rem", display: "grid", gap: ".3rem" }}>
             <div style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><img src={header.src} alt="" style={{ width: 36, height: 48, objectFit: "cover", borderRadius: 4 }} />
               <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0, flex: 1 }}><input type="checkbox" style={{ width: "auto" }} checked={hdrOn} onChange={(e) => setHdrOn(e.target.checked)} />Use the letterhead <span className="muted">({header.name || "picture"}, behind the text)</span></label>
-              <button type="button" className="bt ghost sm" onClick={() => { setHeader(null); setHdrOn(false); }}>Remove</button></div>
+              <button type="button" className="bt ghost sm" onClick={() => keepForGood("letterhead", header.src, header.w, header.h)}>Save for good</button><button type="button" className="bt ghost sm" onClick={() => { setHeader(null); setHdrOn(false); }}>Remove</button></div>
             {hdrOn && <><label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={header.every} onChange={(e) => setHeader({ ...header, every: e.target.checked })} />Repeat it on every page</label>
               <label style={{ margin: 0 }}>Start typing this far down the page (mm): {header.top}<input type="range" min={20} max={90} value={header.top} onChange={(e) => setHeader({ ...header, top: Number(e.target.value) })} /></label></>}
           </div>}
           {layers.map((l) => <div key={l.id} className="card" style={{ padding: ".5rem", display: "grid", gap: ".3rem" }}>
             <div style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><img src={l.src} alt="" style={{ width: 40, height: 40, objectFit: "contain", background: "#f3f6f4", borderRadius: 4 }} />
               <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0, flex: 1 }}><input type="checkbox" style={{ width: "auto" }} checked={l.on} onChange={(e) => tick(l.id, e.target.checked)} />Use the {KIND_NAME[l.kind].toLowerCase()} <span className="muted">({l.name})</span></label>
-              <button type="button" className="bt ghost sm" aria-label={`Remove ${KIND_NAME[l.kind]} ${l.name}`} onClick={() => setLayers((s) => s.filter((x) => x.id !== l.id))}>Remove</button></div>
+              {l.kind !== "table" && !l.name.startsWith(SAVED) && <button type="button" className="bt ghost sm" aria-label={`Save ${KIND_NAME[l.kind]} ${l.name} for good`} onClick={() => keepForGood(l.kind as KeepKind, l.orig)}>Save for good</button>}<button type="button" className="bt ghost sm" aria-label={`Remove ${KIND_NAME[l.kind]} ${l.name}`} onClick={() => setLayers((s) => s.filter((x) => x.id !== l.id))}>Remove</button></div>
             {l.on && <div style={{ display: "flex", flexWrap: "wrap", gap: ".4rem", alignItems: "center" }}>
               {l.kind === "logo" && <select aria-label={`Where the ${l.name} logo goes`} defaultValue="" onChange={(e) => { setSpot(l.id, e.target.value); e.target.value = ""; }} style={{ margin: 0, width: "auto" }}><option value="">Where it goes…</option>{SPOTS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
               {l.kind === "logo" && <select aria-label="Shape of the logo" value={l.shape} onChange={(e) => setShape(l.id, e.target.value as Shape)} style={{ margin: 0, width: "auto" }}><option value="none">As it is</option><option value="round">Round</option><option value="box">Box</option></select>}
