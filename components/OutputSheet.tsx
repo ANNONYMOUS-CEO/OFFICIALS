@@ -11,12 +11,13 @@ type Props = {
   word?: (off: Set<string>) => Promise<Blob>;
   excel?: () => Promise<Blob>;
   onClose: () => void;
+  onRestructure?: () => void;                     // sends the words to the helper to be set out properly (typing page only)
   defaultMode?: "scroll" | "swipe";               // swipe = one page at a time, slide sideways; scroll = rolled out like a PDF
 };
 const slug = (s: string) => (s || "document").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "document";
 const toBlob = (c: HTMLCanvasElement, type: string, q = 0.92) => new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not save the picture"))), type, q));
 
-export default function OutputSheet({ name, items = [], make, word, excel, onClose, defaultMode = "scroll" }: Props) {
+export default function OutputSheet({ name, items = [], make, word, excel, onClose, onRestructure, defaultMode = "scroll" }: Props) {
   const [mode, setMode] = useState<"scroll" | "swipe">(defaultMode); const [idx, setIdx] = useState(0); const sw = useRef<HTMLDivElement>(null);
   const [off, setOff] = useState<Set<string>>(new Set()); const [pages, setPages] = useState<HTMLCanvasElement[]>([]); const [srcs, setSrcs] = useState<string[]>([]);
   const [busy, setBusy] = useState("Making your preview…"); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
@@ -65,11 +66,11 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
   return (
     <div className="osheet" role="dialog" aria-modal="true" aria-label="Preview" style={{ position: "fixed", inset: 0, zIndex: 120, background: "#1c2420", display: "flex", flexDirection: "column", color: "#e7efec" }}>
       <style>{`.osheet .bt.ghost{color:#e7efec !important;border-color:#5b6f67 !important;background:transparent !important}.osheet .bt.ghost:disabled{opacity:.5}.osheet label{color:#e7efec !important;text-transform:none !important;letter-spacing:0 !important}.osheet select{background:#fff;color:#10231e}`}</style>
-      <div style={{ display: "flex", alignItems: "center", gap: ".4rem", padding: ".5rem .6rem", borderBottom: "1px solid #33423c", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: ".4rem", padding: ".5rem .6rem", borderBottom: "1px solid #33423c", flexWrap: "wrap", maxWidth: "100vw", boxSizing: "border-box" }}>
         <b style={{ flex: 1, minWidth: 90 }}>Preview</b>
-        <span style={{ display: "flex", gap: ".25rem", alignItems: "center" }}>{G("−", () => zoom(1 / 1.25), "Zoom out")}<span aria-live="polite" style={{ minWidth: 44, textAlign: "center", fontSize: ".85rem" }}>{Math.round(z * 100)}%</span>{G("+", () => zoom(1.25), "Zoom in")}{G("Fit width", () => setZ(1))}{G("Whole page", fitPage)}{G("Real size", actual)}</span>
+        <span style={{ display: "flex", gap: ".25rem", alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>{G("−", () => zoom(1 / 1.25), "Zoom out")}<span aria-live="polite" style={{ minWidth: 44, textAlign: "center", fontSize: ".85rem" }}>{Math.round(z * 100)}%</span>{G("+", () => zoom(1.25), "Zoom in")}{G("Fit width", () => setZ(1))}{G("Whole page", fitPage)}{G("Real size", actual)}</span>
         <button type="button" className="bt ghost sm" onClick={onClose} style={{ margin: 0, minHeight: 40 }}>Close</button>
-        <span style={{ display: "flex", gap: ".25rem", width: "100%" }}><button type="button" className={mode === "swipe" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "swipe"} onClick={() => setMode("swipe")} style={{ margin: 0, minHeight: 38 }}>Swipe pages</button><button type="button" className={mode === "scroll" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "scroll"} onClick={() => setMode("scroll")} style={{ margin: 0, minHeight: 38 }}>Scroll like a PDF</button></span>
+        <span style={{ display: "flex", gap: ".25rem", width: "100%", flexWrap: "wrap" }}>{onRestructure && <button type="button" className="bt ghost sm" onClick={onRestructure} style={{ margin: 0, minHeight: 38 }}>✨ Restructure</button>}<button type="button" className={mode === "swipe" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "swipe"} onClick={() => setMode("swipe")} style={{ margin: 0, minHeight: 38 }}>Swipe pages</button><button type="button" className={mode === "scroll" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "scroll"} onClick={() => setMode("scroll")} style={{ margin: 0, minHeight: 38 }}>Scroll like a PDF</button></span>
       </div>
       {items.length > 0 && <div style={{ padding: ".4rem .6rem", borderBottom: "1px solid #33423c", display: "flex", gap: ".4rem 1rem", flexWrap: "wrap", alignItems: "center" }}>
         <span style={{ fontSize: ".85rem", opacity: .8 }}>Put in this document:</span>
@@ -87,7 +88,7 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
       {srcs.length > 0 && <div role="tablist" aria-label="Pages overview" style={{ display: "flex", gap: ".4rem", overflowX: "auto", padding: ".4rem .6rem", background: "#16201c", borderTop: "1px solid #33423c" }}>
         {srcs.map((s, i) => <button key={i} type="button" role="tab" aria-selected={idx === i} aria-label={`Go to page ${i + 1}`} onClick={() => goTo(i)} style={{ flex: "0 0 auto", padding: 0, border: idx === i ? "2px solid #5ad1ae" : "2px solid transparent", borderRadius: 6, background: "#fff", width: 46, height: 64, overflow: "hidden", position: "relative" }}><img src={s} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }} /><span style={{ position: "absolute", bottom: 0, right: 0, background: "#16201c", color: "#fff", fontSize: ".65rem", padding: "0 4px", borderRadius: 4 }}>{i + 1}</span></button>)}
       </div>}
-      <div style={{ padding: ".5rem .6rem", borderTop: "1px solid #33423c", background: "#16201c" }}>
+      <div style={{ padding: ".5rem .6rem", borderTop: "1px solid #33423c", background: "#16201c", maxHeight: "34vh", overflowY: "auto", boxSizing: "border-box" }}>
         {(msg || (busy && pages.length > 0)) && <p role="status" style={{ margin: "0 0 .35rem", fontSize: ".9rem" }}>{busy && pages.length ? busy : msg}</p>}
         <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap", alignItems: "center" }}>
           {B("Download PDF", dlPdf)}

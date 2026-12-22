@@ -375,7 +375,7 @@ export default function Write() {
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={openRestructure} style={{ margin: 0 }}>✨ Restructure</button>
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); setPrev(true); }} style={{ margin: "0 0 0 auto" }}>👁 Preview</button>
       </div>
-      <div className="wtray" style={{ maxHeight: tools ? "40vh" : 0, opacity: tools ? 1 : 0 }}><div className="wtool" role="toolbar" aria-label="Formatting">
+      <div className="wtray" style={{ maxHeight: tools ? "32vh" : 0, opacity: tools ? 1 : 0 }}><div className="wtool" role="toolbar" aria-label="Formatting">
         
         <select aria-label="Font" defaultValue="Arial" onChange={(e) => cmd("fontName", e.target.value)} style={{ margin: 0, width: "auto" }}>{FONTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         <select aria-label="Size" defaultValue="12" onChange={(e) => setSize(Number(e.target.value))} style={{ margin: 0, width: "auto" }}>{SIZES.map((s) => <option key={s} value={s}>{s}</option>)}</select>
@@ -546,7 +546,7 @@ export default function Write() {
             {l.kind !== "logo" && <button type="button" role="menuitem" onClick={act(fitAuto)}>Fit automatically</button>}
             <button type="button" role="menuitem" onClick={act(() => tick(l.id, false))}>Take it off the page</button>
           </div></>; })()}
-      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onClose={() => setPrev(false)} />}
+      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onRestructure={() => { setPrev(false); setTimeout(openRestructure, 50); }} onClose={() => setPrev(false)} />}
 
       {who === "ask" && view === "edit" && <div className="sheet" role="dialog" aria-modal="true" aria-label="Who is this for">
         <div className="sheet-in">

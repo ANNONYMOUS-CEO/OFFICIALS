@@ -8,10 +8,6 @@ type Props = {
   onBlank: () => void; onContinue: () => void; onBack?: () => void;
   onPick: (tpl: Tpl, aiFinish: boolean) => void;   // a ready-made or saved template, or a guide the helper made
 };
-const OTHER: [string, string, string, string][] = [
-  ["🧾", "Invoice or quotation", "Table with totals that add up", "/docs/table"], ["👤", "CV", "A neat CV from your details", "/cvcard"],
-  ["🏗️", "Project documentation", "Photos before, during and after, with a sign-off page", "/docs/project"], ["🏢", "Company or tender pack", "Scan and arrange your papers into one PDF", "/docs/pack?kit=company"],
-];
 const Row = ({ ico, title, sub, onClick, href }: { ico: string; title: string; sub: string; onClick?: () => void; href?: string }) => {
   const inner = <><span className="ico">{ico}</span><span style={{ flex: 1 }}><b>{title}</b><br /><span>{sub}</span></span></>;
   return href ? <a className="qs-item" href={href} style={{ textAlign: "left" }}>{inner}</a> : <button type="button" className="qs-item" onClick={onClick} style={{ textAlign: "left" }}>{inner}</button>;
@@ -53,8 +49,6 @@ export default function DocLibrary({ hasDraft, onBlank, onContinue, onBack, onPi
           {hasDraft && <Row ico="↩️" title="Continue my last draft" sub="Pick up where you stopped" onClick={onContinue} />}
         </div>
         {GROUPS.map((g) => <div key={g.title}><h2 className="dl-g">{g.title}</h2><div className="dl-list">{g.ids.map((id) => <Row key={id} ico="▤" title={TEMPLATES[id].label} sub={TEMPLATES[id].about} onClick={() => onPick(TEMPLATES[id], false)} />)}</div></div>)}
-        <h2 className="dl-g">Other documents</h2>
-        <div className="dl-list">{OTHER.map(([i, t, s, h]) => <Row key={t} ico={i} title={t} sub={s} href={h} />)}</div>
         <h2 className="dl-g">My templates</h2>
         <div className="dl-list">
           {mine.map((t) => <div key={t.id} style={{ display: "flex", gap: ".4rem", alignItems: "stretch" }}><div style={{ flex: 1, display: "flex" }}><Row ico="⭐" title={t.name} sub={`${t.sections.length} section${t.sections.length === 1 ? "" : "s"} · mine`} onClick={() => onPick(customTpl(t.name, t.sections), true)} /></div>

@@ -51,7 +51,7 @@ export const TEMPLATES: Record<string, Tpl> = {
 /** Where each ready-made document shows in the list. */
 export const GROUPS: { title: string; ids: string[] }[] = [
   { title: "Letters", ids: ["letter", "informal", "application", "covering"] },
-  { title: "Office and legal", ids: ["memo", "minutes", "report", "receipt", "tenancy", "quit"] },
+  { title: "Office and legal", ids: ["memo", "minutes", "report", "tenancy", "quit"] },
 ];
 export type Section = { label: string; hint?: string; long?: boolean };
 /** A person's own template (or a guide the helper made) becomes a document: a heading, then each section with what they wrote. */
