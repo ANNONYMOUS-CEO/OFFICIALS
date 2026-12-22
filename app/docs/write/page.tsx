@@ -19,6 +19,8 @@ import { deleteTable, listTables, saveTable, type SavedTable } from "../../../li
 import { answersText, esc, today, type Tpl } from "../../../lib/doctemplates";
 import { KINDS, markToHtml, restructure } from "../../../lib/restructure";
 import DocLibrary from "../../../components/DocLibrary";
+import { addShelf } from "../../../lib/shelf";
+import ShelfSheet from "../../../components/ShelfSheet";
 import TemplateFlow from "../../../components/TemplateFlow";
 import OutputSheet, { type OutItem } from "../../../components/OutputSheet";
 
@@ -223,6 +225,16 @@ export default function Write() {
   }
   const [thingsOpen, setThingsOpen] = useState(() => { try { return localStorage.getItem("officials_things_open") !== "0"; } catch { return true; } });
   const tempFile = useRef<HTMLInputElement>(null); const tempKind = useRef<KeepKind>("signature");
+  const [shelfFor, setShelfFor] = useState<KeepKind | null>(null);
+  async function useShelf(k: KeepKind, p: { src: string; w?: number; h?: number }, once: boolean) {
+    setErr(""); try {
+      if (!once) { const old = kept[k]; if (old && old.src !== p.src) { try { await addShelf(k, "Earlier main one", old.src, old.w, old.h); } catch { /* the swap still works */ } }
+        keep(k, { src: p.src, w: p.w, h: p.h, name: "Saved by me" }); setKept(readKeepers()); setKeptMsg(`That ${KEEP_NAME[k]} is now my main one.`); }
+      if (k === "letterhead") { const img = await loadImg(p.src); setHeader(await makeHeader(p.src, p.w || img.naturalWidth, p.h || img.naturalHeight, once ? "Temporary letterhead" : `${SAVED} letterhead`)); setHdrOn(true); if (once) setKeptMsg("Using this letterhead for this document only. It is not saved as my main one."); return; }
+      const ex = layerOf(k); if (ex) setLayers((a) => a.filter((l) => l.id !== ex.id));
+      const l = await addLayer(layerKindOf(k), p.src, `${once ? "Temporary" : SAVED} ${KEEP_NAME[k]}`); tick(l.id, true); if (once) setKeptMsg(`Using this ${KEEP_NAME[k]} for this document only. It is not saved as my main one.`);
+    } catch (e) { setErr((e as Error).message || "Could not use that one"); }
+  }
   function askTemp(k: KeepKind) { tempKind.current = k; tempFile.current?.click(); }
   async function useTemp(f: File | undefined) {
     if (!f) return; const k = tempKind.current; setErr(""); setBusy("Cleaning the picture…");
@@ -630,7 +642,7 @@ body.wfocus .pwrap{margin:0}
               {it ? <div className="trow">
                 <img className="th" src={it.src} alt="" style={{ height: k === "letterhead" ? 56 : 44, objectFit: k === "letterhead" ? "cover" : "contain" }} />
                 <label className="tick"><input type="checkbox" checked={isUsed(k)} onChange={(e) => useKept(k, e.target.checked)} />Use my {KEEP_NAME[k]}</label>
-                <div className="acts"><button type="button" className="bt ghost sm" aria-label={`Use another ${KEEP_NAME[k]} just now`} onClick={() => askTemp(k)}>Just once</button><a className="bt ghost sm" href={`/studio/scan/mine?kind=${k}`} aria-label={`Replace my saved ${KEEP_NAME[k]}`}>Replace</a>{readKeepers()[k] && <button type="button" className="bt ghost sm" aria-label={`Stop keeping my ${KEEP_NAME[k]}`} onClick={() => forget(k)}>Forget</button>}</div>
+                <div className="acts"><button type="button" className="bt ghost sm" aria-label={`Use another ${KEEP_NAME[k]} just now`} onClick={() => askTemp(k)}>Just once</button><button type="button" className="bt ghost sm" aria-label={`Choose another ${KEEP_NAME[k]}`} onClick={() => setShelfFor(k)}>Choose another</button><a className="bt ghost sm" href={`/studio/scan/mine?kind=${k}`} aria-label={`Replace my saved ${KEEP_NAME[k]}`}>Replace</a>{readKeepers()[k] && <button type="button" className="bt ghost sm" aria-label={`Stop keeping my ${KEEP_NAME[k]}`} onClick={() => forget(k)}>Forget</button>}</div>
                 {k === "letterhead" && header && header.name?.startsWith(SAVED) && <div className="ctl">{hdrOn && header && <><label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={header.every} onChange={(e) => setHeader({ ...header, every: e.target.checked })} />Repeat it on every page</label>
               <p className="muted" style={{ margin: 0 }}>Your text is kept inside the empty part of the letterhead. I found it for you. Change it if it is not right.</p>
               {([["top", "From the top", 20, 120], ["bottom", "From the bottom", 10, 90], ["left", "From the left", 10, 60], ["right", "From the right", 10, 60]] as [keyof NonNullable<Header>, string, number, number][]).map(([k, lab, lo, hi]) => <label key={k} style={{ margin: 0 }}>{lab} (mm): {Number(header[k] ?? 20)}<input type="range" aria-label={`Text ${lab.toLowerCase()}`} min={lo} max={hi} value={Number(header[k] ?? 20)} onChange={(e) => setHeader({ ...header, [k]: Number(e.target.value) })} /></label>)}
@@ -647,7 +659,7 @@ body.wfocus .pwrap{margin:0}
               </div>); })()}
               </div> : <div className="trow">
                 <span className="th none" aria-hidden="true">＋</span><span className="tick muted">No {KEEP_NAME[k]} saved yet</span>
-                <div className="acts"><a className="bt ghost sm" href={`/studio/scan/mine?kind=${k}`}>Scan one and save it</a><button type="button" className="bt ghost sm" aria-label={`Use another ${KEEP_NAME[k]} just now`} onClick={() => askTemp(k)}>Use one just now</button></div>
+                <div className="acts"><a className="bt ghost sm" href={`/studio/scan/mine?kind=${k}`}>Scan one and save it</a><button type="button" className="bt ghost sm" aria-label={`Use another ${KEEP_NAME[k]} just now`} onClick={() => askTemp(k)}>Use one just now</button><button type="button" className="bt ghost sm" aria-label={`Choose another ${KEEP_NAME[k]}`} onClick={() => setShelfFor(k)}>Choose from my shelf</button></div>
               </div>}
               {others.map((l) => <div key={l.id} className="trow">
                 <img className="th" src={l.src} alt="" style={{ height: 44, objectFit: "contain" }} />
@@ -785,6 +797,7 @@ body.wfocus .pwrap{margin:0}
         </div>
       </div>}
 
+      {shelfFor && <ShelfSheet kind={shelfFor} name={KEEP_NAME[shelfFor]} main={kept[shelfFor]} onOnce={(p) => void useShelf(shelfFor, p, true)} onMain={(p) => void useShelf(shelfFor, p, false)} onClose={() => setShelfFor(null)} />}
       {tblOpen && <div className="sheet" role="dialog" aria-modal="true" aria-label="Make a table" onClick={(e) => e.target === e.currentTarget && (setTblOpen(false), setTblEdit(null))}>
         <div className="sheet-in" style={{ maxWidth: "42rem" }}><h2 style={{ marginTop: 0 }}>{tblEdit ? "Change the table" : "Make a table"}</h2><TableBuilder key={tblEdit || "new"} mode="doc" initial={tblEdit ? (layers.find((l) => l.id === tblEdit)?.tdoc as import("../../../lib/tablepdf").TableDoc | undefined) : undefined} onUse={(d) => void putTable(d)} onCancel={() => { setTblOpen(false); setTblEdit(null); }} /></div></div>}
       {sg && <div className="sheet" role="dialog" aria-modal="true" aria-label="Suggested output">
