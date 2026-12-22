@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "./VoiceBar";
 import { useBackLayer } from "../lib/backlayer";
 import { useEffect, useRef, useState } from "react";
 import { LANGS, canDictate, startDictation, type Dictation } from "../lib/dictate";
@@ -70,11 +71,12 @@ export default function TemplateFlow({ tpl, lang, aiFinish, startAt = "how", onL
           <h3 style={{ margin: ".2rem 0 0" }}>{f.label}</h3><p className="muted" style={{ margin: 0 }}>{f.hint}</p>
           {wr && <p className="muted" style={{ margin: 0 }}>The finished part will appear here after I write it. You can still change it.</p>}
           <textarea aria-label={f.label} rows={f.long ? 6 : 2} value={vals[f.k] || ""} onChange={(e) => setVals({ ...vals, [f.k]: e.target.value })} style={{ margin: 0 }} />
-          {f.long && onWrite && !wr && <button type="button" className="bt ghost" onClick={() => { stopTalk(); setWr({ text: "", busy: false, err: "" }); }}>✨ Write this for me</button>}
+          {f.long && onWrite && !wr && <button type="button" className="bt ghost" onClick={() => { stopTalk(); setWr({ text: "", busy: false, err: "" }); }}>Write this for me</button>}
           {f.long && onWrite && wr && <div className="card" style={{ padding: ".6rem", display: "grid", gap: ".4rem" }}>
             <b>Tell me in your own words what you want to say</b><p className="muted" style={{ margin: 0 }}>For example: I want to leave work from the 8th to the 20th of October for my sister&apos;s wedding. I will be back after that.</p>
             <textarea aria-label="What you want to say" rows={4} value={wr.text} onChange={(e) => setWr({ ...wr, text: e.target.value })} style={{ margin: 0 }} />
             <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>{can && <button type="button" className={rTalk ? "bt" : "bt ghost"} onClick={speakRough}>{rTalk ? "■ Stop speaking" : "🎤 Speak it"}</button>}<button type="button" className="bt" disabled={wr.busy || !wr.text.trim()} onClick={writeIt}>{wr.busy ? "Writing… (up to 30 seconds)" : "Write it for me"}</button><button type="button" className="bt ghost" onClick={() => { wStop.current?.(); wStop.current = null; setWr(null); }}>Cancel</button></div>
+            <VoiceBar value="" onChange={() => {}} mic={false} />
             {wr.err && <p className="err" role="alert" style={{ margin: 0 }}>{wr.err}</p>}</div>}
           {sug && <div className="card" role="group" aria-label="Suggestion" style={{ padding: ".6rem", display: "grid", gap: ".4rem", borderLeft: "5px solid #0f6b56" }}>
             <b>Use this?</b><span style={{ fontSize: "1.05rem", overflowWrap: "anywhere" }}>“{sug.value}”</span><span className="muted" style={{ fontSize: ".85rem" }}>You wrote: {sug.raw}</span>
@@ -89,7 +91,7 @@ export default function TemplateFlow({ tpl, lang, aiFinish, startAt = "how", onL
         </div>}
         {step === "done" && <div style={{ display: "grid", gap: ".5rem", marginTop: ".6rem" }}>
           <h3 style={{ margin: 0 }}>That is everything</h3>
-          <button type="button" className="qs-item" onClick={() => onFinish(vals, "ai")} style={{ textAlign: "left" }}><span className="ico">✨</span><span style={{ flex: 1 }}><b>Write it properly for me</b><br /><span>The helper sets your details out as a finished document. Free</span></span></button>
+          <button type="button" className="qs-item" onClick={() => onFinish(vals, "ai")} style={{ textAlign: "left" }}><span className="ico"></span><span style={{ flex: 1 }}><b>Write it properly for me</b><br /><span>The helper sets your details out as a finished document. Free</span></span></button>
           <button type="button" className="qs-item" onClick={() => onFinish(vals, "build")} style={{ textAlign: "left" }}><span className="ico">📝</span><span style={{ flex: 1 }}><b>Put them in as I wrote them</b><br /><span>Each part under its own heading. You can edit after</span></span></button>
         </div>}
         {canDictate() && step === "how" && <p className="muted" style={{ margin: ".4rem 0 0", fontSize: ".85rem" }}>Voice language: {LANGS.find(([v]) => v === lang)?.[1] || lang} (change it in Insert)</p>}

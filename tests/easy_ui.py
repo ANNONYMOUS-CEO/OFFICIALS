@@ -28,8 +28,8 @@ with sync_playwright() as p:
         if dlg.get_by_role("group",name="Suggestion").count():
             ck("suggestion asks 'Use this?' (no AI wording)", dlg.get_by_text("Use this?").count()==1 and "AI" not in dlg.get_by_role("group",name="Suggestion").inner_text())
             dlg.get_by_role("button",name="✓ Accept").click()
-    ck("body question offers Write this for me", dlg.get_by_role("button",name="✨ Write this for me").count()==1)
-    dlg.get_by_role("button",name="✨ Write this for me").click(); dlg.get_by_label("What you want to say").fill("i want leave 8 to 20 october sister wedding")
+    ck("body question offers Write this for me", dlg.get_by_role("button",name="Write this for me").count()==1)
+    dlg.get_by_role("button",name="Write this for me").click(); dlg.get_by_label("What you want to say").fill("i want leave 8 to 20 october sister wedding")
     dlg.get_by_role("button",name="Write it for me").click(); pg.wait_for_timeout(600)
     ck("helper wrote the part into the box", "sister's wedding" in dlg.get_by_label("What do you want to say?").input_value())
     dlg.get_by_role("button",name="Next →").click()

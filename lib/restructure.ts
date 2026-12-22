@@ -22,7 +22,8 @@ export function markToHtml(t: string): string {
   }
   close(); return out;
 }
+import { getOutLang } from "./outlang";
 export async function restructure(text: string, kind: string, hint: string): Promise<{ text: string; left_today: number }> {
   if (typeof localStorage !== "undefined" && !localStorage.getItem("token")) throw new Error("Sign in first to use Restructure.");
-  return api("/docs/restructure", "POST", { text, kind, hint });
+  return api("/docs/restructure", "POST", { text, kind, hint, out_lang: getOutLang() });
 }

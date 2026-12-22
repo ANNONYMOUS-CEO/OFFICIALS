@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "./VoiceBar";
 import { useEffect, useState } from "react";
 import { GROUPS, TEMPLATES, customTpl, type Section, type Tpl } from "../lib/doctemplates";
 import { deleteMine, listMine, planFor, saveMine, type MyTpl } from "../lib/mytemplates";
@@ -26,6 +27,7 @@ export default function DocLibrary({ hasDraft, onBlank, onContinue, onBack, onPi
   const newTemplate = () => { setName(""); setSecs([{ label: "", hint: "" }]); setFromGuide(false); setErr(""); setOk(""); setView("build"); };
   const editMine = (t: MyTpl) => { setName(t.name); setSecs(t.sections.map((s) => ({ ...s }))); setFromGuide(false); setErr(""); setOk(""); setView("build"); };
   async function suggest(text: string) {
+    if (busy) return;
     setErr(""); setBusy("Asking the guide what this document needs…");
     try { const p = await planFor(text); setName(p.title); setSecs(p.sections); setFromGuide(true); setView("build"); } catch (e) { setErr((e as Error).message || "The guide could not help just now"); } finally { setBusy(""); }
   }
@@ -54,7 +56,7 @@ export default function DocLibrary({ hasDraft, onBlank, onContinue, onBack, onPi
           {mine.map((t) => <div key={t.id} style={{ display: "flex", gap: ".4rem", alignItems: "stretch" }}><div style={{ flex: 1, display: "flex" }}><Row ico="⭐" title={t.name} sub={`${t.sections.length} section${t.sections.length === 1 ? "" : "s"} · mine`} onClick={() => onPick(customTpl(t.name, t.sections), true)} /></div>
             <button type="button" className="bt ghost sm" aria-label={`Edit ${t.name}`} onClick={() => editMine(t)}>✎</button><button type="button" className="bt ghost sm" aria-label={`Delete ${t.name}`} onClick={() => remove(t)}>🗑</button></div>)}
           <Row ico="＋" title="Create your own template" sub="Name it and add its sections one by one. It stays in this list" onClick={newTemplate} />
-          <Row ico="✨" title="Ask for a guide" sub="Tell us what you want to write. We list what it needs and ask you for the details" onClick={() => { setErr(""); setWant(""); setView("askguide"); }} />
+          <Row ico="🧭" title="Ask for a guide" sub="Tell us what you want to write. We list what it needs and ask you for the details" onClick={() => { setErr(""); setWant(""); setView("askguide"); }} />
         </div>
       </>}
 
@@ -63,8 +65,9 @@ export default function DocLibrary({ hasDraft, onBlank, onContinue, onBack, onPi
         <h1 style={{ margin: 0 }}>Ask for a guide</h1>
         <p className="muted" style={{ margin: 0 }}>What do you want to write? For example: a quit notice, a recommendation letter, a school fees reminder, a sales agreement.</p>
         <textarea aria-label="What do you want to write?" rows={3} value={want} maxLength={300} onChange={(e) => setWant(e.target.value)} placeholder="I want to write a quit notice to my tenant" />
+        <VoiceBar value={want} onChange={(v) => setWant(v.slice(0, 300))} label="what I want to write" />
         {err && <p className="err" role="alert">{err}</p>}{busy && <p role="status">{busy}</p>}
-        <button type="button" className="bt" disabled={want.trim().length < 3 || !!busy} onClick={() => suggest(want)}>✨ Show me what it needs</button>
+        <button type="button" className="bt" onClick={() => (want.trim().length < 3 ? setErr("Say or type what you want to write first. A few words is enough.") : suggest(want))} aria-disabled={!!busy}>Show me what it needs</button>
       </div>}
 
       {view === "build" && <div style={{ display: "grid", gap: ".6rem" }}>
@@ -72,6 +75,7 @@ export default function DocLibrary({ hasDraft, onBlank, onContinue, onBack, onPi
         <h1 style={{ margin: 0 }}>{fromGuide ? "What this document needs" : "Your template"}</h1>
         <p className="muted" style={{ margin: 0 }}>{fromGuide ? "Change anything: rename a section, delete the ones you do not want, add your own. Then I will ask you for each detail." : "Give it a name and list its sections in order: section 1, section 2, and so on."}</p>
         <label>Name of the document<input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="For example: Site visit report" /></label>
+        <VoiceBar value={name} onChange={(v) => setName(v.slice(0, 60))} showResult={false} label="the name of the document" />
         {secs.map((s, i) => <div key={i} className="card" style={{ padding: ".6rem", display: "grid", gap: ".35rem" }}>
           <div style={{ display: "flex", gap: ".3rem", alignItems: "center" }}><b style={{ minWidth: 22 }}>{i + 1}</b><input aria-label={`Section ${i + 1} name`} value={s.label} maxLength={80} placeholder="Name of this section or detail" onChange={(e) => setSec(i, { label: e.target.value })} style={{ margin: 0, flex: 1 }} />
             <button type="button" className="bt ghost sm" aria-label={`Move section ${i + 1} up`} onClick={() => move(i, -1)} disabled={i === 0}>↑</button><button type="button" className="bt ghost sm" aria-label={`Move section ${i + 1} down`} onClick={() => move(i, 1)} disabled={i === secs.length - 1}>↓</button>
@@ -80,12 +84,12 @@ export default function DocLibrary({ hasDraft, onBlank, onContinue, onBack, onPi
           <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={!!s.long} onChange={(e) => setSec(i, { long: e.target.checked })} />A long answer (a paragraph)</label>
         </div>)}
         <button type="button" className="bt ghost" onClick={() => setSecs((l) => [...l, { label: "", hint: "" }])}>＋ Add a section</button>
-        {!fromGuide && <button type="button" className="bt ghost" disabled={name.trim().length < 3 || !!busy} onClick={() => suggest(name)}>✨ Suggest the sections for “{name.trim() || "my document"}”</button>}
+        {!fromGuide && <button type="button" className="bt ghost" onClick={() => (name.trim().length < 3 ? setErr("Type or say the name of the document first, then I can suggest its sections.") : suggest(name))} aria-disabled={!!busy}>Suggest the sections for “{name.trim() || "my document"}”</button>}
         {err && <p className="err" role="alert">{err}</p>}{busy && <p role="status">{busy}</p>}
         <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}>
-          <button type="button" className="bt" disabled={!name.trim() || !clean().length || !!busy} onClick={() => save(true)}>Save and use it now</button>
-          <button type="button" className="bt ghost" disabled={!name.trim() || !clean().length || !!busy} onClick={() => save(false)}>Save for later</button>
-          <button type="button" className="bt ghost" disabled={!name.trim() || !clean().length} onClick={() => onPick(customTpl(name.trim(), clean()), true)}>Use without saving</button>
+          <button type="button" className="bt" onClick={() => (!name.trim() || !clean().length ? setErr("Give the document a name and at least one section first.") : save(true))}>Save and use it now</button>
+          <button type="button" className="bt ghost" onClick={() => (!name.trim() || !clean().length ? setErr("Give the document a name and at least one section first.") : save(false))}>Save for later</button>
+          <button type="button" className="bt ghost" onClick={() => (!name.trim() || !clean().length ? setErr("Give the document a name and at least one section first.") : onPick(customTpl(name.trim(), clean()), true))}>Use without saving</button>
         </div>
       </div>}
     </div>

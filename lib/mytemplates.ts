@@ -1,3 +1,4 @@
+import { getOutLang } from "./outlang";
 import { api } from "./api";
 import type { Section } from "./doctemplates";
 export type MyTpl = { id: string; name: string; sections: Section[] };
@@ -22,5 +23,5 @@ export async function deleteMine(id: string): Promise<void> {
 }
 export async function planFor(want: string): Promise<{ title: string; sections: Section[] }> {
   if (!signedIn()) throw new Error("Sign in first to ask for a guide. It is free.");
-  return api("/docs/plan", "POST", { want });
+  return api("/docs/plan", "POST", { want, out_lang: getOutLang() });
 }

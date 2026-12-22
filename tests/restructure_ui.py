@@ -25,10 +25,10 @@ with sync_playwright() as p:
     # not signed in
     pg.get_by_role("button",name="Restructure").first.click(); ck("sheet shows my own words", pg.get_by_text("sister wedding").count()>=1)
     pg.get_by_label("Who is it for?").fill("my MD"); pg.get_by_label("What is it?").select_option("letter")
-    pg.get_by_role("dialog",name="Restructure").get_by_role("button",name="✨ Restructure").click(); pg.wait_for_selector("[role=alert]:has-text('Sign in')",timeout=5000); ck("asks to sign in when not signed in", True)
+    pg.get_by_role("dialog",name="Restructure").get_by_role("button",name="Restructure").click(); pg.wait_for_selector("[role=alert]:has-text('Sign in')",timeout=5000); ck("asks to sign in when not signed in", True)
     pg.evaluate("localStorage.setItem('token','t')")
-    MODE["m"]="off"; pg.get_by_role("dialog",name="Restructure").get_by_role("button",name="✨ Restructure").click(); pg.wait_for_selector("[role=alert]:has-text('not switched on')",timeout=5000); ck("shows the server's polite message when the helper is off", True)
-    MODE["m"]="ok"; pg.get_by_role("dialog",name="Restructure").get_by_role("button",name="✨ Restructure").click(); pg.wait_for_selector(".sheet",state="detached",timeout=10000)
+    MODE["m"]="off"; pg.get_by_role("dialog",name="Restructure").get_by_role("button",name="Restructure").click(); pg.wait_for_selector("[role=alert]:has-text('not switched on')",timeout=5000); ck("shows the server's polite message when the helper is off", True)
+    MODE["m"]="ok"; pg.get_by_role("dialog",name="Restructure").get_by_role("button",name="Restructure").click(); pg.wait_for_selector(".sheet",state="detached",timeout=10000)
     t=body.inner_text(); ck("page now has the structured letter", "Dear Sir/Madam" in t and "REQUEST FOR LEAVE" in t and "Yours faithfully" in t and "[Your name]" in t)
     ck("request carried my words, kind and who it is for", SENT[-1]["kind"]=="letter" and SENT[-1]["hint"]=="my MD" and "sister wedding" in SENT[-1]["text"])
     ck("marks became real formatting (right-aligned, bold-underlined subject, bullets)", pg.evaluate("[...document.querySelectorAll('.paper .body div')].filter(d=>getComputedStyle(d).textAlign==='right').length")>=2 and pg.locator(".paper .body b u").count()==1 and pg.locator(".paper .body li").count()==2)
@@ -41,12 +41,12 @@ with sync_playwright() as p:
     pg.evaluate("""()=>{const b=document.querySelector('.paper .body');b.innerHTML='<div>Keep this line exactly</div><div>rough words to fix</div>'}""")
     pg.evaluate("""()=>{const b=document.querySelector('.paper .body');const d=b.children[1];const r=document.createRange();r.selectNodeContents(d);const s=getSelection();s.removeAllRanges();s.addRange(r)}"""); pg.wait_for_timeout(400)
     pg.get_by_role("button",name="Restructure").first.click(); ck("highlighted words are what gets used", pg.get_by_text("Using the words you highlighted").count()==1)
-    pg.get_by_role("dialog",name="Restructure").get_by_role("button",name="✨ Restructure").click(); pg.wait_for_selector(".sheet",state="detached",timeout=10000); t=body.inner_text()
+    pg.get_by_role("dialog",name="Restructure").get_by_role("button",name="Restructure").click(); pg.wait_for_selector(".sheet",state="detached",timeout=10000); t=body.inner_text()
     ck("only the highlighted part was replaced", "Keep this line exactly" in t and "rough words to fix" not in t and "Dear Sir/Madam" in t)
     # signature picture kept
     pg.evaluate("""()=>{const b=document.querySelector('.paper .body');b.innerHTML='<div>rough text here ok</div><div><img data-kind="signature" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABh6FO1AAAAABJRU5ErkJggg==" style="width:100px"></div>'}"""); pg.wait_for_timeout(300)
     pg.evaluate("getSelection().removeAllRanges()"); pg.locator(".paper .body").click(position={"x":5,"y":5}); pg.evaluate("getSelection().removeAllRanges()")
-    pg.get_by_role("button",name="Restructure").first.click(); pg.get_by_role("dialog",name="Restructure").get_by_role("button",name="✨ Restructure").click(); pg.wait_for_selector(".sheet",state="detached",timeout=10000)
+    pg.get_by_role("button",name="Restructure").first.click(); pg.get_by_role("dialog",name="Restructure").get_by_role("button",name="Restructure").click(); pg.wait_for_selector(".sheet",state="detached",timeout=10000)
     ck("an inserted signature picture is kept", pg.locator(".paper .body img[data-kind=signature]").count()==1 and "Dear Sir/Madam" in body.inner_text())
     # --- closings on every template
     def tpl(label, answers):

@@ -21,6 +21,7 @@ import { KINDS, markToHtml, restructure } from "../../../lib/restructure";
 import DocLibrary from "../../../components/DocLibrary";
 import { addShelf } from "../../../lib/shelf";
 import { useBackLayer } from "../../../lib/backlayer";
+import VoiceBar from "../../../components/VoiceBar";
 import ShelfSheet from "../../../components/ShelfSheet";
 import TemplateFlow from "../../../components/TemplateFlow";
 import OutputSheet, { type OutItem } from "../../../components/OutputSheet";
@@ -353,7 +354,7 @@ export default function Write() {
   const fill = (t: Tpl, v: Record<string, string>) => t.build({ ...Object.fromEntries(t.fields.map((f) => [f.k, ""])), ...v });
   function flowLayout() { if (!flow) return; insertHtml(fill(flow.tpl, {})); setFlow(null); }
   async function flowWrite(part: string, rough: string, doc: string): Promise<string> {
-    const r = await restructure(rough, "other", `This is one part, "${part}", of a ${doc}. Write only this part, in clear polite English, in the first person where it fits. Use only the facts given. Do not add dates, names or facts that are not given. Do not add a greeting or a sign-off.`);
+    const r = await restructure(rough, "other", `This is one part, "${part}", of a ${doc}. Write only this part, in clear, polite words, in the first person where it fits. Use only the facts given. Do not add dates, names or facts that are not given. Do not add a greeting or a sign-off.`);
     return r.text.trim();
   }
   async function flowFinish(v: Record<string, string>, how: "build" | "ai") {
@@ -591,7 +592,7 @@ body.wfocus .pwrap{margin:0}
           <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={speak} style={{ margin: 0 }}>■ Stop</button></>)}
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { setIns("home"); setSheet(true); }} style={{ margin: 0 }}>＋ Insert</button>
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setView("choose"); }} style={{ margin: 0 }}>▤ Templates</button>
-        <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={openRestructure} style={{ margin: 0 }}>✨ Restructure</button>
+        <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={openRestructure} style={{ margin: 0 }}>Restructure</button>
         <button type="button" className="bt ghost sm" aria-label="Add a table" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setTblEdit(null); setTblOpen(true); }} style={{ margin: 0 }}>▦ Table</button>
         <button type="button" className="bt ghost sm" aria-label="Write with a pen on the page" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); void openPreview(true); }} style={{ margin: 0, minWidth: 40 }}>✍</button>
         <button type="button" className="bt ghost sm" aria-label="Focus on the page" onMouseDown={(e) => e.preventDefault()} onClick={() => setFocusOn(true)} style={{ margin: "0 0 0 auto" }}>⛶ Focus</button>
@@ -827,8 +828,9 @@ body.wfocus .pwrap{margin:0}
           {rs.text.trim().length < 3 ? <p className="muted" role="status">Type a few words on the page first, for example: I want to write to my MD to go for my sister&apos;s wedding.</p> : <p className="muted" style={{ margin: 0, whiteSpace: "pre-wrap", maxHeight: 90, overflow: "auto", border: "1px solid var(--line,#d6dfdb)", borderRadius: 8, padding: ".4rem" }}>{rs.text.slice(0, 400)}{rs.text.length > 400 ? "…" : ""}</p>}
           <label>What is it?<select value={rs.kind} onChange={(e) => setRs({ ...rs, kind: e.target.value })}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <label>Who is it for? (optional)<input value={rs.hint} maxLength={300} placeholder="For example: my MD, the school principal, my landlord" onChange={(e) => setRs({ ...rs, hint: e.target.value })} /></label>
+          <VoiceBar value="" onChange={() => {}} mic={false} />
           {rs.err && <p className="err" role="alert">{rs.err}</p>}
-          <button type="button" className="bt" disabled={rs.busy || rs.text.trim().length < 3} onClick={runRestructure}>{rs.busy ? "Restructuring… this can take a few seconds" : "✨ Restructure"}</button>
+          <button type="button" className="bt" disabled={rs.busy || rs.text.trim().length < 3} onClick={runRestructure}>{rs.busy ? "Restructuring… this can take a few seconds" : "Restructure"}</button>
         </div>
       </div>}
 
