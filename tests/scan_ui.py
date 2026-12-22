@@ -38,7 +38,8 @@ with sync_playwright() as p:
     ck("left margin clears the blue side bar", pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.paper .body')).paddingLeft)/3.78")>=20)
     pg.set_input_files('input[aria-label="Choose a picture to use just now"]',"/tmp/sig_photo2.png") if False else None
     pan.get_by_role("button",name="Use another signature just now").click() if False else None
-    with pg.expect_file_chooser() as fc: pan.get_by_role("button",name="Use another signature just now").click()
+    pan.get_by_role("button",name="Choose another signature").click()
+    with pg.expect_file_chooser() as fc: pg.get_by_role("dialog",name="Choose another signature").get_by_role("button",name="From my phone").click()
     fc.value.set_files("/tmp/sig_photo.png"); pg.wait_for_selector("text=for this document only",timeout=20000)
     ck("temporary signature used on the page", pg.locator(".paper .lay").count()==1)
     ck("temporary one cannot be saved for good", pg.get_by_role("button",name=re.compile("Save signature Temporary")).count()==0)

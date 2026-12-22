@@ -23,7 +23,7 @@ export default function ShelfSheet({ kind, name, main, onOnce, onMain, onClose }
   async function saveIt(p: Pic, lab: string) { const it = await addShelf(kind, lab, p.src, p.w, p.h); if (toCloud && online) { try { await shelfToCloud(it); } catch (e) { setErr((e as Error).message || "Could not copy it to your cloud."); } } await load(); return it; }
   async function fromPhone(f: File | undefined) {
     if (!f) return; setErr(""); setMsg(""); setBusy("Cleaning the picture…");
-    try { const p = await clean(f); if (label.trim()) { await saveIt(p, label); setMsg(`Saved on the shelf as “${label.trim()}”.`); setLabel(""); } else onOnce(p); }
+    try { const p = await clean(f); if (label.trim()) { await saveIt(p, label); setMsg(`Saved on the shelf as “${label.trim()}”.`); setLabel(""); } else { onOnce(p); onClose(); } }
     catch (e) { setErr((e as Error).message || "Could not use that picture"); } finally { setBusy(""); if (file.current) file.current.value = ""; }
   }
   async function shelveMain() { if (!main) return; setErr(""); try { await saveIt(main, label || "My main one"); setMsg(`My main ${name} is on the shelf${label.trim() ? ` as “${label.trim()}”` : ""}.`); setLabel(""); } catch (e) { setErr((e as Error).message); } }
@@ -33,7 +33,7 @@ export default function ShelfSheet({ kind, name, main, onOnce, onMain, onClose }
     <div className="sheet-in" style={{ maxWidth: "42rem", display: "grid", gap: ".6rem" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h2 style={{ margin: 0 }}>Choose another {name}</h2><button type="button" className="bt ghost sm" onClick={onClose} aria-label="Close">✕</button></div>
       {err && <p className="err" role="alert">{err}</p>}{busy && <p className="muted" role="status">{busy}</p>}{msg && <p className="muted" role="status">{msg}</p>}
-      <h3 style={{ margin: 0, fontSize: "1rem" }}>On this phone</h3>
+      <h3 style={{ margin: 0, fontSize: "1rem" }}>In the app (saved on this phone)</h3>
       {items.length === 0 && <p className="muted" style={{ margin: 0 }}>Nothing on the shelf yet. Add one below, or put my main one on the shelf.</p>}
       {items.map((it) => <div key={it.id} className="card" style={{ padding: ".5rem", display: "grid", gap: ".35rem" }}>
         <div style={{ display: "flex", gap: ".6rem", alignItems: "center" }}><img src={it.src} alt="" style={{ height: kind === "letterhead" ? 56 : 44, maxWidth: 110, objectFit: kind === "letterhead" ? "cover" : "contain", background: "#fff", borderRadius: 6 }} /><b style={{ overflowWrap: "anywhere" }}>{it.label}</b></div>
@@ -46,7 +46,7 @@ export default function ShelfSheet({ kind, name, main, onOnce, onMain, onClose }
       <label style={{ margin: 0 }}>Whose is it? (a customer or a name, optional)<input aria-label="Name for this one" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="For example: Mr Okoro" /></label>
       {online && <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={toCloud} onChange={(e) => setToCloud(e.target.checked)} />Keep a copy in my cloud too</label>}
       <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
-        <button type="button" className="bt" onClick={() => file.current?.click()}>📱 From my phone</button>
+        <button type="button" className="bt" onClick={() => file.current?.click()}>📱 From my phone files or gallery</button>
         <a className="bt ghost" href={`/studio/scan/mine?kind=${kind}`}>🎨 From the Studio</a>
         {main && <button type="button" className="bt ghost" onClick={() => void shelveMain()}>Put my main one on the shelf</button>}
       </div>

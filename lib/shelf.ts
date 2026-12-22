@@ -9,6 +9,7 @@ export async function addShelf(kind: string, label: string, src: string, w?: num
   const it: ShelfItem = { id: uid(), kind, label: (label.replace(/\s+/g, " ").trim() || "No name").slice(0, 40), src, w, h, created: Date.now() };
   await idbPut("shelf", it); return it;
 }
+export async function listAllShelf(): Promise<ShelfItem[]> { try { return (await idbAll<ShelfItem>("shelf")).filter((x) => x.label !== "Earlier main one").sort((a, b) => b.created - a.created); } catch { return []; } }
 export const deleteShelf = (id: string) => idbDel("shelf", id);
 /** Copies a shelf picture to the person's cloud (stored as a small clip, so it counts in the same free space). */
 export async function shelfToCloud(it: ShelfItem) { return api(`/cloud/files/clip/${it.id}`, "PUT", { name: `${it.kind}: ${it.label}`, data: JSON.stringify(it) }); }

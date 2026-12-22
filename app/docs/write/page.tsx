@@ -22,6 +22,7 @@ import DocLibrary from "../../../components/DocLibrary";
 import { addShelf } from "../../../lib/shelf";
 import { useBackLayer } from "../../../lib/backlayer";
 import VoiceBar from "../../../components/VoiceBar";
+import PeopleSheet from "../../../components/PeopleSheet";
 import ShelfSheet from "../../../components/ShelfSheet";
 import TemplateFlow from "../../../components/TemplateFlow";
 import OutputSheet, { type OutItem } from "../../../components/OutputSheet";
@@ -238,6 +239,18 @@ export default function Write() {
       const ex = layerOf(k); if (ex) setLayers((a) => a.filter((l) => l.id !== ex.id));
       const l = await addLayer(layerKindOf(k), p.src, `${once ? "Temporary" : SAVED} ${KEEP_NAME[k]}`); tick(l.id, true); if (once) setKeptMsg(`Using this ${KEEP_NAME[k]} for this document only. It is not saved as my main one.`);
     } catch (e) { setErr((e as Error).message || "Could not use that one"); }
+  }
+  const [ppl, setPpl] = useState(false); const [rowShut, setRowShut] = useState<Record<string, boolean>>({});
+  function peopleNow(): { kind: string; src: string; w?: number; h?: number }[] {
+    const out: { kind: string; src: string; w?: number; h?: number }[] = [];
+    if (hdrOn && header) out.push({ kind: "letterhead", src: header.src, w: header.w, h: header.h });
+    for (const l of layers) if (l.on && (l.kind === "logo" || l.kind === "signature" || l.kind === "stamp") && !out.some((o) => o.kind === l.kind)) out.push({ kind: l.kind, src: l.orig || l.src, w: l.nw, h: l.nh });
+    if (!out.length) for (const k of Object.keys(kept)) out.push({ kind: k, src: kept[k].src, w: kept[k].w, h: kept[k].h });
+    return out;
+  }
+  async function applyPeople(items: { kind: string; src: string; w?: number; h?: number }[]) {
+    for (const it of items) await useShelf(it.kind, it, true);
+    if (prev) { setPrev(false); setTimeout(() => void openPreview(), 60); }
   }
   function askTemp(k: KeepKind) { tempKind.current = k; tempFile.current?.click(); }
   async function useTemp(f: File | undefined) {
@@ -572,7 +585,7 @@ body.wfocus .pwrap{margin:0}
 .mv{position:absolute;border:1.5px dashed var(--seal);background:rgba(255,255,255,.92);padding:.55rem;min-width:60px;overflow:visible;z-index:3;cursor:move}.mv>div:not(.mvh){cursor:text}
 .mv .mvh{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center;font-size:.8rem;color:#0b4a3a;user-select:none;margin-bottom:.25rem;font-family:Arial,sans-serif;line-height:1}.mvh .mvd{cursor:grab;touch-action:none;padding:.5rem .55rem;border:1px dashed #0f6b56;border-radius:8px;background:#e6f3ee}.mvh.mvg{position:absolute;right:-10px;bottom:-10px;width:22px;height:22px;margin:0;padding:0;border-radius:50%;background:var(--seal,#0f6b56);border:2px solid #fff;touch-action:none;cursor:nwse-resize;display:block}.mvh button{min-width:36px;min-height:36px;border:1px solid #0f6b56;background:#fff;color:#0b4a3a;border-radius:8px;font-size:.85rem;padding:0 .45rem}.mvh button[data-act=del]{border-color:#b3261e;color:#b3261e}.wbubble{position:fixed;z-index:95;display:flex;gap:.3rem;background:#fff;border:1px solid #d6dfdb;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:.3rem}.wbubble button{min-height:40px;padding:0 .7rem;border:1px solid #0f6b56;background:#fff;color:#0b4a3a;border-radius:8px;font-size:.9rem}.wbubble button.del{border-color:#b3261e;color:#b3261e}
 .mv img{touch-action:none;cursor:grab;display:block}.ph{display:inline}
-.wstick{position:sticky;top:0;z-index:20;background:var(--paper,#fff);border-bottom:1px solid #d6dfdb}.pgfold{display:flex;gap:.4rem;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid rgba(128,150,140,.3);padding:.25rem .2rem;font-weight:700;font-size:.95rem;color:inherit;min-height:36px}.things .foldhead{display:flex;gap:.4rem;align-items:center;width:100%;text-align:left;background:none;border:0;padding:.3rem 0;font-weight:700;font-size:1rem;color:inherit;min-height:40px}.trow{display:grid;grid-template-columns:48px minmax(0,1fr);gap:.3rem .6rem;align-items:center;padding:.5rem 0;border-top:1px solid rgba(128,150,140,.3)}.trow .th{width:48px;object-fit:contain;background:#f3f6f4;border-radius:6px}.trow .th.none{display:flex;align-items:center;justify-content:center;height:44px;color:#6d7f77}.trow .tick{display:flex;gap:.5rem;align-items:center;margin:0;min-width:0;line-height:1.25;overflow-wrap:anywhere}.trow .tick input{width:22px;height:22px;flex:0 0 22px}.trow .acts{grid-column:1/-1;display:flex;gap:.35rem;flex-wrap:wrap}.trow .acts .bt{margin:0;min-height:36px;padding:.25rem .7rem}.trow .ctl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;padding:.4rem;border-radius:8px;background:rgba(128,150,140,.12)}.trow .ctl label{display:flex;gap:.3rem;align-items:center;margin:0}.trow .ctl input[type=range]{width:100%}.trow .ctl p{margin:0;width:100%}.wbar{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;padding:.35rem 0}.wbar .bt{min-height:40px}.wtray{overflow-y:auto;overflow-x:hidden;transition:max-height .25s ease,opacity .2s ease}.wtool{padding:.1rem 0 .35rem;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}.wtool .bt{min-width:40px;min-height:40px;padding:.2rem .55rem}.wtool select{min-height:40px;max-width:46vw}.wsep{display:none}
+[data-shut="1"] .ctl,[data-shut="1"] .trow ~ .trow{display:none}.wstick{position:sticky;top:0;z-index:20;background:var(--paper,#fff);border-bottom:1px solid #d6dfdb}.pgfold{display:flex;gap:.4rem;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid rgba(128,150,140,.3);padding:.25rem .2rem;font-weight:700;font-size:.95rem;color:inherit;min-height:36px}.things .foldhead{display:flex;gap:.4rem;align-items:center;width:100%;text-align:left;background:none;border:0;padding:.3rem 0;font-weight:700;font-size:1rem;color:inherit;min-height:40px}.trow{display:grid;grid-template-columns:48px minmax(0,1fr);gap:.3rem .6rem;align-items:center;padding:.5rem 0;border-top:1px solid rgba(128,150,140,.3)}.trow .th{width:48px;object-fit:contain;background:#f3f6f4;border-radius:6px}.trow .th.none{display:flex;align-items:center;justify-content:center;height:44px;color:#6d7f77}.trow .tick{display:flex;gap:.5rem;align-items:center;margin:0;min-width:0;line-height:1.25;overflow-wrap:anywhere}.trow .tick input{width:22px;height:22px;flex:0 0 22px}.trow .acts{grid-column:1/-1;display:flex;gap:.35rem;flex-wrap:wrap}.trow .acts .bt{margin:0;min-height:36px;padding:.25rem .7rem}.trow .ctl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;padding:.4rem;border-radius:8px;background:rgba(128,150,140,.12)}.trow .ctl label{display:flex;gap:.3rem;align-items:center;margin:0}.trow .ctl input[type=range]{width:100%}.trow .ctl p{margin:0;width:100%}.wbar{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;padding:.35rem 0}.wbar .bt{min-height:40px}.wtray{overflow-y:auto;overflow-x:hidden;transition:max-height .25s ease,opacity .2s ease}.wtool{padding:.1rem 0 .35rem;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}.wtool .bt{min-width:40px;min-height:40px;padding:.2rem .55rem}.wtool select{min-height:40px;max-width:46vw}.wsep{display:none}
 .wmenu{position:fixed;z-index:90;background:#fff;border:1px solid #d6dfdb;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:.3rem;display:grid;min-width:190px}
 .wmenu button{background:none;border:0;text-align:left;padding:.55rem .7rem;border-radius:8px;font-size:.95rem}.wmenu button:hover{background:var(--seal-soft)}
 .pgl{position:absolute;right:0;font-size:.65rem;color:#a07a1f;pointer-events:none;border-top:2px solid rgba(201,154,46,.8);padding:1px 4px 0 6px;background:rgba(255,255,255,.85);border-radius:0 0 0 6px}`}</style>
@@ -644,13 +657,17 @@ body.wfocus .pwrap{margin:0}
         <div className="lay-panel card things" style={{ padding: ".5rem .6rem", margin: ".4rem 0" }} aria-label="My saved items">
           <button type="button" className="foldhead" aria-expanded={thingsOpen} aria-label={thingsOpen ? "Fold away my logo, letterhead, signature and stamp" : "Open my logo, letterhead, signature and stamp"} onClick={() => { const v = !thingsOpen; setThingsOpen(v); try { localStorage.setItem("officials_things_open", v ? "1" : "0"); } catch { /* fine */ } }}><span aria-hidden="true">{thingsOpen ? "▾" : "▸"}</span> My letterhead, logo, signature and stamp</button>
           {thingsOpen && <>
+          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
+            <button type="button" className="bt sm" aria-label="My people" onClick={() => setPpl(true)} style={{ margin: 0 }}>👤 My people</button>
+            <button type="button" className="bt ghost sm" aria-label="Fold all the settings" onClick={() => setRowShut(Object.fromEntries(kinds.map((k) => [k, true])))} style={{ margin: 0 }}>▾ Fold all</button>
+            <button type="button" className="bt ghost sm" aria-label="Open all the settings" onClick={() => setRowShut({})} style={{ margin: 0 }}>▸ Open all</button></div>
           {kinds.map((k) => { const it = kept[k]; const lay = k === "letterhead" ? null : layerOf(k);
             const others = k === "letterhead" || layerKindOf(k) === "item" ? [] : layers.filter((l) => l.kind === k && !l.name.startsWith(SAVED));
-            return <div key={k} style={{ display: "contents" }}>
+            return <div key={k} style={{ display: "contents" }} data-shut={rowShut[k] ? "1" : "0"}>
               {it ? <div className="trow">
                 <img className="th" src={it.src} alt="" style={{ height: k === "letterhead" ? 56 : 44, objectFit: k === "letterhead" ? "cover" : "contain" }} />
                 <label className="tick"><input type="checkbox" checked={isUsed(k)} onChange={(e) => useKept(k, e.target.checked)} />Use my {KEEP_NAME[k]}</label>
-                <div className="acts"><button type="button" className="bt ghost sm" aria-label={`Use another ${KEEP_NAME[k]} just now`} onClick={() => askTemp(k)}>Just once</button><button type="button" className="bt ghost sm" aria-label={`Choose another ${KEEP_NAME[k]}`} onClick={() => setShelfFor(k)}>Choose another</button><a className="bt ghost sm" href={`/studio/scan/mine?kind=${k}`} aria-label={`Replace my saved ${KEEP_NAME[k]}`}>Replace</a>{readKeepers()[k] && <button type="button" className="bt ghost sm" aria-label={`Stop keeping my ${KEEP_NAME[k]}`} onClick={() => forget(k)}>Forget</button>}</div>
+                <div className="acts"><button type="button" className="bt ghost sm" aria-label={`Choose another ${KEEP_NAME[k]}`} onClick={() => setShelfFor(k)}>Choose another</button><button type="button" className="bt ghost sm" aria-expanded={!rowShut[k]} aria-label={rowShut[k] ? `Open the ${KEEP_NAME[k]} settings` : `Fold away the ${KEEP_NAME[k]} settings`} onClick={() => setRowShut((r) => ({ ...r, [k]: !r[k] }))}>{rowShut[k] ? "▸" : "▾"}</button><a className="bt ghost sm" href={`/studio/scan/mine?kind=${k}`} aria-label={`Replace my saved ${KEEP_NAME[k]}`}>Replace</a>{readKeepers()[k] && <button type="button" className="bt ghost sm" aria-label={`Stop keeping my ${KEEP_NAME[k]}`} onClick={() => forget(k)}>Forget</button>}</div>
                 {k === "letterhead" && header && header.name?.startsWith(SAVED) && <div className="ctl">{hdrOn && header && <><label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={header.every} onChange={(e) => setHeader({ ...header, every: e.target.checked })} />Repeat it on every page</label>
               <p className="muted" style={{ margin: 0 }}>Your text is kept inside the empty part of the letterhead. I found it for you. Change it if it is not right.</p>
               {([["top", "From the top", 20, 120], ["bottom", "From the bottom", 10, 90], ["left", "From the left", 10, 60], ["right", "From the right", 10, 60]] as [keyof NonNullable<Header>, string, number, number][]).map(([k, lab, lo, hi]) => <label key={k} style={{ margin: 0 }}>{lab} (mm): {Number(header[k] ?? 20)}<input type="range" aria-label={`Text ${lab.toLowerCase()}`} min={lo} max={hi} value={Number(header[k] ?? 20)} onChange={(e) => setHeader({ ...header, [k]: Number(e.target.value) })} /></label>)}
@@ -667,7 +684,7 @@ body.wfocus .pwrap{margin:0}
               </div>); })()}
               </div> : <div className="trow">
                 <span className="th none" aria-hidden="true">＋</span><span className="tick muted">No {KEEP_NAME[k]} saved yet</span>
-                <div className="acts"><a className="bt ghost sm" href={`/studio/scan/mine?kind=${k}`}>Scan one and save it</a><button type="button" className="bt ghost sm" aria-label={`Use another ${KEEP_NAME[k]} just now`} onClick={() => askTemp(k)}>Use one just now</button><button type="button" className="bt ghost sm" aria-label={`Choose another ${KEEP_NAME[k]}`} onClick={() => setShelfFor(k)}>Choose from my shelf</button></div>
+                <div className="acts"><a className="bt ghost sm" href={`/studio/scan/mine?kind=${k}`}>Scan one and save it</a><button type="button" className="bt ghost sm" aria-label={`Choose another ${KEEP_NAME[k]}`} onClick={() => setShelfFor(k)}>Choose from my shelf</button></div>
               </div>}
               {others.map((l) => <div key={l.id} className="trow">
                 <img className="th" src={l.src} alt="" style={{ height: 44, objectFit: "contain" }} />
@@ -805,6 +822,7 @@ body.wfocus .pwrap{margin:0}
         </div>
       </div>}
 
+      {ppl && <PeopleSheet current={peopleNow()} onApply={(a) => void applyPeople(a)} onClose={() => setPpl(false)} />}
       {shelfFor && <ShelfSheet kind={shelfFor} name={KEEP_NAME[shelfFor]} main={kept[shelfFor]} onOnce={(p) => void useShelf(shelfFor, p, true)} onMain={(p) => void useShelf(shelfFor, p, false)} onClose={() => setShelfFor(null)} />}
       {tblOpen && <div className="sheet" role="dialog" aria-modal="true" aria-label="Make a table" onClick={(e) => e.target === e.currentTarget && (setTblOpen(false), setTblEdit(null))}>
         <div className="sheet-in" style={{ maxWidth: "42rem" }}><h2 style={{ marginTop: 0 }}>{tblEdit ? "Change the table" : "Make a table"}</h2><TableBuilder key={tblEdit || "new"} mode="doc" initial={tblEdit ? (layers.find((l) => l.id === tblEdit)?.tdoc as import("../../../lib/tablepdf").TableDoc | undefined) : undefined} onUse={(d) => void putTable(d)} onCancel={() => { setTblOpen(false); setTblEdit(null); }} /></div></div>}
@@ -845,7 +863,7 @@ body.wfocus .pwrap{margin:0}
             {l.kind !== "logo" && <button type="button" role="menuitem" onClick={act(fitAuto)}>Fit automatically</button>}
             <button type="button" role="menuitem" onClick={act(() => tick(l.id, false))}>Take it off the page</button>
           </div></>; })()}
-      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onRestructure={() => { setPrev(false); setTimeout(openRestructure, 50); }} onArrange={(o) => void arrange(o)} startWithPen={penFirst.current} onSuggest={() => void checkSuggested()} onPen={(r, pg) => void penDone(r, pg)} onResizeBox={resizeFromPreview} boxes={previewBoxes} onMoveBox={moveFromPreview} nudges={[{ key: "text", label: "Letter text" }, ...(header ? [{ key: "letterhead", label: "Letterhead" }] : [])]} onNudge={nudge} onNudgeReset={nudgeReset} onCopy={copyPage} onClose={() => setPrev(false)} />}
+      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onRestructure={() => { setPrev(false); setTimeout(openRestructure, 50); }} onArrange={(o) => void arrange(o)} startWithPen={penFirst.current} onPeople={() => setPpl(true)} onSuggest={() => void checkSuggested()} onPen={(r, pg) => void penDone(r, pg)} onResizeBox={resizeFromPreview} boxes={previewBoxes} onMoveBox={moveFromPreview} nudges={[{ key: "text", label: "Letter text" }, ...(header ? [{ key: "letterhead", label: "Letterhead" }] : [])]} onNudge={nudge} onNudgeReset={nudgeReset} onCopy={copyPage} onClose={() => setPrev(false)} />}
 
       {who === "ask" && view === "edit" && <div className="sheet" role="dialog" aria-modal="true" aria-label="Who is this for">
         <div className="sheet-in">
