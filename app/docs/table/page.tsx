@@ -1,0 +1,75 @@
+"use client";
+import { useState } from "react";
+import { download } from "../../../lib/scan";
+import { colTotal, fmt, num, tableCsv, tablePdf, type Col, type ColType, type TableDoc } from "../../../lib/tablepdf";
+
+const uid = () => Math.random().toString(36).slice(2, 8);
+const PRESETS: Record<string, { label: string; title: string; cols: [string, ColType][] }> = {
+  invoice: { label: "Invoice or quotation", title: "Invoice", cols: [["Item", "text"], ["Quantity", "number"], ["Unit price", "money"], ["Amount", "money"]] },
+  prices: { label: "Price list", title: "Price list", cols: [["Product or service", "text"], ["Details", "text"], ["Price", "money"]] },
+  attend: { label: "Attendance or list", title: "Attendance", cols: [["Name", "text"], ["Phone", "text"], ["Signature", "text"]] },
+  expense: { label: "Expenses", title: "Expenses", cols: [["Date", "text"], ["Description", "text"], ["Amount", "money"]] },
+  blank: { label: "Blank table", title: "Table", cols: [["Column 1", "text"], ["Column 2", "text"], ["Column 3", "number"]] },
+};
+const mk = (k: string): TableDoc => { const p = PRESETS[k]; return { title: p.title, note: "", cols: p.cols.map(([name, type]) => ({ id: uid(), name, type, sum: name !== "Unit price" })), rows: [p.cols.map(() => "")], totals: true, accent: "#0f6b56", landscape: false, currency: "₦" }; };
+
+export default function TablePage() {
+  const [d, setD] = useState<TableDoc>(mk("invoice")); const [msg, setMsg] = useState("");
+  const set = (p: Partial<TableDoc>) => setD((x) => ({ ...x, ...p }));
+  const isInvoice = d.cols.length === 4 && d.cols[1].name === "Quantity" && d.cols[2].name === "Unit price" && d.cols[3].name === "Amount";
+  function cell(r: number, c: number, v: string) {
+    setD((x) => { const rows = x.rows.map((row) => [...row]); rows[r][c] = v; if (isInvoice && (c === 1 || c === 2)) rows[r][3] = rows[r][1] && rows[r][2] ? String(Math.round(num(rows[r][1]) * num(rows[r][2]) * 100) / 100) : ""; return { ...x, rows }; });
+  }
+  const addRow = () => set({ rows: [...d.rows, d.cols.map(() => "")] }); const delRow = (i: number) => set({ rows: d.rows.length > 1 ? d.rows.filter((_, j) => j !== i) : d.rows });
+  const addCol = () => setD((x) => ({ ...x, cols: [...x.cols, { id: uid(), name: `Column ${x.cols.length + 1}`, type: "text" }], rows: x.rows.map((r) => [...r, ""]) }));
+  const delCol = (i: number) => setD((x) => x.cols.length > 1 ? { ...x, cols: x.cols.filter((_, j) => j !== i), rows: x.rows.map((r) => r.filter((_, j) => j !== i)) } : x);
+  const col = (i: number, p: Partial<Col>) => setD((x) => ({ ...x, cols: x.cols.map((c, j) => (j === i ? { ...c, ...p } : c)) }));
+  const base = (d.title || "table").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "table";
+  async function pdf() { setMsg("Making PDF…"); try { download(await tablePdf(d), `${base}.pdf`); setMsg("Done."); } catch (e) { setMsg((e as Error).message || "Could not make the PDF"); } }
+  const csv = () => { download(new Blob(["\ufeff" + tableCsv(d)], { type: "text/csv" }), `${base}.csv`); setMsg("Done. Opens in Excel."); };
+
+  return (
+    <main className="wrap" style={{ maxWidth: 980 }}>
+      <h1>Table maker</h1>
+      <p className="muted">Choose your columns, fill the rows, and the totals add up by themselves. Download a neat PDF or an Excel file.</p>
+      <section className="card">
+        <label>Start from<select value="" onChange={(e) => e.target.value && setD(mk(e.target.value))}><option value="">Choose a type…</option>{Object.entries(PRESETS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
+        <label>Title<input value={d.title} onChange={(e) => set({ title: e.target.value })} maxLength={80} /></label>
+        <label>Note under the title (optional)<input value={d.note} onChange={(e) => set({ note: e.target.value })} placeholder="For example: Bill to Ada Stores, due in 14 days" maxLength={200} /></label>
+      </section>
+      <section className="card" style={{ marginTop: ".8rem", overflowX: "auto" }}>
+        {isInvoice && <p className="muted" style={{ marginTop: 0 }}>The Amount fills itself from Quantity × Unit price.</p>}
+        <table style={{ borderCollapse: "collapse", width: "100%", minWidth: 480 }}>
+          <thead><tr>{d.cols.map((c, i) => (
+            <th key={c.id} style={{ padding: ".25rem", verticalAlign: "top", textAlign: "left" }}>
+              <input aria-label={`Column ${i + 1} name`} value={c.name} onChange={(e) => col(i, { name: e.target.value })} maxLength={30} style={{ margin: 0, fontWeight: 700 }} />
+              <select aria-label={`Column ${i + 1} kind`} value={c.type} onChange={(e) => col(i, { type: e.target.value as ColType })} style={{ margin: ".2rem 0 0", fontSize: ".8rem" }}><option value="text">Words</option><option value="number">Number</option><option value="money">Money</option></select>
+              {c.type !== "text" && <label style={{ display: "flex", gap: ".3rem", alignItems: "center", margin: ".2rem 0 0", fontSize: ".8rem", fontWeight: 400 }}><input type="checkbox" style={{ width: "auto" }} checked={c.sum !== false} onChange={(e) => col(i, { sum: e.target.checked })} />Add up</label>}
+              {d.cols.length > 1 && <button type="button" className="bt ghost sm" aria-label={`Remove column ${i + 1}`} onClick={() => delCol(i)} style={{ marginLeft: ".3rem" }}>✕</button>}
+            </th>))}<th /></tr></thead>
+          <tbody>{d.rows.map((r, ri) => (
+            <tr key={ri}>{d.cols.map((c, ci) => <td key={c.id} style={{ padding: ".2rem" }}><input aria-label={`${c.name || "Column"} row ${ri + 1}`} inputMode={c.type === "text" ? "text" : "decimal"} value={r[ci] || ""} onChange={(e) => cell(ri, ci, e.target.value)} style={{ margin: 0, textAlign: c.type === "text" ? "left" : "right" }} /></td>)}
+              <td><button type="button" className="bt ghost sm" aria-label={`Remove row ${ri + 1}`} onClick={() => delRow(ri)}>✕</button></td></tr>))}</tbody>
+          {d.totals && d.cols.some((c) => c.type !== "text") && <tfoot><tr>{d.cols.map((c, i) => { const t = colTotal(d, i); const firstText = d.cols.findIndex((x) => x.type === "text"); return <td key={c.id} style={{ padding: ".35rem .5rem", fontWeight: 700, textAlign: c.type === "text" ? "left" : "right", background: "#e2eee9" }}>{t === null ? (i === (firstText < 0 ? 0 : firstText) ? "Total" : "") : fmt(t, c.type, d.currency)}</td>; })}<td /></tr></tfoot>}
+        </table>
+        <div style={{ display: "flex", gap: ".5rem", marginTop: ".6rem", flexWrap: "wrap" }}>
+          <button type="button" className="bt ghost" onClick={addRow}>＋ Add a row</button>
+          <button type="button" className="bt ghost" onClick={addCol}>＋ Add a column</button>
+        </div>
+      </section>
+      <section className="card" style={{ marginTop: ".8rem" }}>
+        <div style={{ display: "flex", gap: "1.2rem", flexWrap: "wrap", alignItems: "center" }}>
+          <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={d.totals} onChange={(e) => set({ totals: e.target.checked })} />Show totals</label>
+          <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={d.landscape} onChange={(e) => set({ landscape: e.target.checked })} />Wide page</label>
+          <label style={{ margin: 0 }}>Colour <input type="color" value={d.accent} onChange={(e) => set({ accent: e.target.value })} style={{ width: 48, height: 34, padding: 2 }} /></label>
+          <label style={{ margin: 0 }}>Money sign <select value={d.currency} onChange={(e) => set({ currency: e.target.value })}><option value="₦">₦ Naira</option><option value="$">$ Dollar</option><option value="£">£ Pound</option><option value="">None</option></select></label>
+        </div>
+        <div style={{ display: "flex", gap: ".5rem", marginTop: ".7rem", flexWrap: "wrap" }}>
+          <button type="button" className="bt" onClick={pdf}>Download PDF</button>
+          <button type="button" className="bt ghost" onClick={csv}>Download for Excel</button>
+        </div>
+        {msg && <p role="status" style={{ marginTop: ".5rem" }}>{msg}</p>}
+      </section>
+    </main>
+  );
+}
