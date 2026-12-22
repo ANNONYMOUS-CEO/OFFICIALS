@@ -1,4 +1,5 @@
 "use client";
+import { autoOn, pushDoc, signedIn } from "../../../lib/cloud";
 import { addClip, deleteClip, getDocFile, listClips, newId, saveDocFile, type Clip } from "../../../lib/myfiles";
 import { readKeepers, keep, unkeep, KEEP_NAME, type KeepKind, type Keeper } from "../../../lib/keepers";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -399,12 +400,13 @@ export default function Write() {
   function closeFocus() { setFocusOn(false); if (returnPrev.current) { returnPrev.current = false; void openPreview(); } }
 
   // ---- every document is kept in My files as I work ----
+  const cloudT = useRef(0); const cloudHash = useRef(""); const lastCloud = useRef(0);
   const DOCID = "officials_write_docid"; const docId = useRef<string | null>(null); const fileErr = useRef(false);
   async function saveFile() {
     const b = body.current; if (!b || fileErr.current) return; const pg = docPages(); const text = pg.map((h) => h.replace(/<br\s*\/?>/g, " ").replace(/<[^>]*>/g, " ")).join(" ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim(); const hasImg = pg.some((h) => /<img/.test(h));
     if (!text && !hasImg) return; const L = latest.current; if (!docId.current) { docId.current = newId(); try { localStorage.setItem(DOCID, docId.current); } catch { /* fine */ } }
     const first = (pg[0] || "").replace(/<\/(div|p|h\d|li)>/g, "\n").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").split("\n").map((x) => x.trim()).find(Boolean) || "";
-    try { await saveDocFile({ id: docId.current, name: (L.title && L.title !== "Document" ? L.title : first.slice(0, 40)) || "Untitled", updated: Date.now(), words: text ? text.split(" ").length : 0, snippet: text.slice(0, 140), pages: pg, header: L.header, hdrOn: L.hdrOn, layers: L.layers, title: L.title }); }
+    try { const rec = { id: docId.current, name: (L.title && L.title !== "Document" ? L.title : first.slice(0, 40)) || "Untitled", updated: Date.now(), words: text ? text.split(" ").length : 0, snippet: text.slice(0, 140), pages: pg, header: L.header, hdrOn: L.hdrOn, layers: L.layers, title: L.title }; await saveDocFile(rec); if (autoOn() && signedIn() && Date.now() - cloudT.current > 20000 && rec.updated - lastCloud.current > 0 && JSON.stringify(rec.pages) !== cloudHash.current) { cloudT.current = Date.now(); cloudHash.current = JSON.stringify(rec.pages); lastCloud.current = rec.updated; void pushDoc(rec).catch(() => { cloudHash.current = ""; }); } }
     catch { fileErr.current = true; setErr("This phone is full, so I could not keep this in My files. Delete some old files in My files."); }
   }
   useEffect(() => { const t = setInterval(() => void saveFile(), 4000); const v = () => { if (document.visibilityState === "hidden") void saveFile(); }; document.addEventListener("visibilitychange", v); return () => { clearInterval(t); document.removeEventListener("visibilitychange", v); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps

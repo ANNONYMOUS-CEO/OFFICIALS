@@ -6,6 +6,7 @@ import { addClip, deleteClip, deleteDocFile, getDocFile, listClips, listDocFiles
 import { deleteTable, listTables, type SavedTable } from "../../lib/mytables";
 import { KEEP_NAME, readKeepers, unkeep, type KeepKind } from "../../lib/keepers";
 import { download } from "../../lib/scan";
+import { autoOn, cloudDel, cloudGet, cloudList, markPulled, mb, pushClip, pushDoc, setAuto, signedIn, syncedAt, type CloudList } from "../../lib/cloud";
 
 const Card = ({ children }: { children: React.ReactNode }) => <div className="card" style={{ padding: ".6rem", display: "flex", gap: ".6rem", alignItems: "center", flexWrap: "wrap" }}>{children}</div>;
 
@@ -16,25 +17,53 @@ export default function Files() {
     setDocs(await listDocFiles()); setClips(await listClips()); setTables(listTables()); setKeepers(readKeepers());
     try { setDesigns(await listDesigns(activeSpaceId())); } catch { setDesigns([]); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  const [cloud, setCloud] = useState<CloudList | null>(null); const [auto, setAutoS] = useState(false); const [busy, setBusy] = useState(""); const [inn, setInn] = useState(false);
+  const loadCloud = useCallback(async () => { if (!signedIn()) return; try { const r = await cloudList(); setCloud(r && Array.isArray(r.items) && r.quota ? r : null); } catch { setCloud(null); } }, []);
+  useEffect(() => { void load(); setInn(signedIn()); setAutoS(autoOn()); void loadCloud(); }, [load, loadCloud]);
   const run = async (f: () => Promise<void>) => { setErr(""); setMsg(""); try { await f(); } catch (e) { setErr((e as Error).message || "That did not work"); } };
   const ok = (n: string) => n.toLowerCase().includes(q.trim().toLowerCase());
   const dup = (d: DocFile) => run(async () => { await saveDocFile({ ...d, id: newId(), name: `${d.name} (copy)`.slice(0, 60), updated: Date.now() }); await load(); setMsg("Copied. The copy is in the list."); });
-  const del = (d: DocFile) => run(async () => { if (!confirm(`Delete “${d.name}”? This cannot be undone.`)) return; await deleteDocFile(d.id); await load(); });
+  const del = (d: DocFile) => run(async () => { if (!confirm(`Delete “${d.name}”${inCloud("doc", d.id) ? " from this phone? The copy in the cloud stays until you remove it" : ""}? This cannot be undone.`)) return; await deleteDocFile(d.id); await load(); });
   const copyDesign = (d: DesignRow) => run(async () => { const r = await designPicture(d.id); await addClip(r.name, r.src, r.w, r.h, "design"); await load(); setMsg(`“${r.name}” copied as a picture. Paste it from Insert in Documentation, or in Studio.`); });
-  void getDocFile;
+  const inCloud = (kind: string, id: string) => cloud?.items.find((x) => x.kind === kind && x.id === id);
+  const upToDate = (id: string, t: number) => syncedAt(id) === t;
+  const saveAll = () => run(async () => {
+    if (!signedIn()) throw new Error("Sign in first. Your files are kept on your account.");
+    setBusy("Saving your files in the cloud…"); let n = 0; let last: { used: number; quota: number } | null = null;
+    try { for (const d of docs || []) { if (!upToDate(d.id, d.updated)) { last = await pushDoc(d); n++; } } for (const c of clips) { if (!upToDate(c.id, c.created)) { last = await pushClip(c); n++; } } }
+    finally { setBusy(""); await loadCloud(); }
+    setMsg(n ? `Saved ${n} file${n === 1 ? "" : "s"} in the cloud.${last ? ` Space used: ${mb(last.used)} of ${mb(last.quota)}.` : ""}` : "Everything is already in the cloud.");
+  });
+  const getAll = () => run(async () => {
+    if (!signedIn()) throw new Error("Sign in first to get your files from the cloud.");
+    setBusy("Getting your files from the cloud…"); let n = 0;
+    try { const list = await cloudList(); for (const it of list.items) { const mine = it.kind === "doc" ? (docs || []).find((d) => d.id === it.id) : clips.find((c) => c.id === it.id); if (mine) continue;
+      const data = await cloudGet(it.kind, it.id); if (it.kind === "doc") { await saveDocFile(data); markPulled(it.id, data.updated); } else { const { idbPut } = await import("../../lib/idb"); await idbPut("clips", data); markPulled(it.id, data.created); } n++; } }
+    finally { setBusy(""); await load(); await loadCloud(); }
+    setMsg(n ? `Brought ${n} file${n === 1 ? "" : "s"} onto this phone.` : "Nothing new in the cloud.");
+  });
+  const status = (kind: string, id: string, t: number) => !inn ? "" : inCloud(kind, id) && upToDate(id, t) ? "☁ In the cloud" : inCloud(kind, id) ? "☁ Changed since you saved it" : "Only on this phone";
   return (
     <main className="wrap" style={{ maxWidth: 760 }}>
       <h1>My files</h1>
       <p className="muted">Everything you have worked on, in one place. Your documents are kept here as you type. Open one to carry on where you stopped.</p>
       <input aria-label="Search my files" placeholder="Search my files" value={q} onChange={(e) => setQ(e.target.value)} />
+      <section className="card" style={{ padding: ".7rem", margin: ".6rem 0", display: "grid", gap: ".4rem" }} aria-label="Cloud storage">
+        <b>☁ Cloud storage</b>
+        {!inn ? <p className="muted" style={{ margin: 0 }}>Sign in to keep your files in the cloud. Then you can open them on any phone or computer where you log in.</p> : <>
+          {cloud && <><div style={{ height: 8, background: "var(--line,#d6dfdb)", borderRadius: 4 }}><div style={{ width: `${Math.min(100, (cloud.used / cloud.quota) * 100)}%`, height: 8, background: cloud.used / cloud.quota > 0.85 ? "#b4531a" : "var(--seal,#0f6b56)", borderRadius: 4 }} /></div><p className="muted" style={{ margin: 0 }}>{mb(cloud.used)} used of {mb(cloud.quota)} free space</p></>}
+          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt" disabled={!!busy} onClick={saveAll}>☁ Save my files in the cloud</button><button type="button" className="bt ghost" disabled={!!busy} onClick={getAll}>Get my files from the cloud</button></div>
+          <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={auto} onChange={(e) => { setAuto(e.target.checked); setAutoS(e.target.checked); }} />Keep my documents in the cloud automatically as I type</label>
+          {busy && <p role="status" className="muted" style={{ margin: 0 }}>{busy}</p>}
+          <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>Free space is limited. If it gets full, delete some files. More space will be available later.</p></>}
+      </section>
       {msg && <p role="status">{msg}</p>}{err && <p className="err" role="alert">{err}</p>}
 
       <h2>Documents</h2>
       {docs === null ? <p className="muted">Looking…</p> : docs.filter((d) => ok(d.name + " " + d.snippet)).length === 0 ? <p className="muted">No documents yet. Start one in <a href="/docs/write">Type a document</a> and it will appear here by itself.</p> :
         <div style={{ display: "grid", gap: ".5rem" }}>{docs.filter((d) => ok(d.name + " " + d.snippet)).map((d) => <Card key={d.id}>
-          <div style={{ flex: "1 1 200px", minWidth: 0 }}><b>{d.name}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{when(d.updated)} · {d.pages.length} page{d.pages.length === 1 ? "" : "s"} · {d.words} words</span><br /><span className="muted" style={{ fontSize: ".85rem" }}>{d.snippet}</span></div>
-          <a className="bt sm" href={`/docs/write?open=${d.id}`} style={{ margin: 0 }}>Open</a><button type="button" className="bt ghost sm" onClick={() => dup(d)} style={{ margin: 0 }}>Make a copy</button><button type="button" className="bt ghost sm" aria-label={`Delete ${d.name}`} onClick={() => del(d)} style={{ margin: 0 }}>Delete</button></Card>)}</div>}
+          <div style={{ flex: "1 1 200px", minWidth: 0 }}><b>{d.name}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{when(d.updated)} · {d.pages.length} page{d.pages.length === 1 ? "" : "s"} · {d.words} words{status("doc", d.id, d.updated) ? ` · ${status("doc", d.id, d.updated)}` : ""}</span><br /><span className="muted" style={{ fontSize: ".85rem" }}>{d.snippet}</span></div>
+          <a className="bt sm" href={`/docs/write?open=${d.id}`} style={{ margin: 0 }}>Open</a><button type="button" className="bt ghost sm" onClick={() => dup(d)} style={{ margin: 0 }}>Make a copy</button><button type="button" className="bt ghost sm" aria-label={`Delete ${d.name}`} onClick={() => del(d)} style={{ margin: 0 }}>Delete</button>{inCloud("doc", d.id) && <button type="button" className="bt ghost sm" aria-label={`Remove ${d.name} from the cloud`} onClick={() => run(async () => { await cloudDel("doc", d.id); await loadCloud(); })} style={{ margin: 0 }}>Remove from cloud</button>}</Card>)}</div>}
 
       <h2>Studio designs</h2>
       {designs === null ? <p className="muted">Looking…</p> : designs.filter((d) => ok(d.name)).length === 0 ? <p className="muted">No designs yet. Make one in <a href="/studio">Studio</a>.</p> :
