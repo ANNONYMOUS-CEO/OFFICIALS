@@ -9,7 +9,7 @@ export type WriteOpts = { header: Header; numbers: boolean; title: string };
 
 const PX_MM = 25.4 / 96, PT_MM = 25.4 / 72;
 const fam = (s: string): Run["f"] => /courier|mono/i.test(s) ? "courier" : /times|georgia|serif|cambria/i.test(s) && !/sans/i.test(s) ? "times" : "helvetica";
-const col = (s: string): [number, number, number] => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(s); return m ? [+m[1], +m[2], +m[3]] : [20, 30, 26]; };
+const col = (s: string): [number, number, number] => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(s); if (!m) return [20, 30, 26]; const c: [number, number, number] = [+m[1], +m[2], +m[3]]; return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 215 ? [20, 30, 26] : c; }; // near-white text would vanish on the white page
 const clean = (s: string) => s.replace(/₦/g, "NGN ").replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u00a0/g, " ").replace(/[^\u0000-\u00ff\u2013\u2014\u2022\u2026]/g, "?");
 
 function runsOf(el: Node, out: Run[]) {

@@ -13,6 +13,16 @@ type Mine = { brand: any; sig: string | null; stamp: string | null } | null;
 const FONTS: [string, string][] = [["Arial", "Arial (clean)"], ["Times New Roman", "Times New Roman (formal)"], ["Courier New", "Courier (typewriter)"]];
 const SIZES = [9, 10, 11, 12, 14, 16, 18, 24, 32];
 const DRAFT = "officials_write_draft";
+const today = () => new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const L = (t: string) => `<div>${t}</div>`;
+// Ready-made layouts. Words in [brackets] are for you to replace.
+const STARTERS: Record<string, { label: string; html: () => string }> = {
+  letter: { label: "Formal letter", html: () => `<div style="text-align:right">[Your address]</div>${L(`<div style="text-align:right">${today()}</div>`)}${L("<br>")}${L("The [Title of person]")}${L("[Name of organisation]")}${L("[Address]")}${L("<br>")}${L("Dear Sir/Madam,")}${L("<br>")}${L("<b><u>[SUBJECT OF THE LETTER]</u></b>")}${L("<br>")}${L("[Write your letter here.]")}${L("<br>")}${L("Yours faithfully,")}${L("<br><br>")}${L("[Your name]")}` },
+  application: { label: "Job application", html: () => `${L(`<div style="text-align:right">${today()}</div>`)}${L("The Human Resources Manager,")}${L("[Company name]")}${L("[Address]")}${L("<br>")}${L("Dear Sir/Madam,")}${L("<br>")}${L("<b><u>APPLICATION FOR THE POST OF [JOB TITLE]</u></b>")}${L("<br>")}${L("I write to apply for the position of [job title] advertised on [where you saw it]. [Say who you are and what you have done.]")}${L("<br>")}${L("I have attached my CV and certificates. I am available for an interview at your convenience.")}${L("<br>")}${L("Yours faithfully,")}${L("<br><br>")}${L("[Your name]")}${L("[Phone number]")}` },
+  report: { label: "Short report", html: () => `<h1>[Report title]</h1>${L(`Prepared by [name] · ${today()}`)}${L("<br>")}<h2>1. Introduction</h2>${L("[Why this report was written.]")}<h2>2. Findings</h2>${L("[What you found.]")}<h2>3. Recommendations</h2>${L("[What should be done.]")}` },
+  minutes: { label: "Meeting minutes", html: () => `<h1>Minutes of meeting</h1>${L(`Date: ${today()}`)}${L("Place: [place]")}${L("Present: [names]")}${L("Absent: [names]")}${L("<br>")}<h2>Agenda</h2><ol><li>[Item]</li><li>[Item]</li></ol><h2>Decisions and action</h2><ul><li>[Decision] , [who] , [by when]</li></ul>${L("Meeting ended at [time].")}` },
+  receipt: { label: "Receipt note", html: () => `<h1>Receipt</h1>${L(`Date: ${today()}`)}${L("Received from: [name]")}${L("Amount: [amount in figures]")}${L("Amount in words: [words]")}${L("Being payment for: [reason]")}${L("<br><br>")}${L("Received by: [name and signature]")}` },
+};
 const uid = () => Math.random().toString(36).slice(2, 8);
 const fileUrl = (f: File) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error("Could not read the picture")); r.readAsDataURL(f); });
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c] as string));
@@ -24,7 +34,7 @@ export default function Write() {
   const [sheet, setSheet] = useState(false); const [menu, setMenu] = useState<null | { x: number; y: number; kind: "img" | "text" | "mv" | "mvimg"; el?: HTMLElement }>(null);
   const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [designs, setDesigns] = useState<DesignRow[] | null>(null);
   const [lang, setLang] = useState("en-NG"); const [talk, setTalk] = useState(false); const [live, setLive] = useState(""); const stopTalk = useRef<null | (() => void)>(null);
-  const [other, setOther] = useState({ name: "", address: "", phone: "", email: "" }); const [pgPx, setPgPx] = useState(1123);
+  const [other, setOther] = useState({ name: "", address: "", phone: "", email: "" }); const [pgPx, setPgPx] = useState(1123); const [bodyH, setBodyH] = useState(0); const [stats, setStats] = useState({ words: 0, saved: "" });
   const [canTalk, setCanTalk] = useState(false); useEffect(() => setCanTalk(canDictate()), []);
   const phoneFile = useRef<HTMLInputElement>(null); const [phoneKind, setPhoneKind] = useState<"logo" | "sig" | "stamp" | "pic" | "head" | "ocr">("pic");
 
@@ -34,11 +44,11 @@ export default function Write() {
     if (body.current && !body.current.innerHTML.trim()) body.current.innerHTML = "<div><br></div>";
     try { const pic = sessionStorage.getItem("officials_import_picture"); if (pic && body.current) { sessionStorage.removeItem("officials_import_picture"); body.current.innerHTML += `<div><img src="${pic}" data-kind="pic" style="width:420px;max-width:100%" alt="pic"></div><div><br></div>`; setWho("none"); } } catch { /* nothing carried */ }
     document.execCommand("defaultParagraphSeparator", false, "div");
-    const ro = new ResizeObserver(() => { if (paper.current) setPgPx(paper.current.getBoundingClientRect().width * 297 / 210); }); if (paper.current) ro.observe(paper.current);
+    const ro = new ResizeObserver(() => { if (paper.current) setPgPx(paper.current.getBoundingClientRect().width * 297 / 210); if (body.current) setBodyH(body.current.scrollHeight); }); if (paper.current) ro.observe(paper.current); if (body.current) ro.observe(body.current);
     const sel = () => { const s = window.getSelection(); if (s && s.rangeCount && body.current?.contains(s.anchorNode)) saved.current = s.getRangeAt(0).cloneRange(); };
     document.addEventListener("selectionchange", sel); return () => { ro.disconnect(); document.removeEventListener("selectionchange", sel); };
   }, []);
-  const save = useCallback(() => { try { if (body.current) localStorage.setItem(DRAFT, body.current.innerHTML); } catch { /* too big: skip */ } }, []);
+  const save = useCallback(() => { try { if (body.current) { localStorage.setItem(DRAFT, body.current.innerHTML); const t = (body.current.innerText || "").trim(); setStats({ words: t ? t.split(/\s+/).length : 0, saved: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) }); } } catch { setStats((x) => ({ ...x, saved: "" })); } }, []);
   useEffect(() => { const t = setInterval(save, 2500); return () => clearInterval(t); }, [save]);
 
   async function pickMine() {
@@ -133,16 +143,16 @@ export default function Write() {
 
   return (
     <main className="wrap" style={{ maxWidth: 900, paddingBottom: "6rem" }}>
-      <style>{`.paper{position:relative;background:#fff;border:1px solid #d6dfdb;box-shadow:0 2px 12px rgba(0,0,0,.08);margin:.6rem auto;max-width:794px;background-image:linear-gradient(to bottom,transparent calc(var(--pg) - 2px),rgba(201,154,46,.7) calc(var(--pg) - 2px));background-size:100% var(--pg)}
-.paper .body{outline:0;min-height:var(--pg);font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.4;color:#1b2b26;position:relative;word-wrap:break-word}
+      <style>{`.paper{position:relative;background-color:#fff !important;color:#1b2b26 !important;border:1px solid #d6dfdb;box-shadow:0 2px 12px rgba(0,0,0,.08);margin:.6rem auto;max-width:794px}
+.paper .body{outline:0;color:#1b2b26 !important;min-height:var(--pg);font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.4;color:#1b2b26;position:relative;word-wrap:break-word}
 .paper .body img{max-width:100%;cursor:pointer}.paper .body img:active{outline:2px solid var(--seal)}
 .mv{position:absolute;border:1.5px dashed var(--seal);background:rgba(255,255,255,.92);padding:.25rem;min-width:80px;resize:horizontal;overflow:auto;z-index:3}
 .mv .mvh{display:block;font-size:.7rem;color:var(--seal-deep);cursor:grab;touch-action:none;user-select:none;margin-bottom:.15rem}
 .mv img{touch-action:none;cursor:grab;display:block}.ph{display:inline}
-.wtool{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid #d6dfdb;padding:.4rem 0;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
+.wtool{position:sticky;top:0;z-index:20;background:var(--paper,#fff);border-bottom:1px solid #d6dfdb;padding:.35rem 0;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:.3rem;align-items:center;-webkit-overflow-scrolling:touch;scrollbar-width:none}.wtool>*{flex:none}.wtool .bt{min-width:42px;min-height:42px}.wtool select{min-height:42px}.wsep{width:1px;height:26px;background:#c9d4cf;margin:0 .2rem}
 .wmenu{position:fixed;z-index:90;background:#fff;border:1px solid #d6dfdb;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:.3rem;display:grid;min-width:190px}
 .wmenu button{background:none;border:0;text-align:left;padding:.55rem .7rem;border-radius:8px;font-size:.95rem}.wmenu button:hover{background:var(--seal-soft)}
-.pgl{position:absolute;right:6px;font-size:.7rem;color:#a07a1f;pointer-events:none}`}</style>
+.pgl{position:absolute;right:0;font-size:.65rem;color:#a07a1f;pointer-events:none;border-top:2px solid rgba(201,154,46,.8);padding:1px 4px 0 6px;background:rgba(255,255,255,.85);border-radius:0 0 0 6px}`}</style>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: ".5rem", flexWrap: "wrap" }}>
         <h1 style={{ margin: 0 }}>Type a document</h1>
         <div style={{ display: "flex", gap: ".4rem" }}><button type="button" className="bt ghost sm" onClick={() => setWho("ask")}>Who is this for?</button><button type="button" className="bt ghost sm" onClick={fresh}>New</button></div>
@@ -150,13 +160,15 @@ export default function Write() {
       <p className="muted" style={{ margin: ".2rem 0" }}>Type like in Word. Hold your finger (or right-click) on a picture or highlighted words to decide if they stay in the text or become a movable box.</p>
 
       <div className="wtool" role="toolbar" aria-label="Formatting">
+        {tb("↶", () => cmd("undo"), "Undo")}{tb("↷", () => cmd("redo"), "Redo")}<span className="wsep" />
         <select aria-label="Font" defaultValue="Arial" onChange={(e) => cmd("fontName", e.target.value)} style={{ margin: 0, width: "auto" }}>{FONTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         <select aria-label="Size" defaultValue="12" onChange={(e) => setSize(Number(e.target.value))} style={{ margin: 0, width: "auto" }}>{SIZES.map((s) => <option key={s} value={s}>{s}</option>)}</select>
         {tb("B", () => cmd("bold"), "Bold")}{tb("I", () => cmd("italic"), "Italic")}{tb("U", () => cmd("underline"), "Underline")}
-        {tb("⇤", () => cmd("justifyLeft"), "Align left")}{tb("↔", () => cmd("justifyCenter"), "Centre")}{tb("⇥", () => cmd("justifyRight"), "Align right")}{tb("☰", () => cmd("justifyFull"), "Justify")}
-        {tb("• List", () => cmd("insertUnorderedList"), "Bullet list")}{tb("1. List", () => cmd("insertOrderedList"), "Numbered list")}
+        <select aria-label="Text colour" defaultValue="" onChange={(e) => { if (e.target.value) { cmd("foreColor", e.target.value); e.target.value = ""; } }} style={{ margin: 0, width: "auto" }}><option value="">Colour…</option><option value="#1b2b26">Black</option><option value="#d62828">Red</option><option value="#1d3f9e">Blue</option><option value="#0f6b56">Green</option><option value="#7a3e9d">Purple</option></select><span className="wsep" />
+        {tb("⇤", () => cmd("justifyLeft"), "Align left")}{tb("↔", () => cmd("justifyCenter"), "Centre")}{tb("⇥", () => cmd("justifyRight"), "Align right")}{tb("☰", () => cmd("justifyFull"), "Justify")}<span className="wsep" />
+        {tb("• List", () => cmd("insertUnorderedList"), "Bullet list")}{tb("1. List", () => cmd("insertOrderedList"), "Numbered list")}{tb("⇥ Indent", () => cmd("indent"), "Indent")}
         <select aria-label="Heading style" defaultValue="" onChange={(e) => { if (e.target.value) { cmd("formatBlock", e.target.value); e.target.value = ""; } }} style={{ margin: 0, width: "auto" }}><option value="">Style…</option><option value="div">Normal</option><option value="h1">Heading</option><option value="h2">Sub-heading</option></select>
-        <select aria-label="Line spacing" defaultValue="" onChange={(e) => { if (e.target.value) { spacing(Number(e.target.value)); e.target.value = ""; } }} style={{ margin: 0, width: "auto" }}><option value="">Spacing…</option><option value="1.15">Tight</option><option value="1.4">Normal</option><option value="1.8">Wide</option><option value="2.2">Double</option></select>
+        <select aria-label="Line spacing" defaultValue="" onChange={(e) => { if (e.target.value) { spacing(Number(e.target.value)); e.target.value = ""; } }} style={{ margin: 0, width: "auto" }}><option value="">Spacing…</option><option value="1.15">Tight</option><option value="1.4">Normal</option><option value="1.8">Wide</option><option value="2.2">Double</option></select><span className="wsep" />
         {canTalk && <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={speak} style={{ margin: 0 }}>{talk ? "■ Stop" : "🎤 Speak"}</button>}
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { setSheet(true); openDesigns(); }} style={{ margin: 0 }}>＋ Insert</button>
       </div>
@@ -164,13 +176,13 @@ export default function Write() {
       {busy && <p role="status" className="muted">{busy}</p>}
       {err && <p className="err" role="alert">{err}</p>}
 
-      <div className="paper" ref={paper} data-letterhead={header ? "yes" : "no"} style={{ ["--pg" as any]: pgPx + "px", ...(header ? { backgroundImage: `linear-gradient(to bottom,transparent calc(var(--pg) - 2px),rgba(201,154,46,.7) calc(var(--pg) - 2px)), url(${header.src})`, backgroundSize: "100% var(--pg), 100% var(--pg)", backgroundRepeat: header.every ? "repeat, repeat-y" : "repeat, no-repeat" } : {}) }}>
-        {[2, 3, 4].map((n) => <span key={n} className="pgl" style={{ top: pgPx * (n - 1) - 16 }}>page {n}</span>)}
+      <div className="paper" ref={paper} data-letterhead={header ? "yes" : "no"} style={{ ["--pg" as any]: pgPx + "px", ...(header ? { backgroundImage: `url(${header.src})`, backgroundSize: "100% var(--pg)", backgroundRepeat: header.every ? "repeat-y" : "no-repeat" } : {}) }}>
+        {Array.from({ length: Math.max(1, Math.ceil(bodyH / pgPx)) - 0 }, (_, i) => i + 2).filter((n) => (n - 1) * pgPx < bodyH + 4).map((n) => <span key={n} className="pgl" style={{ top: pgPx * (n - 1) }}>page {n} starts</span>)}
         <div ref={body} className="body" contentEditable suppressContentEditableWarning spellCheck
           style={{ padding: `${Math.max(20, header ? header.top : 0) * mmPx}px 9.52% ${(header?.every ? 28 : 20) * mmPx}px` }}
           onInput={save} onPointerDown={onDown} onPointerUp={cancelPress} onPointerMove={() => { /* a small wobble is fine */ }} onPointerCancel={cancelPress} onContextMenu={onCtx} />
       </div>
-      <p className="muted" style={{ marginTop: ".2rem" }}>Dashed gold lines show about where pages begin. Long text moves to the next page by itself when you download.</p>
+      <p className="muted" style={{ marginTop: ".2rem" }}>{stats.words} words · about {Math.max(1, Math.ceil(bodyH / pgPx))} page{Math.ceil(bodyH / pgPx) > 1 ? "s" : ""}{stats.saved ? ` · saved on this phone at ${stats.saved}` : ""}. Gold marks at the edge show about where a page starts; long text moves to the next page by itself when you download.</p>
 
       <section className="card" style={{ marginTop: ".6rem" }}>
         <label>File name<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} /></label>
@@ -201,7 +213,12 @@ export default function Write() {
         <div className="sheet-in">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h2 style={{ margin: 0 }}>Insert</h2><button type="button" className="bt ghost sm" onClick={() => setSheet(false)}>Close</button></div>
           <p className="muted" style={{ margin: ".3rem 0" }}>Designs come from Studio. Or use a picture from your phone. It goes where your cursor is.</p>
-          <h3 style={{ marginBottom: ".2rem" }}>Letterhead</h3>
+          <h3 style={{ marginBottom: ".2rem" }}>Start with a layout</h3>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: ".4rem" }}>
+            {Object.entries(STARTERS).map(([k, v]) => <button key={k} type="button" className="bt ghost" onClick={() => { insertHtml(v.html()); setSheet(false); }}>{v.label}</button>)}
+            <button type="button" className="bt ghost" onClick={() => { insertHtml(`<div>${esc(today())}</div>`); setSheet(false); }}>Today&apos;s date</button>
+          </div>
+          <h3 style={{ margin: ".8rem 0 .2rem" }}>Letterhead</h3>
           <div style={{ display: "grid", gap: ".4rem" }}>
             {designs === null ? <p className="muted">Looking for your Studio designs…</p> : designs.length === 0 ? <p className="muted">No Studio designs found. <a href="/studio/designs">Make a letterhead in Studio</a>, or use a picture.</p> :
               designs.map((d) => <button key={d.id} type="button" className="qs-item" onClick={() => useDesign(d.id)} style={{ textAlign: "left" }}><span className="ico">{d.thumb ? <img src={d.thumb} alt="" style={{ width: 36, height: 36, objectFit: "cover", borderRadius: 6 }} /> : null}</span><span style={{ flex: 1 }}><b>{d.name}</b><br /><span>Use from Studio as the page top</span></span></button>)}
