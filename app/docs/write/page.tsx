@@ -32,6 +32,7 @@ export default function Write() {
   useEffect(() => {
     try { const d = localStorage.getItem(DRAFT); if (d && body.current) { body.current.innerHTML = d; setWho("none"); } } catch { /* no draft */ }
     if (body.current && !body.current.innerHTML.trim()) body.current.innerHTML = "<div><br></div>";
+    try { const pic = sessionStorage.getItem("officials_import_picture"); if (pic && body.current) { sessionStorage.removeItem("officials_import_picture"); body.current.innerHTML += `<div><img src="${pic}" data-kind="pic" style="width:420px;max-width:100%" alt="pic"></div><div><br></div>`; setWho("none"); } } catch { /* nothing carried */ }
     document.execCommand("defaultParagraphSeparator", false, "div");
     const ro = new ResizeObserver(() => { if (paper.current) setPgPx(paper.current.getBoundingClientRect().width * 297 / 210); }); if (paper.current) ro.observe(paper.current);
     const sel = () => { const s = window.getSelection(); if (s && s.rangeCount && body.current?.contains(s.anchorNode)) saved.current = s.getRangeAt(0).cloneRange(); };
