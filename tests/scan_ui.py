@@ -45,7 +45,7 @@ with sync_playwright() as p:
     pg.set_input_files('input[aria-label="Choose a picture to use just now"]',"/tmp/sig_photo2.png") if False else None
     pan.get_by_role("button",name="Use another signature just now").click() if False else None
     pg.get_by_role("button",name="Open Use just this time").click(); pg.get_by_role("button",name="Add a signature for this time").click()
-    with pg.expect_file_chooser() as fc: pg.get_by_role("dialog",name="Where is the signature from?").get_by_role("button",name="From my phone files or gallery").click()
+    with pg.expect_file_chooser() as fc: pg.get_by_role("dialog",name="Where is the signature from?").get_by_role("button",name="From my device files or gallery").click()
     fc.value.set_files("/tmp/sig_photo.png"); pg.wait_for_selector("text=for this document only",timeout=20000)
     ck("temporary signature used on the page", pg.locator(".paper .lay").count()==1)
     ck("temporary one cannot be saved for good", pg.get_by_role("button",name=re.compile("Save signature Temporary")).count()==0)

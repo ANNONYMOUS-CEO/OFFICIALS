@@ -1,4 +1,4 @@
-/** Tables the person has made and saved, kept on this phone, to bring into a typed document later. */
+/** Tables the person has made and saved, kept on this device, to bring into a typed document later. */
 import type { TableDoc } from "./tablepdf";
 import { tablePicture } from "./tablepic";
 export type SavedTable = { id: string; name: string; doc: TableDoc; png: string; at: number };

@@ -3,7 +3,7 @@ import { nativePlatform } from "./native";
 
 let started = false;
 
-/** Asks for permission once, then sends this phone's push token to the server. */
+/** Asks for permission once, then sends this device's push token to the server. */
 export async function registerPush() {
   if (started) return;
   started = true;

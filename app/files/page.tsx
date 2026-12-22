@@ -25,7 +25,7 @@ export default function Files() {
   const run = async (f: () => Promise<void>) => { setErr(""); setMsg(""); try { await f(); } catch (e) { setErr((e as Error).message || "That did not work"); } };
   const ok = (n: string) => n.toLowerCase().includes(q.trim().toLowerCase());
   const dup = (d: DocFile) => run(async () => { await saveDocFile({ ...d, id: newId(), name: `${d.name} (copy)`.slice(0, 60), updated: Date.now() }); await load(); setMsg("Copied. The copy is in the list."); });
-  const del = (d: DocFile) => run(async () => { if (!confirm(`Delete “${d.name}”${inCloud("doc", d.id) ? " from this phone? The copy in the cloud stays until you remove it" : ""}? This cannot be undone.`)) return; await deleteDocFile(d.id); await load(); });
+  const del = (d: DocFile) => run(async () => { if (!confirm(`Delete “${d.name}”${inCloud("doc", d.id) ? " from this device? The copy in the cloud stays until you remove it" : ""}? This cannot be undone.`)) return; await deleteDocFile(d.id); await load(); });
   const copyDesign = (d: DesignRow) => run(async () => { const r = await designPicture(d.id); await addClip(r.name, r.src, r.w, r.h, "design"); await load(); setMsg(`“${r.name}” copied as a picture. Paste it from Insert in Documentation, or in Studio.`); });
   const inCloud = (kind: string, id: string) => cloud?.items.find((x) => x.kind === kind && x.id === id);
   const upToDate = (id: string, t: number) => syncedAt(id) === t;
@@ -42,16 +42,16 @@ export default function Files() {
     try { const list = await cloudList(); for (const it of list.items) { const mine = it.kind === "doc" ? (docs || []).find((d) => d.id === it.id) : clips.find((c) => c.id === it.id); if (mine) continue;
       const data = await cloudGet(it.kind, it.id); if (it.kind === "doc") { await saveDocFile(data); markPulled(it.id, data.updated); } else { const { idbPut } = await import("../../lib/idb"); await idbPut("clips", data); markPulled(it.id, data.created); } n++; } }
     finally { setBusy(""); await load(); await loadCloud(); }
-    setMsg(n ? `Brought ${n} file${n === 1 ? "" : "s"} onto this phone.` : "Nothing new in the cloud.");
+    setMsg(n ? `Brought ${n} file${n === 1 ? "" : "s"} onto this device.` : "Nothing new in the cloud.");
   });
-  const status = (kind: string, id: string, t: number) => !inn ? "" : inCloud(kind, id) && upToDate(id, t) ? "☁ In the cloud" : inCloud(kind, id) ? "☁ Changed since you saved it" : "Only on this phone";
+  const status = (kind: string, id: string, t: number) => !inn ? "" : inCloud(kind, id) && upToDate(id, t) ? "☁ In the cloud" : inCloud(kind, id) ? "☁ Changed since you saved it" : "Only on this device";
   return (
     <main className="wrap" style={{ maxWidth: 760 }}>
       <h1>My files</h1>
       <p className="muted">Everything you have worked on, in one place. Your documents are kept here as you type. Open one to carry on where you stopped.</p>
       <input aria-label="Search my files" placeholder="Search my files" value={q} onChange={(e) => setQ(e.target.value)} />
       <section className="card" style={{ padding: ".7rem", margin: ".6rem 0", display: "grid", gap: ".4rem" }} aria-label="Cloud storage">
-        <b>☁ Cloud storage</b><p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>Your files are always kept on this phone first. The cloud is a copy you choose to make, so you can open them on other devices. It will be for paid users later; for now everyone can use it free.</p>
+        <b>☁ Cloud storage</b><p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>Your files are always kept on this device first. The cloud is a copy you choose to make, so you can open them on other devices. It will be for paid users later; for now everyone can use it free.</p>
         {!inn ? <p className="muted" style={{ margin: 0 }}>Sign in to keep your files in the cloud. Then you can open them on any phone or computer where you log in.</p> : <>
           {cloud && <><div style={{ height: 8, background: "var(--line,#d6dfdb)", borderRadius: 4 }}><div style={{ width: `${Math.min(100, (cloud.used / cloud.quota) * 100)}%`, height: 8, background: cloud.used / cloud.quota > 0.85 ? "#b4531a" : "var(--seal,#0f6b56)", borderRadius: 4 }} /></div><p className="muted" style={{ margin: 0 }}>{mb(cloud.used)} used of {mb(cloud.quota)} free space</p></>}
           <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt" disabled={!!busy} onClick={saveAll}>☁ Save my files in the cloud</button><button type="button" className="bt ghost" disabled={!!busy} onClick={getAll}>Get my files from the cloud</button></div>
@@ -93,10 +93,10 @@ export default function Files() {
       <h2>My saved items</h2>
       <section className="card" aria-label="Add a file here" style={{ padding: ".7rem", display: "grid", gap: ".4rem", margin: ".4rem 0" }}>
         <b>Add a file here</b>
-        <span className="muted" style={{ fontSize: ".9rem" }}>1. Choose what it is. 2. Pick the picture from your phone files or gallery. It is cleaned up and kept as your main one.</span>
+        <span className="muted" style={{ fontSize: ".9rem" }}>1. Choose what it is. 2. Pick the picture from your device files or gallery. It is cleaned up and kept as your main one.</span>
         <select id="addkind" aria-label="What is this file?" defaultValue="signature">{allKinds().map((k) => <option key={k} value={k}>{KEEP_NAME[k]}</option>)}</select>
-        <label className="bt sm" style={{ margin: 0, textAlign: "center" }}>＋ Pick the file from my phone
-          <input type="file" accept="image/*" aria-label="Pick the file from my phone" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const k = (document.getElementById("addkind") as HTMLSelectElement).value; void run(async () => { const pic = await cleanFor(k, f); keep(k, { src: pic.src, w: pic.w, h: pic.h }); setMsg(`Saved as your main ${KEEP_NAME[k]}.`); await load(); }); }} />
+        <label className="bt sm" style={{ margin: 0, textAlign: "center" }}>＋ Pick the file from my device
+          <input type="file" accept="image/*" aria-label="Pick the file from my device" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const k = (document.getElementById("addkind") as HTMLSelectElement).value; void run(async () => { const pic = await cleanFor(k, f); keep(k, { src: pic.src, w: pic.w, h: pic.h }); setMsg(`Saved as your main ${KEEP_NAME[k]}.`); await load(); }); }} />
         </label>
       </section>
       {allKinds().every((k) => !keepers[k]) ? <p className="muted">Nothing saved for good yet. Open “Attach to your document” in Type a document, then “My main ones”, and attach your letterhead, logo, signature or stamp.</p> :
@@ -108,7 +108,7 @@ export default function Files() {
         <div style={{ display: "grid", gap: ".5rem" }}>{clips.filter((c) => ok(c.name)).map((c) => <Card key={c.id}><img src={c.src} alt="" style={{ width: 44, height: 56, objectFit: "cover", borderRadius: 4 }} /><div style={{ flex: "1 1 160px" }}><b>{c.name}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{when(c.created)}</span></div>
           <button type="button" className="bt ghost sm" onClick={() => run(async () => { const b = await (await fetch(c.src)).blob(); download(b, `${c.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.${b.type.includes("png") ? "png" : "jpg"}`); })} style={{ margin: 0 }}>Download</button>
           <button type="button" className="bt ghost sm" aria-label={`Delete copied picture ${c.name}`} onClick={() => run(async () => { await deleteClip(c.id); await load(); })} style={{ margin: 0 }}>Delete</button></Card>)}</div>}
-      <p className="muted" style={{ marginTop: "1rem" }}>These files are kept on this phone for now. Keeping them on your account, so you can reach them from any device, comes later.</p>
+      <p className="muted" style={{ marginTop: "1rem" }}>These files are kept on this device for now. Keeping them on your account, so you can reach them from any device, comes later.</p>
     </main>
   );
 }

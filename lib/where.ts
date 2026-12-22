@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { km, nearestCity } from "./ng";
 
-/** Two places: where you live (base address, saved to your account) and where you are now (the phone's GPS, kept only on the phone). */
+/** Two places: where you live (base address, saved to your account) and where you are now (the phone's GPS, kept only on the device). */
 export type Base = { city: string; state: string; street?: string; lat: number; lng: number };
 export type Here = { lat: number; lng: number; at: number };
 export type Use = "gps" | "base";

@@ -1,4 +1,4 @@
-/** Small picture-editing helpers for the Studio photo tools. Everything works on a canvas on the phone. */
+/** Small picture-editing helpers for the Studio photo tools. Everything works on a canvas on the device. */
 export function floodFill(c: HTMLCanvasElement, x: number, y: number, rgb: [number, number, number], tol = 36) {
   const g = c.getContext("2d")!; const w = c.width, h = c.height; const img = g.getImageData(0, 0, w, h); const d = img.data;
   x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= w || y >= h) return;

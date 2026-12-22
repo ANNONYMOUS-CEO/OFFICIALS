@@ -18,7 +18,7 @@ with sync_playwright() as p:
     pg.evaluate("""()=>{document.querySelector('.paper .body').innerHTML='<div>Dear Sir,</div><div><br></div><div>This is the letter text.</div><div><br></div><div>Yours faithfully,</div><div><br></div><div>Signature: ____________</div><div>John Doe</div>'}""")
     def attach(kind_btn, f):
         pg.get_by_role("button",name=re.compile("Insert")).first.click()
-        with pg.expect_file_chooser() as fc: pg.locator("button.qs-item",has_text="From my phone").click()
+        with pg.expect_file_chooser() as fc: pg.locator("button.qs-item",has_text="From my device").click()
         fc.value.set_files(f); pg.get_by_role("button",name=kind_btn).click(); pg.wait_for_timeout(700)
     attach("It is a logo","/tmp/logo.png"); attach("It is a signature","/tmp/sig.png"); attach("It is a stamp","/tmp/stamp.png"); attach("Use it as my letterhead (page top)","/tmp/lh.png")
     ck("nothing is on the page yet (all kept aside)", pg.locator(".paper .lay").count()==0 and pg.locator(".paper[data-letterhead=yes]").count()==0)
@@ -39,7 +39,7 @@ with sync_playwright() as p:
     lg=pg.locator(".lay[data-kind=logo]").bounding_box(); paper=pg.locator(".paper").bounding_box()
     ck("logo is small and at the top left", lg["width"]<paper["width"]*0.25 and lg["y"]-paper["y"]<60 and lg["x"]-paper["x"]<80)
     first=pg.locator(".paper .body div").first.bounding_box(); ck("text starts below the logo", first["y"]>=lg["y"]+lg["height"]-2)
-    pg.get_by_label("Where the From my phone logo goes").first.select_option("top-right"); pg.wait_for_timeout(200)
+    pg.get_by_label("Where the From my device logo goes").first.select_option("top-right"); pg.wait_for_timeout(200)
     lg2=pg.locator(".lay[data-kind=logo]").bounding_box(); ck("logo moved to the top right", lg2["x"]>lg["x"]+100)
     pg.get_by_label("Shape of the logo").select_option("round"); pg.wait_for_timeout(500)
     ck("logo became round (square picture)", pg.evaluate("(()=>{const i=document.querySelector('.lay[data-kind=logo] img');return i.naturalWidth===i.naturalHeight})()"))

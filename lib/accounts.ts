@@ -1,7 +1,7 @@
 import { api } from "./api";
 import { clearSpaceState } from "./spaces";
 
-// Logins remembered on this device, so switching between them takes one tap. Stored only on this phone or browser.
+// Logins remembered on this device, so switching between them takes one tap. Stored only on this device or browser.
 export type Remembered = { u: string; n: string; t: string };
 const KEY = "officials_accounts";
 export const ASK = "officials_qs_ask";

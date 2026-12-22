@@ -53,7 +53,7 @@ export default function PhotoTools() {
     <main className="wrap" style={{ maxWidth: 900 }}>
       <p style={{ margin: 0 }}><a href="/studio">← Studio</a></p>
       <h1>Photo tools</h1>
-      <p className="muted">Open a photo or scan, then crop it, draw on it, colour an area, copy one spot onto another, or clean it up. Everything stays on your phone.</p>
+      <p className="muted">Open a photo or scan, then crop it, draw on it, colour an area, copy one spot onto another, or clean it up. Everything stays on your device.</p>
       <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}>
         <label className="bt" style={{ cursor: "pointer", margin: 0 }}>Open a photo<input ref={file} type="file" accept="image/*" hidden onChange={(e) => open(e.target.files?.[0])} /></label>
         {has && <><button type="button" className="bt ghost" onClick={undo} disabled={!hist.current.length}>Undo</button><button type="button" className="bt ghost" onClick={redoIt} disabled={!redo.current.length}>Redo</button></>}

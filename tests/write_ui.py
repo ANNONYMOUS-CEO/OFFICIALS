@@ -41,7 +41,7 @@ with sync_playwright() as p:
     pg.get_by_role("button",name=re.compile("＋ Insert$")).click(); pg.get_by_role("button",name="From Studio").click(); pg.get_by_role("button",name="Acme letterhead").click(); pg.get_by_role("button",name="Letterhead (the page top)").click(); OPEN(pg); pg.get_by_label(re.compile("^Use the letterhead")).check(); pg.wait_for_selector(".paper[data-letterhead=yes]",timeout=15000); ck("studio design used as letterhead", True)
     # picture from phone
     pg.get_by_role("button",name=re.compile("＋ Insert$")).click()
-    with pg.expect_file_chooser() as fc: pg.get_by_role("button",name="From my phone").click()
+    with pg.expect_file_chooser() as fc: pg.get_by_role("button",name="From my device").click()
     fc.value.set_files("/tmp/scan1.jpg"); pg.get_by_role("button",name="Just use it as a picture").click(); pg.wait_for_selector(".paper .body img[data-kind=pic]",timeout=15000); ck("picture from phone inserted in the text", True)
     # long press on picture -> menu -> movable
     pg.locator(".paper .body img[data-kind=pic]").scroll_into_view_if_needed(); pg.wait_for_timeout(300); box=pg.locator(".paper .body img[data-kind=pic]").bounding_box(); pg.mouse.move(box["x"]+20,box["y"]+20); pg.mouse.down(); pg.wait_for_timeout(800); pg.mouse.up()

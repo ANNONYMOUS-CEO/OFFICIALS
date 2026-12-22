@@ -1,4 +1,4 @@
-/** Passport photos: where the head must sit, the look-up of problems, the clean-up, and the sheet of copies. Everything runs on the phone. */
+/** Passport photos: where the head must sit, the look-up of problems, the clean-up, and the sheet of copies. Everything runs on the device. */
 export type Size = { id: string; label: string; w: number; h: number; head: number; top: number }; // mm; head = chin to top of hair as a share of the height; top = space above the hair as a share of the height
 // Nigeria (NIS): 35 x 45 mm, face 70 to 80% of the photo, plain light background. Head 34.5 mm with 4.5 mm above the hair is what the common checkers use.
 export const SIZES: Size[] = [
@@ -23,11 +23,11 @@ export function planCrop(crownY: number, face: Face, size: Size, outW: number, o
 /** Things the person should fix by snapping again. Plain words. */
 export function framingProblems(a: { w: number; h: number; crownY: number; subject: { l: number; r: number; b: number } | null; face: Face | null; headL: number; headR: number }): string[] {
   const out: string[] = [];
-  if (!a.face) { out.push("I cannot see your face clearly. Face the phone straight, in good light, and snap again."); return out; }
-  if (a.crownY <= a.h * 0.01) out.push("The top of your head or hair is cut off. Hold the phone a little lower or further away, so your forehead and hair show fully, and snap again.");
+  if (!a.face) { out.push("I cannot see your face clearly. Face the camera straight, in good light, and snap again."); return out; }
+  if (a.crownY <= a.h * 0.01) out.push("The top of your head or hair is cut off. Hold the camera a little lower or further away, so your forehead and hair show fully, and snap again.");
   if (a.headL <= a.w * 0.005 || a.headR >= a.w * 0.995) out.push("The side of your head or your ear is cut off. Move to the middle of the picture so both ears show, and snap again.");
   if (a.face.h < a.h * 0.07) out.push("You are too far away. Come closer so your head and shoulders fill the picture, and snap again.");
-  if (a.subject && a.subject.b < a.h * 0.9 && a.face.chinY > a.h * 0.8) out.push("Your shoulders are cut off at the bottom. Move the phone back a little so your shoulders show, and snap again.");
+  if (a.subject && a.subject.b < a.h * 0.9 && a.face.chinY > a.h * 0.8) out.push("Your shoulders are cut off at the bottom. Move a little further from the camera so your shoulders show, and snap again.");
   if (Math.abs(a.face.tilt) > 0.26) out.push("Your head is tilted. Keep it straight, look into the camera, and snap again.");
   return out;
 }

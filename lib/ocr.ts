@@ -1,4 +1,4 @@
-/** Reads typed or printed text from a picture, on the phone. The reader files are served from this site, so nothing is sent anywhere. */
+/** Reads typed or printed text from a picture, on the device. The reader files are served from this site, so nothing is sent anywhere. */
 export type Reading = { text: string; confidence: number };
 let worker: Promise<any> | null = null;
 

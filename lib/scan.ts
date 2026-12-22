@@ -1,4 +1,4 @@
-/** Scanner tools that run on the phone itself: nothing is uploaded, so there is no limit, no watermark and no account. */
+/** Scanner tools that run on the device itself: nothing is uploaded, so there is no limit, no watermark and no account. */
 export type Filter = "original" | "clean" | "bw" | "bright" | "magic";
 
 export const FILTERS: { id: Filter; label: string }[] = [

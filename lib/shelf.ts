@@ -1,4 +1,4 @@
-/** The shelf: many saved pictures of one kind (for example one signature or letterhead for each customer), kept on this phone and, if the person wants, in their cloud. The one in "My things" is the main one. */
+/** The shelf: many saved pictures of one kind (for example one signature or letterhead for each customer), kept on this device and, if the person wants, in their cloud. The one in "My things" is the main one. */
 import { idbAll, idbDel, idbPut } from "./idb";
 import { cloudGet, cloudList } from "./cloud";
 import { api } from "./api";
@@ -22,5 +22,5 @@ export async function cloudShelfPull(id: string): Promise<ShelfItem> { const d =
 // ---- names (people, customers, files) that hold a set of pictures; a name can exist before anything is saved under it ----
 const NK = "officials_set_names";
 export const storedNames = (): string[] => { try { const a = JSON.parse(localStorage.getItem(NK) || "[]"); return Array.isArray(a) ? a.filter((x) => typeof x === "string") : []; } catch { return []; } };
-export function addName(n: string): string { const nm = n.replace(/\s+/g, " ").trim().slice(0, 40); if (!nm) throw new Error("Type or say a name first."); const all = storedNames(); if (!all.some((x) => x.toLowerCase() === nm.toLowerCase())) { try { localStorage.setItem(NK, JSON.stringify([...all, nm])); } catch { throw new Error("This phone has no room left."); } } return all.find((x) => x.toLowerCase() === nm.toLowerCase()) || nm; }
+export function addName(n: string): string { const nm = n.replace(/\s+/g, " ").trim().slice(0, 40); if (!nm) throw new Error("Type or say a name first."); const all = storedNames(); if (!all.some((x) => x.toLowerCase() === nm.toLowerCase())) { try { localStorage.setItem(NK, JSON.stringify([...all, nm])); } catch { throw new Error("This device has no room left."); } } return all.find((x) => x.toLowerCase() === nm.toLowerCase()) || nm; }
 export function removeName(n: string) { try { localStorage.setItem(NK, JSON.stringify(storedNames().filter((x) => x !== n))); } catch { /* fine */ } }

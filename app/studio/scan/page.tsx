@@ -31,7 +31,7 @@ export default function Scan() {
       </div>
       {!tab && <div style={{ display: "grid", gap: ".5rem" }}>
         {CARDS.map((c) => <button key={c.id} type="button" className="qs-item" style={{ textAlign: "left" }} onClick={() => pick(c.id)}><span className="ico" aria-hidden="true">{c.ico}</span><span style={{ flex: 1 }}><b>{c.title}</b><br /><span>{c.sub}</span></span></button>)}
-        <p className="muted" style={{ marginTop: ".4rem" }}>{saved.length ? `Saved on this phone: ${saved.join(", ")}.` : "Nothing saved yet in My things."} Everything stays on this phone. You can see it all in <a href="/files">My files</a>.</p>
+        <p className="muted" style={{ marginTop: ".4rem" }}>{saved.length ? `Saved on this device: ${saved.join(", ")}.` : "Nothing saved yet in My things."} Everything stays on this device. You can see it all in <a href="/files">My files</a>.</p>
       </div>}
       {tab === "docs" && <ScanDocs embedded />}
       {tab === "convert" && <ScanDocs embedded convert />}

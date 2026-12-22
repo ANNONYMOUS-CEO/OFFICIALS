@@ -21,7 +21,7 @@ with sync_playwright() as p:
     pg.get_by_role("button",name="Make it a plain table (no colour)").click(); pg.wait_for_timeout(500)
     # a stamp for this time, then colour it
     pg.get_by_role("button",name="Open Use just this time").click(); pg.get_by_role("button",name="Add a stamp for this time").click(); d=pg.get_by_role("dialog",name="Where is the stamp from?")
-    with pg.expect_file_chooser() as fc: d.get_by_role("button",name="From my phone files or gallery").click()
+    with pg.expect_file_chooser() as fc: d.get_by_role("button",name="From my device files or gallery").click()
     fc.value.set_files("/tmp/stamp.png"); pg.wait_for_timeout(3500)
     before=pg.locator(".paper .lay[data-kind=stamp] img").first.get_attribute("src")
     pg.get_by_role("button",name=re.compile("Show the colours for Temporary stamp")).click(); pg.get_by_role("button",name="Colour it Red").click(); pg.wait_for_timeout(700)

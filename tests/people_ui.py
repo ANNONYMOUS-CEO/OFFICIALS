@@ -24,7 +24,7 @@ with sync_playwright() as p:
     ck("each thing has an Add button", pg.get_by_role("button",name="Add the logo of Mr Okoro").count()==1)
     # add a stamp from the app's saved things
     pg.get_by_role("button",name="Add the stamp of Mr Okoro").click(); d=pg.get_by_role("dialog",name="Where is the stamp from?"); pg.wait_for_timeout(300)
-    ck("asks where it is from", d.get_by_role("button",name="From my phone files or gallery").count()==1 and d.get_by_role("button",name="From my cloud").count()==1)
+    ck("asks where it is from", d.get_by_role("button",name="From my device files or gallery").count()==1 and d.get_by_role("button",name="From my cloud").count()==1)
     d.get_by_role("button",name="From this app's saved things").click(); pg.wait_for_timeout(500); d.get_by_role("button",name="Pick My main one").click(); pg.wait_for_timeout(700)
     ck("stamp now saved under the name", pg.get_by_label("Use the stamp").count()==1)
     pg.get_by_role("button",name="Use all").last.click(); pg.wait_for_timeout(1500)

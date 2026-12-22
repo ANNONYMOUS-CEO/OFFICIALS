@@ -47,7 +47,7 @@ with sync_playwright() as p:
     # a logo ticked on one page shows only on that page, unless it is for every page
     thumbs().nth(2).click(); pg.wait_for_timeout(200)
     pg.get_by_role("button",name=re.compile("Insert")).first.click()
-    with pg.expect_file_chooser() as fc: pg.locator("button.qs-item",has_text="From my phone").click()
+    with pg.expect_file_chooser() as fc: pg.locator("button.qs-item",has_text="From my device").click()
     fc.value.set_files("/tmp/logo.png"); pg.get_by_role("button",name="It is a logo").click(); pg.wait_for_timeout(600)
     OPEN(pg)
     pg.get_by_label(re.compile("^Use the logo")).check(); pg.wait_for_timeout(300)

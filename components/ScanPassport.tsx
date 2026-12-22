@@ -41,7 +41,7 @@ export default function ScanPassport({ embedded = false }: { embedded?: boolean 
     return () => { live = false; };
   }, [mode, sheetPhotos.join("|").length, shelf.length, photoUrl, paperId, spId, count, lines, sizeId]); // eslint-disable-line react-hooks/exhaustive-deps
   const base = `passport-photo-${size.w}x${size.h}mm`;
-  async function share(blob: Blob, name: string, type: string) { const f = new File([blob], name, { type }); const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }; try { if (nav.share && nav.canShare?.({ files: [f] })) await nav.share({ files: [f], title: name }); else { download(blob, name); setMsg("This phone cannot open the share list from here, so it was downloaded. Open it and share from your files."); } } catch { /* cancelled */ } }
+  async function share(blob: Blob, name: string, type: string) { const f = new File([blob], name, { type }); const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }; try { if (nav.share && nav.canShare?.({ files: [f] })) await nav.share({ files: [f], title: name }); else { download(blob, name); setMsg("This device cannot open the share list from here, so it was downloaded. Open it and share from your files."); } } catch { /* cancelled */ } }
   const blobOf = async (u: string) => (await fetch(u)).blob();
   const pdf = () => sheetPdf(sheetPhotos, paper, size, sp, count === "all" ? "all" : Number(count), lines);
   async function print() { try { const b = await pdf(); const u = URL.createObjectURL(b); const w = window.open(u, "_blank"); if (!w) { setErr("Your browser stopped the print window. Allow pop-ups, or download the PDF and print it."); return; } setMsg("The PDF opened. Print it from there at 100% size, not “fit to page”."); } catch (e) { setErr((e as Error).message); } }
@@ -56,7 +56,7 @@ export default function ScanPassport({ embedded = false }: { embedded?: boolean 
         <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
           <button type="button" className="bt" onClick={() => setCam("user")} disabled={!!busy}>🤳 Front camera</button>
           <button type="button" className="bt" onClick={() => setCam("environment")} disabled={!!busy}>📷 Back camera</button>
-          <button type="button" className="bt ghost" onClick={() => pick.current?.click()} disabled={!!busy}>🖼 Pick from my phone</button>
+          <button type="button" className="bt ghost" onClick={() => pick.current?.click()} disabled={!!busy}>🖼 Pick from my device</button>
         </div>
         <input ref={pick} type="file" accept="image/*" hidden aria-label="Pick a picture" onChange={(e) => void process(e.target.files?.[0])} />
         <p className="muted" style={{ margin: 0, fontSize: ".88rem" }}>Before you snap: face the light, hair off the forehead, both ears, chin and shoulders in view, no cap, look straight into the camera. If one part did not show, snap again with that part showing.</p>

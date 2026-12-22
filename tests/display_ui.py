@@ -27,7 +27,7 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_selector("header"); ck("the choice is remembered after reloading", theme() == "dark" and eye() > 0.4)
     pg.get_by_role("button", name="Screen settings").click(); pg.get_by_role("radio", name="Normal Bright and clear").click()
     ck("Normal brings the usual screen back", theme() == "light" and eye() == 0)
-    pg.get_by_role("checkbox", name="Match my phone's dark setting").check(); ck("Auto follows the phone (light here)", theme() == "light")
+    pg.get_by_role("checkbox", name="Match my device's dark setting").check(); ck("Auto follows the phone (light here)", theme() == "light")
     b.close()
     b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 390, "height": 800}, color_scheme="dark"); pg = ctx.new_page(); pg.route("http://localhost:8000/**", route)
     pg.goto("http://localhost:3100/feed"); pg.evaluate("localStorage.setItem('officials_display', JSON.stringify({theme:'auto',eye:0}))"); pg.reload(); pg.wait_for_selector("header")

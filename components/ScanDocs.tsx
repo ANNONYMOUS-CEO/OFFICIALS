@@ -65,7 +65,7 @@ export default function ScanDocs({ embedded = false, convert = false, signFirst 
   const fileRef = useRef<HTMLInputElement>(null); const camRef = useRef<HTMLInputElement>(null); const imgBox = useRef<HTMLDivElement>(null); const dragPg = useRef<string | null>(null);
   const doc = docs[Math.min(cur, docs.length - 1)]; const pages = doc.pages; const page = pages.find((p) => p.id === pgId) || pages[0] || null; const pi = page ? pages.indexOf(page) : -1;
   useBackLayer(prev, () => setPrev(false)); useBackLayer(sign, () => { setSign(false); setPlacing(null); setStrokes([]); }); useBackLayer(cropOn, () => setCropOn(false));
-  // keep the work on this phone, so a closed page or a lost signal loses nothing
+  // keep the work on this device, so a closed page or a lost signal loses nothing
   const [draft, setDraft] = useState<Draft | null>(null); const ready = useRef(false);
   useEffect(() => { void loadDraft().then((d) => { setDraft(d); ready.current = true; }); }, []);
   useEffect(() => {
@@ -167,7 +167,7 @@ export default function ScanDocs({ embedded = false, convert = false, signFirst 
   async function doShare() {
     if (!need()) return; setBusy("Getting it ready to share…");
     try { const b = await pdfBlob(); const f = new File([b.blob], `${base}.pdf`, { type: "application/pdf" }); const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-      if (nav.share && nav.canShare?.({ files: [f] })) await nav.share({ files: [f], title: doc.name }); else { download(b.blob, `${base}.pdf`); setNote("This phone cannot open the share list from here, so the PDF was downloaded. Open it and share from your files."); } }
+      if (nav.share && nav.canShare?.({ files: [f] })) await nav.share({ files: [f], title: doc.name }); else { download(b.blob, `${base}.pdf`); setNote("This device cannot open the share list from here, so the PDF was downloaded. Open it and share from your files."); } }
     catch (e) { if ((e as Error).name !== "AbortError") setErr((e as Error).message || "Could not share"); } finally { setBusy(""); }
   }
   function doPrint() {
@@ -223,11 +223,11 @@ export default function ScanDocs({ embedded = false, convert = false, signFirst 
     <div style={{ display: "grid", gap: ".7rem" }}>
       <style>{CSS}</style>
       {!embedded && <h1>Scan documents</h1>}
-      <p className="muted" style={{ margin: 0 }}>{signFirst ? "Attach or snap the document, a PDF, a Word or Excel file or pictures. Open a page, tap “Sign or write on this page”, sign with your pen or your saved signature and stamp, then share, print or save it." : convert ? "Snap or attach a page, a PDF or pictures. Then turn it into Word, Excel, text, a typed document or a PDF." : "Snap or pick your papers. I trim and clean them. Then save, share or print one PDF. Everything happens on this phone."}</p>
+      <p className="muted" style={{ margin: 0 }}>{signFirst ? "Attach or snap the document, a PDF, a Word or Excel file or pictures. Open a page, tap “Sign or write on this page”, sign with your pen or your saved signature and stamp, then share, print or save it." : convert ? "Snap or attach a page, a PDF or pictures. Then turn it into Word, Excel, text, a typed document or a PDF." : "Snap or pick your papers. I trim and clean them. Then save, share or print one PDF. Everything happens on this device."}</p>
 
       {draft && <section className="card" role="status" aria-label="Unfinished scans" style={{ padding: ".6rem", display: "grid", gap: ".4rem", borderColor: "#0f6b56" }}>
         <b>You have scans you did not finish</b>
-        <span className="muted">{draft.docs.reduce((n, d) => n + d.pages.length, 0)} page{draft.docs.reduce((n, d) => n + d.pages.length, 0) === 1 ? "" : "s"} in {draft.docs.filter((d) => d.pages.length).length} PDF{draft.docs.filter((d) => d.pages.length).length === 1 ? "" : "s"}, kept on this phone.</span>
+        <span className="muted">{draft.docs.reduce((n, d) => n + d.pages.length, 0)} page{draft.docs.reduce((n, d) => n + d.pages.length, 0) === 1 ? "" : "s"} in {draft.docs.filter((d) => d.pages.length).length} PDF{draft.docs.filter((d) => d.pages.length).length === 1 ? "" : "s"}, kept on this device.</span>
         <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt sm" onClick={() => void resume()} style={{ margin: 0 }}>Continue where I stopped</button><button type="button" className="bt ghost sm" onClick={() => { void clearDraft(); setDraft(null); }} style={{ margin: 0 }}>Start fresh</button></div>
       </section>}
       {!convert && <section className="card" aria-label="My PDFs" style={{ padding: ".6rem" }}>
@@ -281,7 +281,7 @@ export default function ScanDocs({ embedded = false, convert = false, signFirst 
               <div style={{ display: "flex", gap: ".35rem", flexWrap: "wrap" }}>
                 <button type="button" className={signTab === "pen" ? "bt sm" : "bt ghost sm"} aria-pressed={signTab === "pen"} onClick={() => { setSignTab("pen"); setPlacing(null); }} style={{ margin: 0 }}>✍ Write with a pen</button>
                 {["signature", "stamp", "logo"].filter((k) => mineList[k]?.src).map((k) => <button key={k} type="button" className={signTab === k ? "bt sm" : "bt ghost sm"} aria-pressed={signTab === "placed" && placing?.src === mineList[k].src} onClick={() => { setSignTab("placed"); startPlace(mineList[k].src); }} style={{ margin: 0 }}>Use my {KEEP_NAME[k]}</button>)}
-                <label className="bt ghost sm" style={{ margin: 0, cursor: "pointer" }}>🖼 A picture from my phone<input type="file" accept="image/*" aria-label="Pick a picture to put on the page" style={{ display: "none" }} onChange={(e) => { void pickPicture(e.target.files?.[0]); e.target.value = ""; }} /></label>
+                <label className="bt ghost sm" style={{ margin: 0, cursor: "pointer" }}>🖼 A picture from my device<input type="file" accept="image/*" aria-label="Pick a picture to put on the page" style={{ display: "none" }} onChange={(e) => { void pickPicture(e.target.files?.[0]); e.target.value = ""; }} /></label>
               </div>
               {signTab === "pen" ? <>
                 <p className="muted" style={{ margin: 0, fontSize: ".9rem" }}>Write on the page above with your finger or a stylus. It goes exactly where you write.</p>
@@ -417,7 +417,7 @@ export default function ScanDocs({ embedded = false, convert = false, signFirst 
         <label style={{ margin: 0, display: "flex", gap: ".4rem", alignItems: "center" }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={searchable} onChange={(e) => setSearchable(e.target.checked)} />Make the PDF searchable (you can search and copy words from it; slower)</label>
         <label style={{ margin: 0 }}>Password for the PDF (optional)<input aria-label="Password for the PDF" type="text" autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Leave empty for no password" maxLength={40} /></label>
         <label style={{ margin: 0 }}>PDF size<select aria-label="PDF size" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>{SIZES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</select></label>
-        <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>Nothing is uploaded and there is no watermark. Your scans are kept on this phone while you work, so you can come back to them.</p>
+        <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>Nothing is uploaded and there is no watermark. Your scans are kept on this device while you work, so you can come back to them.</p>
       </section>}
 
       {cam && <CameraSheet batch={many} onDone={(f) => { setCam(false); const dt = new DataTransfer(); f.forEach((x) => dt.items.add(x)); void add(dt.files); }} onClose={() => setCam(false)} />}

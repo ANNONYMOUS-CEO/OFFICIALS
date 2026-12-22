@@ -11,6 +11,6 @@ with sync_playwright() as p:
     pg.on("pageerror",lambda e:errs.append(str(e)[:150])); pg.route("http://localhost:8000/**",route)
     pg.goto("http://localhost:3100/files"); pg.wait_for_timeout(600)
     pg.get_by_label("What is this file?").select_option("stamp")
-    pg.get_by_label("Pick the file from my phone").set_input_files("/tmp/stamp.png"); pg.wait_for_timeout(3500)
+    pg.get_by_label("Pick the file from my device").set_input_files("/tmp/stamp.png"); pg.wait_for_timeout(3500)
     ck("saved as main stamp", pg.get_by_text("Saved as your main").count()==1 and pg.get_by_role("button",name="Forget my stamp").count()==1)
     ck("no errors", not errs); print("ALL PASS" if ok else "SOME FAILED",errs)

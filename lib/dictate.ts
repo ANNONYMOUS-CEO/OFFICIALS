@@ -31,14 +31,14 @@ export function startDictation(lang0: string, onText: (t: string, final: boolean
   const lang = lang0 === "pcm-NG" ? "en-NG" : lang0; // phones have no Pidgin listener: English (Nigeria) hears it best
   const Ctor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
   const mk = (stop: () => void, pause = () => {}, resume = () => {}) => Object.assign(stop, { pause, resume }) as Dictation;
-  if (!Ctor) { onEnd("This browser cannot listen. Try Chrome on your phone."); return mk(() => {}); }
+  if (!Ctor) { onEnd("This browser cannot listen. Try Chrome on your device."); return mk(() => {}); }
   let done = ""; let stopped = false; let paused = false; let quick = 0; let r: SR; let t0 = 0;
   const show = (live: string) => onText(tidy(merge(done, live)), !live);
   const begin = () => {
     r = new Ctor(); r.lang = lang; r.continuous = false; r.interimResults = true; let session = ""; t0 = Date.now(); let heard = false;
     r.onresult = (e: any) => { let fin = ""; let live = ""; for (let i = 0; i < e.results.length; i++) { const t = String(e.results[i][0].transcript || "").trim(); if (!t) continue; if (e.results[i].isFinal) fin = merge(fin, t); else live = merge(live, t); } session = fin; heard = true; quick = 0; show(merge(fin, live, 1)); };
     // silence ("no-speech"), "aborted" and the like are NOT reasons to stop: only a blocked mic or no internet is
-    r.onerror = (e: any) => { const m = e.error === "not-allowed" || e.error === "service-not-allowed" ? "Allow the microphone to speak your text." : e.error === "network" ? "Voice typing needs internet on this phone." : ""; if (m) { stopped = true; onEnd(m); } };
+    r.onerror = (e: any) => { const m = e.error === "not-allowed" || e.error === "service-not-allowed" ? "Allow the microphone to speak your text." : e.error === "network" ? "Voice typing needs internet on this device." : ""; if (m) { stopped = true; onEnd(m); } };
     r.onend = () => {
       done = merge(done, session); session = ""; if (stopped || paused) return;
       if (!heard && Date.now() - t0 < 1500) quick++; else quick = 0;   // listening ended at once: wait a little longer each time

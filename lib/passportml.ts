@@ -13,7 +13,7 @@ export function measure(cut: HTMLCanvasElement) {
   return { crownY: top, subject: { l, r, b: bot }, headL: hl, headR: hr };
 }
 
-/** Cuts the person out and finds the face. The first time it needs the internet; after that the phone keeps it. */
+/** Cuts the person out and finds the face. The first time it needs the internet; after that the device keeps it. */
 export async function analyse(base: HTMLCanvasElement): Promise<Analysis> {
   const hook = (typeof window !== "undefined" ? (window as unknown as { __passportML?: (c: HTMLCanvasElement) => Promise<{ cut: HTMLCanvasElement; face: Face | null; faces?: number }> }).__passportML : undefined);
   let cut: HTMLCanvasElement; let face: Face | null = null; let faces = 0;

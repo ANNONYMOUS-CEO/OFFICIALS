@@ -39,7 +39,7 @@ export default function DisplaySheet({ onClose }: { onClose: () => void }) {
             <label style={{ textTransform: "none" }}>Warmth: {d.eye}%
               <input type="range" min={10} max={100} step={5} value={d.eye} onChange={(e) => change({ ...d, eye: Number(e.target.value) })} aria-label="Eye comfort strength" /></label>)}
           <label style={{ display: "flex", alignItems: "center", gap: ".6rem", textTransform: "none", fontSize: ".95rem" }}>
-            <input type="checkbox" checked={d.theme === "auto"} onChange={(e) => change({ ...d, theme: e.target.checked ? "auto" : "light" })} />Match my phone's dark setting</label>
+            <input type="checkbox" checked={d.theme === "auto"} onChange={(e) => change({ ...d, theme: e.target.checked ? "auto" : "light" })} />Match my device's dark setting</label>
         </div>
       </div>
     </div>

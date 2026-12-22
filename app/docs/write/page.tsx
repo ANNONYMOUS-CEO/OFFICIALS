@@ -114,7 +114,7 @@ export default function Write() {
       try { sig = (await api("/me/signature")).signature || null; } catch { /* none */ }
       const m = /^company:(.+)$/.exec(space); if (m) { try { stamp = (await api(`/companies/${m[1]}`)).stamp || null; } catch { /* none */ } }
       setMine({ brand: brand || {}, sig, stamp }); setMineMsg("");
-    } catch { setMine(null); setMineMsg("Sign in to use your saved details. You can still type new ones or add pictures from your phone."); }
+    } catch { setMine(null); setMineMsg("Sign in to use your saved details. You can still type new ones or add pictures from your device."); }
   }
 
   // ---- editing helpers ----
@@ -136,9 +136,9 @@ export default function Write() {
   async function fromPhone(f: File | null, kind: Kind) {
     if (!f) return; setErr(""); setBusy("Preparing…");
     try {
-      if (kind === "signature") { await addLayer("signature", await signatureFromPhoto(f), "From my phone"); }
-      else if (kind === "stamp") { await addLayer("stamp", await removePaper(f), "From my phone"); }
-      else if (kind === "logo") { await addLayer("logo", await fileUrl(f), "From my phone"); }
+      if (kind === "signature") { await addLayer("signature", await signatureFromPhoto(f), "From my device"); }
+      else if (kind === "stamp") { await addLayer("stamp", await removePaper(f), "From my device"); }
+      else if (kind === "logo") { await addLayer("logo", await fileUrl(f), "From my device"); }
       else if (kind === "head") { const c = await loadScaled(f, 1600); setHeader(await makeHeader(toJpeg(c, 1600, 0.85), c.width, c.height, "Your picture")); setHdrOn(false); setLive("Letterhead attached and kept aside. Tick “Use the letterhead” under Attached to this document when you want it behind your text."); }
       else if (kind === "ocr") { const c = await loadScaled(f); setBusy("Reading the text (first time loads the reader)…"); const r = await readText(c); insertHtml(r.text ? r.text.split(/\n/).map((l) => `<div>${esc(l) || "<br>"}</div>`).join("") : "<div>(No text found)</div>"); }
       else insertHtml(imgHtml(await fileUrl(f), SIZE[kind], kind));
@@ -545,7 +545,7 @@ export default function Write() {
     if (!text && !hasImg) return; const L = latest.current; if (!docId.current) { docId.current = newId(); try { localStorage.setItem(DOCID, docId.current); } catch { /* fine */ } }
     const first = (pg[0] || "").replace(/<\/(div|p|h\d|li)>/g, "\n").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").split("\n").map((x) => x.trim()).find(Boolean) || "";
     try { const rec = { id: docId.current, name: (L.title && L.title !== "Document" ? L.title : first.slice(0, 40)) || "Untitled", updated: Date.now(), words: text ? text.split(" ").length : 0, snippet: text.slice(0, 140), pages: pg, header: L.header, hdrOn: L.hdrOn, layers: L.layers, title: L.title }; await saveDocFile(rec); if (autoOn() && signedIn() && Date.now() - cloudT.current > 20000 && rec.updated - lastCloud.current > 0 && JSON.stringify(rec.pages) !== cloudHash.current) { cloudT.current = Date.now(); cloudHash.current = JSON.stringify(rec.pages); lastCloud.current = rec.updated; void pushDoc(rec).catch(() => { cloudHash.current = ""; }); } }
-    catch { fileErr.current = true; setErr("This phone is full, so I could not keep this in My files. Delete some old files in My files."); }
+    catch { fileErr.current = true; setErr("This device is full, so I could not keep this in My files. Delete some old files in My files."); }
   }
   useEffect(() => { const t = setInterval(() => void saveFile(), 4000); const v = () => { if (document.visibilityState === "hidden") void saveFile(); }; document.addEventListener("visibilitychange", v); return () => { clearInterval(t); document.removeEventListener("visibilitychange", v); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -804,7 +804,7 @@ body.wfocus .pwrap{margin:0}
         <p className="muted" style={{ margin: ".4rem 0 0" }}>In the preview you can zoom, choose what goes in (letterhead, signature, stamp…) and save as PDF, Word, picture or print.</p>
       </section>
 
-      <input ref={phoneFile} type="file" accept="image/*" hidden aria-label="Choose a picture from this phone" onChange={(e) => phoneChosen(e.target.files?.[0])} />
+      <input ref={phoneFile} type="file" accept="image/*" hidden aria-label="Choose a picture from this device" onChange={(e) => phoneChosen(e.target.files?.[0])} />
 
       {bubble && !menu && typeof window !== "undefined" && <div className="wbubble" role="toolbar" aria-label="Highlighted words" style={{ left: Math.max(8, Math.min(bubble.x - 100, window.innerWidth - 230)), top: bubble.y + 54 > window.innerHeight ? Math.max(8, bubble.y - 100) : bubble.y + 12 }}>
         {!bubble.inMv && <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { makeMovable(); setBubble(null); }}>⧉ Movable box</button>}
@@ -835,7 +835,7 @@ body.wfocus .pwrap{margin:0}
           {ins === "home" && <div style={{ display: "grid", gap: ".5rem", marginTop: ".6rem" }}>
             <p className="muted" style={{ margin: 0 }}>Where is it coming from? It goes where your cursor is.</p>
             <button type="button" className="qs-item" onClick={() => { setIns("studio"); openDesigns(); }} style={{ textAlign: "left" }}><span className="ico">🎨</span><span style={{ flex: 1 }}><b>From Studio</b><br /><span>Letterheads, logos, signatures and stamps you made</span></span></button>
-            <button type="button" className="qs-item" onClick={() => phoneFile.current?.click()} style={{ textAlign: "left" }}><span className="ico">📱</span><span style={{ flex: 1 }}><b>From my phone</b><br /><span>A photo or picture on this phone</span></span></button>
+            <button type="button" className="qs-item" onClick={() => phoneFile.current?.click()} style={{ textAlign: "left" }}><span className="ico">📱</span><span style={{ flex: 1 }}><b>From my device</b><br /><span>A photo or picture on this device</span></span></button>
             <button type="button" className="qs-item" onClick={() => { void listClips().then(setClips); setIns("clips"); }} style={{ textAlign: "left" }}><span className="ico">📋</span><span style={{ flex: 1 }}><b>My copied pictures</b><br /><span>A page or design you copied as a picture</span></span></button>
             <button type="button" className="qs-item" onClick={() => { setMyTables(listTables()); setIns("tables"); }} style={{ textAlign: "left" }}><span className="ico">▦</span><span style={{ flex: 1 }}><b>My tables</b><br /><span>Tables you made and saved in the Table section</span></span></button>
             <button type="button" className="qs-item" onClick={() => setIns("details")} style={{ textAlign: "left" }}><span className="ico">👤</span><span style={{ flex: 1 }}><b>Details</b><br /><span>My address and phone, or someone else&apos;s</span></span></button>

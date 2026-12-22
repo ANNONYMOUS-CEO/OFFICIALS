@@ -17,7 +17,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={"width":412,"height":900}); pg=ctx.new_page(); errs=[]; pg.on("pageerror",lambda e:errs.append(str(e)[:150])); pg.route("http://localhost:8000/**",route); pg.on("dialog",lambda d:d.accept())
     pg.goto("http://localhost:3100/docs/write")
     # an old signature saved far below the page (the old bug) must not make extra pages
-    old=json.dumps([{"id":"old1","kind":"signature","name":"From my phone","orig":S,"src":S,"nw":100,"nh":50,"on":True,"z":"front","shape":"none","x":30,"y":640,"w":42,"pg":0,"all":False,"placed":True}])
+    old=json.dumps([{"id":"old1","kind":"signature","name":"From my device","orig":S,"src":S,"nw":100,"nh":50,"on":True,"z":"front","shape":"none","x":30,"y":640,"w":42,"pg":0,"all":False,"placed":True}])
     pg.evaluate("""([l,s])=>{localStorage.setItem('token','t');localStorage.setItem('officials_write_layers',l);localStorage.setItem('officials_keepers',JSON.stringify({letterhead:{src:s,w:600,h:848}}))}""",[old,S]); pg.reload(); pg.wait_for_timeout(800)
     pg.get_by_text("Formal letter").first.click(); pg.wait_for_timeout(300); dlg=pg.get_by_role("dialog",name="Templates"); dlg.get_by_text("Ask me, one part at a time").click()
     for a in ["Number 15 Opoku close","The MD","Yesterday Ltd","Request for leave","I want leave for my sister's wedding.","Ada Obi"]:

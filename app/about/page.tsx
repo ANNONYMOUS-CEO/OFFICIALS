@@ -4,7 +4,7 @@ export default function About() {
   return (
     <div className="card doc">
       <h1>How Officials works</h1>
-      <p>Officials is one app for three kinds of people: individuals, businesses and professionals, and companies. Pick your type when you sign up. You can use everything from your phone, tablet or computer.</p>
+      <p>Officials is one app for three kinds of people: individuals, businesses and professionals, and companies. Pick your type when you sign up. You can use everything from your device, tablet or computer.</p>
       <h2>Individuals</h2>
       <ul>
         <li>Build a profile and CV once, then print them or send them.</li>

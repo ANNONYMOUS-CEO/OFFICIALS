@@ -34,7 +34,7 @@ with sync_playwright() as p:
     panel.get_by_label("Use my logo").click(); pg.wait_for_timeout(300); ck("untick hides the logo", pg.locator(".paper .lay").count()==1)
     # save a letterhead for good via phone attach, then use it in a fresh doc
     pg.get_by_role("button",name="＋ Insert").click(); pg.wait_for_timeout(400)
-    html=pg.content(); print("insert opened:", "From my phone" in html or "phone" in html.lower())
+    html=pg.content(); print("insert opened:", "From my device" in html or "phone" in html.lower())
     pg.evaluate("(l)=>localStorage.setItem('officials_keepers',JSON.stringify({letterhead:{src:l,w:600,h:800},stamp:{src:l}}))",S); pg.reload(); pg.wait_for_timeout(900)
     if pg.get_by_role("button",name="Continue").count(): pg.get_by_role("button",name="Continue").first.click()
     pg.wait_for_timeout(400)

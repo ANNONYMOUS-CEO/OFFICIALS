@@ -7,7 +7,7 @@ const signedIn = () => { try { return !!localStorage.getItem("token"); } catch {
 const local = (): MyTpl[] => { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; } };
 const putLocal = (l: MyTpl[]) => { try { localStorage.setItem(KEY, JSON.stringify(l)); } catch { /* storage full or blocked */ } };
 
-/** Signed in: kept on the server so they follow the person to any phone. Not signed in: kept on this phone only. */
+/** Signed in: kept on the server so they follow the person to any device. Not signed in: kept on this device only. */
 export async function listMine(): Promise<MyTpl[]> {
   if (!signedIn()) return local();
   try { const r = await api("/me/doc-templates"); return Array.isArray(r?.items) ? (r.items as MyTpl[]) : local(); } catch { return local(); }

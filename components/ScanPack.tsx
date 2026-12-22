@@ -92,7 +92,7 @@ export default function ScanPack({ embedded = false }: { embedded?: boolean }) {
   async function saveToFiles() {
     if (!pages.length) { setErr("Add at least one page first."); return; }
     setBusy("Saving in My files…"); setErr("");
-    try { const b = await buildFitted(toPack(), opts()); await addScanFile(title.trim() || "Scanned document", b.pages, b.blob); setNote(`Saved in My files: ${b.pages} pages, ${(b.blob.size / 1e6).toFixed(2)} MB. It stays on this phone.`); } catch (e) { setErr((e as Error).message || "Could not save it here"); } finally { setBusy(""); }
+    try { const b = await buildFitted(toPack(), opts()); await addScanFile(title.trim() || "Scanned document", b.pages, b.blob); setNote(`Saved in My files: ${b.pages} pages, ${(b.blob.size / 1e6).toFixed(2)} MB. It stays on this device.`); } catch (e) { setErr((e as Error).message || "Could not save it here"); } finally { setBusy(""); }
   }
   const [ocr, setOcr] = useState<{ text: string; conf: number } | null>(null); const [ocrBusy, setOcrBusy] = useState("");
   async function read(p: Pg) { setOcr(null); setOcrBusy("Loading the reader (first time only)…"); try { const r = await readText(p.canvas, (x) => setOcrBusy(`Reading… ${Math.round(x * 100)}%`)); setOcr({ text: r.text, conf: r.confidence }); } catch { setErr("Could not read this page. Try Clean or Black & white first."); } finally { setOcrBusy(""); } }
@@ -101,7 +101,7 @@ export default function ScanPack({ embedded = false }: { embedded?: boolean }) {
   return (
     <main className={embedded ? undefined : "wrap"} style={embedded ? undefined : { maxWidth: 880 }}>
       {!embedded && <h1>Scan and pack</h1>}
-      <p className="muted">Snap or pick your papers, clean them, put them in order and get one neat numbered PDF. It all happens on your phone: nothing is uploaded, there is no watermark and no limit.</p>
+      <p className="muted">Snap or pick your papers, clean them, put them in order and get one neat numbered PDF. It all happens on your device: nothing is uploaded, there is no watermark and no limit.</p>
       <section className="card">
         <div style={{ display: "flex", flexWrap: "wrap", gap: ".5rem" }}>
           <label className="bt" style={{ cursor: "pointer", margin: 0 }}>Snap a page<input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => add(e.target.files)} /></label>

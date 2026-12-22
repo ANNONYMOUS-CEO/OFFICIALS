@@ -22,7 +22,7 @@ export default function AccountSettings() {
     if (!ok) { setNote("We could not confirm it is you."); return; }
     try {
       if (on) localStorage.removeItem(BIO_FLAG); else { localStorage.setItem(BIO_FLAG, "1"); sessionStorage.setItem(UNLOCKED, "1"); }
-    } catch { setNote("This phone would not save the setting."); return; }
+    } catch { setNote("This device would not save the setting."); return; }
     setOn(!on); setNote(on ? "Unlock turned off." : "Unlock turned on. Officials will ask for it when you open the app.");
   }
   const [del, setDel] = useState({ open: false, pw: "", note: "", busy: false });
@@ -48,7 +48,7 @@ export default function AccountSettings() {
       <h2>Account</h2>
       {native && (available
         ? <p><button type="button" onClick={toggle}>{on ? "Turn off unlock with fingerprint or face" : "Turn on unlock with fingerprint or face"}</button></p>
-        : <p className="muted">To lock Officials, set up a fingerprint, face or screen lock in your phone settings.</p>)}
+        : <p className="muted">To lock Officials, set up a fingerprint, face or screen lock in your device settings.</p>)}
       <p role="status">{note}</p>
       <h3>Change password</h3>
       <label>Current password<input type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></label>

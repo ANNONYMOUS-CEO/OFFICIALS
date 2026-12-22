@@ -1,10 +1,10 @@
-/** A very small store on this phone (IndexedDB), for things too big for localStorage: documents and copied pictures. */
+/** A very small store on this device (IndexedDB), for things too big for localStorage: documents and copied pictures. */
 const DB = "officials_files";
 function open(): Promise<IDBDatabase> {
   return new Promise((res, rej) => {
     const r = indexedDB.open(DB, 4);
     r.onupgradeneeded = () => { const d = r.result; for (const s of ["docs", "clips", "scans", "shelf", "scandraft"]) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: "id" }); };
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(new Error("This phone would not let me save files here."));
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(new Error("This device would not let me save files here."));
   });
 }
 const run = async <T,>(store: string, mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> => {

@@ -1,4 +1,4 @@
-/** Things used again and again (signature, stamp, letterhead, logo, passport photo and any name I add), kept on this phone until the person removes them. */
+/** Things used again and again (signature, stamp, letterhead, logo, passport photo and any name I add), kept on this device until the person removes them. */
 export type KeepKind = string;
 export type Keeper = { src: string; w?: number; h?: number; name?: string };
 const KEY = "officials_keepers"; const CKEY = "officials_keep_custom";
@@ -10,7 +10,7 @@ export function addCustomKind(label: string): string {
   const clean = label.replace(/\s+/g, " ").trim().slice(0, 30); if (!clean) throw new Error("Write a name first.");
   const all = customKinds(); const old = all.find((c) => c.label.toLowerCase() === clean.toLowerCase()) || DEFAULT_KINDS.map((k) => ({ id: k, label: BASE[k] })).find((c) => c.label.toLowerCase() === clean.toLowerCase()); if (old) return old.id;
   const id = "x-" + (clean.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "item") + "-" + Math.random().toString(36).slice(2, 5);
-  try { localStorage.setItem(CKEY, JSON.stringify([...all, { id, label: clean }])); } catch { throw new Error("This phone has no room left."); } return id;
+  try { localStorage.setItem(CKEY, JSON.stringify([...all, { id, label: clean }])); } catch { throw new Error("This device has no room left."); } return id;
 }
 export function removeCustomKind(id: string): void { try { localStorage.setItem(CKEY, JSON.stringify(customKinds().filter((c) => c.id !== id))); } catch { /* ignore */ } unkeep(id); }
 /** The words used for a kind: the fixed ones, or the name the person gave. */
@@ -21,6 +21,6 @@ export const layerKindOf = (k: string): "logo" | "signature" | "stamp" | "item" 
 export function readKeepers(): Record<string, Keeper> { try { const o = JSON.parse(localStorage.getItem(KEY) || "{}"); return o && typeof o === "object" ? o : {}; } catch { return {}; } }
 export function keep(kind: KeepKind, k: Keeper): void {
   const all = readKeepers(); all[kind] = k;
-  try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { throw new Error("This phone has no room left to keep that picture. Remove an old saved item first."); }
+  try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { throw new Error("This device has no room left to keep that picture. Remove an old saved item first."); }
 }
 export function unkeep(kind: KeepKind): void { const all = readKeepers(); delete all[kind]; try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* ignore */ } }

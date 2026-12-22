@@ -21,7 +21,7 @@ with sync_playwright() as p:
     pg.get_by_role("button",name="Templates").click(); pg.get_by_role("button",name=re.compile(r"^▤ Formal letter")).click(); pg.get_by_role("button",name="Put the layout in, I will type").click()
     t=pg.locator(".paper .body").inner_text(); ck("starter layout inserted", "Dear Sir/Madam" in t and "[Your name]" in t)
     pg.locator(".paper .body").click(); pg.keyboard.press("Control+End"); pg.keyboard.type(" extra words here"); pg.wait_for_timeout(2800)
-    ck("word count and saved note shown", pg.get_by_text("saved on this phone at").count()==1 and pg.get_by_text("words on this page").count()==1)
+    ck("word count and saved note shown", pg.get_by_text("saved on this device at").count()==1 and pg.get_by_text("words on this page").count()==1)
     # colour a word red
     pg.keyboard.press("Shift+Control+ArrowLeft"); pg.get_by_label("Text colour").select_option("#d62828")
     pg.get_by_role("button",name="Undo").click(); pg.wait_for_timeout(200)

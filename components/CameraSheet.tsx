@@ -52,7 +52,7 @@ export default function CameraSheet({ batch, onDone, onClose, facing: facing0 = 
         <button type="button" aria-label="Snap this page" disabled={!ready} onClick={snap} style={{ width: 68, height: 68, borderRadius: "50%", border: "5px solid #fff", background: "#0f6b56", margin: 0, padding: 0 }} />
         {batch && <button type="button" className="bt" disabled={!shots.length} onClick={() => onDone(shots.map((s) => s.file))} style={{ margin: 0 }}>✓ Done ({shots.length})</button>}
       </div>
-      <p style={{ margin: 0, textAlign: "center", fontSize: ".85rem", opacity: .85 }}>{guide ? "Put your face inside the oval, shoulders in the curve. Forehead, both ears and chin must show. Face the light, then tap the round button." : batch ? "Snap each page one after the other. Tap Done when you have them all." : "Hold the phone above the paper and tap the round button."}</p>
+      <p style={{ margin: 0, textAlign: "center", fontSize: ".85rem", opacity: .85 }}>{guide ? "Put your face inside the oval, shoulders in the curve. Forehead, both ears and chin must show. Face the light, then tap the round button." : batch ? "Snap each page one after the other. Tap Done when you have them all." : "Hold the camera above the paper and tap the round button."}</p>
     </div>
   </div>;
 }
