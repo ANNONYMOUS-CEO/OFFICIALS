@@ -6,7 +6,7 @@ type Block =
   | { k: "p"; align: "left" | "center" | "right" | "justify"; runs: Run[]; lh: number; mark?: string; indent: number; after: number }
   | { k: "img"; src: string; wmm: number; hmm: number; align: string };
 export type Header = { src: string; w: number; h: number; every: boolean; top: number } | null; // a letterhead is a whole page picture behind the text; top = where typing starts (mm)
-export type WriteOpts = { header: Header; numbers: boolean; title: string; layers?: Layer[]; firstTop?: number };
+export type WriteOpts = { header: Header; numbers: boolean; title: string; layers?: Layer[]; tops?: number[] }; // tops: how far down page one starts for each page of the document (a logo at the top pushes it down)
 
 const PX_MM = 25.4 / 96, PT_MM = 25.4 / 72;
 const fam = (s: string): Run["f"] => /courier|mono/i.test(s) ? "courier" : /times|georgia|serif|cambria/i.test(s) && !/sans/i.test(s) ? "times" : "helvetica";
@@ -51,14 +51,15 @@ export function readBlocks(root: HTMLElement, pxPerMm: number): Block[] {
   walk(root, null, 0); return blocks;
 }
 
-export async function writePdf(root: HTMLElement, o: WriteOpts): Promise<Blob> {
+export async function writePdf(rootIn: HTMLElement | HTMLElement[], o: WriteOpts): Promise<Blob> {
+  const roots = Array.isArray(rootIn) ? rootIn : [rootIn]; const root0 = roots[0];
   const { jsPDF } = await import("jspdf"); const doc = new jsPDF({ unit: "mm", format: "a4", compress: true }); const W = 210, H = 297, MX = 20, MT = 20; const MB = o.header?.every ? 28 : 20;
-  const pxPerMm = root.getBoundingClientRect().width / W; const blocks = readBlocks(root, pxPerMm); const hdr = o.header;
-  let page = 1; let y = MT; const top = () => { let t = hdr && (hdr.every || page === 1) ? Math.max(MT, hdr.top) : MT; if (page === 1 && o.firstTop) t = Math.max(t, o.firstTop); return t; };
+  const pxPerMm = root0.getBoundingClientRect().width / W; const hdr = o.header;
+  let page = 1; let y = MT; let ri = 0; let first = 1; const top = () => { let t = hdr && (hdr.every || page === 1) ? Math.max(MT, hdr.top) : MT; if (page === first) t = Math.max(t, o.tops?.[ri] || 0); return t; };
   const lays = (o.layers || []).filter((l) => l.on);
-  const putLayer = (l: Layer) => doc.addImage(l.src, /png/i.test(l.src.slice(0, 20)) ? "PNG" : "JPEG", l.x, l.y - (pageOf(l.y) - 1) * H, l.w, hOf(l), undefined, "FAST");
-  const drawHeader = () => { if (hdr && (hdr.every || page === 1)) doc.addImage(hdr.src, "JPEG", 0, 0, W, H, undefined, "FAST"); lays.filter((l) => l.z === "back" && pageOf(l.y) === page).forEach(putLayer); }; // pictures set behind the text go down first
-  drawHeader(); y = top();
+  const mine = (l: Layer, z: string, sheet: number) => l.z === z && Math.floor(l.y / H) === sheet && ((l.pg ?? 0) === ri || (l.all && sheet === 0));
+  const putLayer = (l: Layer, sheet: number) => doc.addImage(l.src, /png/i.test(l.src.slice(0, 20)) ? "PNG" : "JPEG", l.x, l.y - sheet * H, l.w, hOf(l), undefined, "FAST");
+  const drawHeader = () => { if (hdr && (hdr.every || page === 1)) doc.addImage(hdr.src, "JPEG", 0, 0, W, H, undefined, "FAST"); lays.filter((l) => mine(l, "back", page - first)).forEach((l) => putLayer(l, page - first)); }; // pictures set behind the text go down first
   const newPage = () => { doc.addPage(); page++; drawHeader(); y = top(); };
   const setF = (r: Run) => { doc.setFont(r.f, r.b && r.i ? "bolditalic" : r.b ? "bold" : r.i ? "italic" : "normal"); doc.setFontSize(r.pt); };
 
@@ -85,7 +86,10 @@ export async function writePdf(root: HTMLElement, o: WriteOpts): Promise<Blob> {
     return yc - yy;
   };
 
-  for (const b of blocks) {
+  for (ri = 0; ri < roots.length; ri++) {
+    const root = roots[ri]; const blocks = readBlocks(root, pxPerMm);
+    if (ri > 0) { doc.addPage(); } page = doc.getNumberOfPages(); first = page; drawHeader(); y = top();
+    for (const b of blocks) {
     if (b.k === "img") { let w = b.wmm, h = b.hmm; if (h > H - MB - top()) { h = H - MB - top(); w = h * (b.wmm / b.hmm); } if (y + h > H - MB) newPage(); const x = b.align === "center" ? (W - w) / 2 : b.align === "right" ? W - MX - w : MX; doc.addImage(b.src, /png/i.test(b.src.slice(0, 20)) ? "PNG" : "JPEG", x, y, w, h, undefined, "FAST"); y += h + 2; continue; }
     layout(b, MX, W - 2 * MX, true, y, () => newPage()); y += b.after;
   }
@@ -93,15 +97,17 @@ export async function writePdf(root: HTMLElement, o: WriteOpts): Promise<Blob> {
   // movable items: boxes and pictures sit where they were dropped (page = how far down the paper they are)
   const paper = root.getBoundingClientRect();
   root.querySelectorAll<HTMLElement>(".mv:not([data-off])").forEach((m) => {
-    const r = m.getBoundingClientRect(); const xmm = (r.left - paper.left) / pxPerMm, ymm = (r.top - paper.top) / pxPerMm; const pg = Math.max(1, Math.floor(ymm / H) + 1); while (doc.getNumberOfPages() < pg) { doc.addPage(); }
-    doc.setPage(pg); const py = ymm - (pg - 1) * H; const img = m.querySelector("img");
+    const r = m.getBoundingClientRect(); const xmm = (r.left - paper.left) / pxPerMm, ymm = (r.top - paper.top) / pxPerMm; const sh = Math.max(0, Math.floor(ymm / H)); const pg = first + sh; while (doc.getNumberOfPages() < pg) { doc.addPage(); }
+    doc.setPage(pg); const py = ymm - sh * H; const img = m.querySelector("img");
     if (img) { const w = r.width / pxPerMm; const h = w * ((img as HTMLImageElement).naturalHeight / ((img as HTMLImageElement).naturalWidth || 1)); doc.addImage((img as HTMLImageElement).src, /png/i.test((img as HTMLImageElement).src.slice(0, 20)) ? "PNG" : "JPEG", xmm, py, w, h, undefined, "FAST"); return; }
     const bl = readBlocks(m, pxPerMm).filter((q): q is Extract<Block, { k: "p" }> => q.k === "p"); const save = y; y = py;
     for (const q of bl) { const h = layout(q, xmm, r.width / pxPerMm, true, y, () => {}); void h; y += q.after; } y = save;
   });
   // pictures attached as layers: behind-the-text ones were drawn with each page, in-front ones go on top now
-  const maxPg = Math.max(0, ...lays.map((l) => pageOf(l.y))); while (doc.getNumberOfPages() < maxPg) { doc.addPage(); page++; drawHeader(); }
-  lays.filter((l) => l.z === "front").forEach((l) => { doc.setPage(pageOf(l.y)); putLayer(l); });
+  const mineHere = lays.filter((l) => (l.pg ?? 0) === ri || l.all); const maxSheet = Math.max(0, ...mineHere.map((l) => Math.floor(l.y / H)));
+  page = doc.getNumberOfPages(); while (page - first < maxSheet) { doc.addPage(); page++; drawHeader(); }
+  for (let sh = 0; page - first >= sh; sh++) lays.filter((l) => mine(l, "front", sh)).forEach((l) => { doc.setPage(first + sh); putLayer(l, sh); });
+  }
   const n = doc.getNumberOfPages(); if (o.numbers) for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(120, 130, 126); doc.text(`${i} / ${n}`, W / 2, H - 8, { align: "center" }); }
   return doc.output("blob");
 }

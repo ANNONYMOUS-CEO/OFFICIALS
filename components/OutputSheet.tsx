@@ -11,11 +11,13 @@ type Props = {
   word?: (off: Set<string>) => Promise<Blob>;
   excel?: () => Promise<Blob>;
   onClose: () => void;
+  defaultMode?: "scroll" | "swipe";               // swipe = one page at a time, slide sideways; scroll = rolled out like a PDF
 };
 const slug = (s: string) => (s || "document").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "document";
 const toBlob = (c: HTMLCanvasElement, type: string, q = 0.92) => new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not save the picture"))), type, q));
 
-export default function OutputSheet({ name, items = [], make, word, excel, onClose }: Props) {
+export default function OutputSheet({ name, items = [], make, word, excel, onClose, defaultMode = "scroll" }: Props) {
+  const [mode, setMode] = useState<"scroll" | "swipe">(defaultMode); const [idx, setIdx] = useState(0); const sw = useRef<HTMLDivElement>(null);
   const [off, setOff] = useState<Set<string>>(new Set()); const [pages, setPages] = useState<HTMLCanvasElement[]>([]); const [srcs, setSrcs] = useState<string[]>([]);
   const [busy, setBusy] = useState("Making your preview…"); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   const [z, setZ] = useState(1); const box = useRef<HTMLDivElement>(null); const [fmt, setFmt] = useState<"jpg" | "png">("jpg"); const seq = useRef(0);
@@ -29,6 +31,7 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
   useEffect(() => { const t = setTimeout(() => run(off), 120); return () => clearTimeout(t); }, [off, run]);
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
 
+  const goTo = (i: number) => { setIdx(i); if (mode === "swipe") { const el = sw.current; if (el) el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" }); } else box.current?.querySelector(`[data-pg="${i}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const toggle = (k: string) => setOff((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
   const w = () => box.current?.clientWidth || 360; const h = () => box.current?.clientHeight || 600;
   const ratio = pages[0] ? pages[0].height / pages[0].width : 1.414;
@@ -66,18 +69,24 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
         <b style={{ flex: 1, minWidth: 90 }}>Preview</b>
         <span style={{ display: "flex", gap: ".25rem", alignItems: "center" }}>{G("−", () => zoom(1 / 1.25), "Zoom out")}<span aria-live="polite" style={{ minWidth: 44, textAlign: "center", fontSize: ".85rem" }}>{Math.round(z * 100)}%</span>{G("+", () => zoom(1.25), "Zoom in")}{G("Fit width", () => setZ(1))}{G("Whole page", fitPage)}{G("Real size", actual)}</span>
         <button type="button" className="bt ghost sm" onClick={onClose} style={{ margin: 0, minHeight: 40 }}>Close</button>
+        <span style={{ display: "flex", gap: ".25rem", width: "100%" }}><button type="button" className={mode === "swipe" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "swipe"} onClick={() => setMode("swipe")} style={{ margin: 0, minHeight: 38 }}>Swipe pages</button><button type="button" className={mode === "scroll" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "scroll"} onClick={() => setMode("scroll")} style={{ margin: 0, minHeight: 38 }}>Scroll like a PDF</button></span>
       </div>
       {items.length > 0 && <div style={{ padding: ".4rem .6rem", borderBottom: "1px solid #33423c", display: "flex", gap: ".4rem 1rem", flexWrap: "wrap", alignItems: "center" }}>
         <span style={{ fontSize: ".85rem", opacity: .8 }}>Put in this document:</span>
         {items.map((it) => <label key={it.key} style={{ display: "flex", gap: ".35rem", alignItems: "center", margin: 0, fontSize: ".95rem", minHeight: 36 }}><input type="checkbox" style={{ width: 20, height: 20 }} checked={!off.has(it.key)} onChange={() => toggle(it.key)} />{it.label}</label>)}
       </div>}
-      <div ref={box} aria-label="Pages" style={{ flex: 1, overflow: "auto", padding: 12, background: "#2a3430", WebkitOverflowScrolling: "touch" }}>
-        {err && <p role="alert" style={{ color: "#ffb4a8" }}>{err}</p>}
-        {busy && !pages.length && <p role="status">{busy}</p>}
-        <div style={{ width: `${z * 100}%`, minWidth: 0, margin: "0 auto", opacity: busy && pages.length ? .55 : 1 }}>
-          {srcs.map((s, i) => <div key={i} style={{ marginBottom: 12 }}><img src={s} alt={`Page ${i + 1}`} style={{ width: "100%", display: "block", background: "#fff", boxShadow: "0 2px 12px rgba(0,0,0,.5)" }} /><div style={{ textAlign: "center", fontSize: ".75rem", opacity: .7, marginTop: 3 }}>Page {i + 1} of {srcs.length}</div></div>)}
-        </div>
+      <div ref={box} aria-label="Pages" style={{ flex: 1, overflow: mode === "swipe" ? "hidden" : "auto", padding: mode === "swipe" ? 0 : 12, background: "#2a3430", WebkitOverflowScrolling: "touch", minHeight: 0 }}>
+        {err && <p role="alert" style={{ color: "#ffb4a8", padding: 12 }}>{err}</p>}
+        {busy && !pages.length && <p role="status" style={{ padding: 12 }}>{busy}</p>}
+        {mode === "scroll" ? <div style={{ width: `${z * 100}%`, minWidth: 0, margin: "0 auto", opacity: busy && pages.length ? .55 : 1 }}>
+          {srcs.map((s, i) => <div key={i} data-pg={i} style={{ marginBottom: 12 }}><img src={s} alt={`Page ${i + 1}`} style={{ width: "100%", display: "block", background: "#fff", boxShadow: "0 2px 12px rgba(0,0,0,.5)" }} /><div style={{ textAlign: "center", fontSize: ".75rem", opacity: .7, marginTop: 3 }}>Page {i + 1} of {srcs.length}</div></div>)}
+        </div> : <div ref={sw} data-swipe onScroll={() => { const el = sw.current; if (el && el.clientWidth) setIdx(Math.round(el.scrollLeft / el.clientWidth)); }} style={{ display: "flex", overflowX: "auto", overflowY: "hidden", scrollSnapType: "x mandatory", height: "100%", opacity: busy && pages.length ? .55 : 1 }}>
+          {srcs.map((s, i) => <div key={i} data-pg={i} style={{ flex: "0 0 100%", scrollSnapAlign: "center", overflowY: "auto", padding: 12, boxSizing: "border-box" }}><div style={{ width: `${z * 100}%`, margin: "0 auto" }}><img src={s} alt={`Page ${i + 1}`} style={{ width: "100%", display: "block", background: "#fff", boxShadow: "0 2px 12px rgba(0,0,0,.5)" }} /><div style={{ textAlign: "center", fontSize: ".75rem", opacity: .7, marginTop: 3 }}>Page {i + 1} of {srcs.length}</div></div></div>)}
+        </div>}
       </div>
+      {srcs.length > 0 && <div role="tablist" aria-label="Pages overview" style={{ display: "flex", gap: ".4rem", overflowX: "auto", padding: ".4rem .6rem", background: "#16201c", borderTop: "1px solid #33423c" }}>
+        {srcs.map((s, i) => <button key={i} type="button" role="tab" aria-selected={idx === i} aria-label={`Go to page ${i + 1}`} onClick={() => goTo(i)} style={{ flex: "0 0 auto", padding: 0, border: idx === i ? "2px solid #5ad1ae" : "2px solid transparent", borderRadius: 6, background: "#fff", width: 46, height: 64, overflow: "hidden", position: "relative" }}><img src={s} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }} /><span style={{ position: "absolute", bottom: 0, right: 0, background: "#16201c", color: "#fff", fontSize: ".65rem", padding: "0 4px", borderRadius: 4 }}>{i + 1}</span></button>)}
+      </div>}
       <div style={{ padding: ".5rem .6rem", borderTop: "1px solid #33423c", background: "#16201c" }}>
         {(msg || (busy && pages.length > 0)) && <p role="status" style={{ margin: "0 0 .35rem", fontSize: ".9rem" }}>{busy && pages.length ? busy : msg}</p>}
         <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap", alignItems: "center" }}>

@@ -27,7 +27,12 @@ export default function Write() {
   const [who, setWho] = useState<"ask" | "mine" | "other" | "none">("ask"); const [mine, setMine] = useState<Mine>(null); const [mineMsg, setMineMsg] = useState("");
   const [header, setHeader] = useState<(Header & { name?: string }) | null>(null); const [hdrOn, setHdrOn] = useState(false);
   const [layers, setLayers] = useState<Layer[]>([]); const [selLay, setSelLay] = useState<string | null>(null); const [layMenu, setLayMenu] = useState<null | { x: number; y: number; id: string; t: number }>(null);
-  const hdr = header && hdrOn ? header : null; const [title, setTitle] = useState("Document");
+  const hdr = header && hdrOn ? header : null;
+  // ---- pages: the document is a list of pages; the editor shows one at a time ----
+  const BLANK = "<div><br></div>"; const pagesRef = useRef<string[]>([BLANK]); const curRef = useRef(0); const [cur, setCur] = useState(0); const [pages, setPages] = useState<string[]>([BLANK]);
+  const [dragI, setDragI] = useState<number | null>(null); const [overI, setOverI] = useState<number | null>(null); const stripRef = useRef<HTMLDivElement>(null);
+  const tiny = (h: string) => h.replace(/class="mv"/g, 'class="tmv"').replace(/class="mvh[^"]*"/g, 'class="tmvh"').replace(/class="ph"/g, 'class="tph"').replace(/data-kind="/g, 'data-tk="');
+  const docPages = () => { if (body.current) pagesRef.current[curRef.current] = body.current.innerHTML; return pagesRef.current; }; const [title, setTitle] = useState("Document");
   const [sheet, setSheet] = useState(false); const [menu, setMenu] = useState<null | { x: number; y: number; kind: "img" | "text" | "mv" | "mvimg"; el?: HTMLElement }>(null);
   const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [designs, setDesigns] = useState<DesignRow[] | null>(null);
   const [lang, setLang] = useState("en-NG"); const [talk, setTalk] = useState(false); const [live, setLive] = useState(""); const stopTalk = useRef<null | Dictation>(null); const [paused, setPaused] = useState(false); const [tools, setTools] = useState(true);
@@ -40,7 +45,13 @@ export default function Write() {
 
   // ---- setup ----
   useEffect(() => {
-    try { const d = localStorage.getItem(DRAFT); if (d && body.current && d.replace(/<[^>]*>/g, "").trim()) { body.current.innerHTML = d; setWho("none"); setHasDraft(true); } } catch { /* no draft */ }
+    try {
+      const d = localStorage.getItem(DRAFT);
+      if (d && body.current) {
+        let pg: string[] = []; let c = 0; if (d.startsWith('{"pages"')) { const j = JSON.parse(d); pg = Array.isArray(j.pages) ? j.pages.map(String) : []; c = Number(j.cur) || 0; } else pg = [d];
+        if (pg.length && pg.some((h) => h.replace(/<[^>]*>/g, "").trim())) { c = Math.min(Math.max(0, c), pg.length - 1); pagesRef.current = pg; curRef.current = c; setPages([...pg]); setCur(c); body.current.innerHTML = pg[c]; setWho("none"); setHasDraft(true); }
+      }
+    } catch { /* no draft */ }
     if (body.current && !body.current.innerHTML.trim()) body.current.innerHTML = "<div><br></div>";
     try { const pic = sessionStorage.getItem("officials_import_picture"); if (pic && body.current) { sessionStorage.removeItem("officials_import_picture"); body.current.innerHTML += `<div><img src="${pic}" data-kind="pic" style="width:420px;max-width:100%" alt="pic"></div><div><br></div>`; setWho("none"); } } catch { /* nothing carried */ }
     document.execCommand("defaultParagraphSeparator", false, "div");
@@ -56,21 +67,21 @@ export default function Write() {
   const pack = (html: string) => html.replace(/src="(data:[^"]+)"/g, (_m, u: string) => { let k = imgIds.current.get(u); if (!k) { k = "@img" + imgIds.current.size; imgIds.current.set(u, k); imgSrc.current.set(k, u); } return `src="${k}"`; });
   const unpack = (html: string) => html.replace(/src="(@img\d+)"/g, (_m, k: string) => `src="${imgSrc.current.get(k) || ""}"`);
   const snap = useCallback(() => {
-    const b = body.current; if (!b) return; const html = pack(b.innerHTML); const cur = hist.current[hi.current]; if (cur && cur.html === html && cur.head === headerRef.current) return;
+    const b = body.current; if (!b) return; const html = JSON.stringify({ p: docPages().map(pack), c: curRef.current }); const cur = hist.current[hi.current]; if (cur && cur.html === html && cur.head === headerRef.current) return;
     hist.current = hist.current.slice(0, hi.current + 1); hist.current.push({ html, head: headerRef.current }); if (hist.current.length > 60) hist.current.shift(); hi.current = hist.current.length - 1; setHs({ u: hi.current > 0, r: false });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const snapSoon = () => { if (snapT.current) clearTimeout(snapT.current); snapT.current = setTimeout(snap, 500); };
   function goHist(d: number) {
     if (snapT.current) clearTimeout(snapT.current); snap(); const n = hi.current + d; if (n < 0 || n >= hist.current.length || !body.current) return;
-    hi.current = n; const h = hist.current[n]; body.current.innerHTML = unpack(h.html); headerRef.current = h.head; setHeader(h.head); setHs({ u: n > 0, r: n < hist.current.length - 1 }); setMenu(null); setBubble(null);
-    try { localStorage.setItem(DRAFT, body.current.innerHTML); } catch { /* too big */ }
+    hi.current = n; const h = hist.current[n]; const o = JSON.parse(h.html); pagesRef.current = (o.p as string[]).map(unpack); curRef.current = Math.min(o.c, pagesRef.current.length - 1); setCur(curRef.current); setPages([...pagesRef.current]); body.current.innerHTML = pagesRef.current[curRef.current]; headerRef.current = h.head; setHeader(h.head); setHs({ u: n > 0, r: n < hist.current.length - 1 }); setMenu(null); setBubble(null);
+    try { localStorage.setItem(DRAFT, JSON.stringify({ pages: pagesRef.current, cur: curRef.current })); } catch { /* too big */ }
   }
-  useEffect(() => { try { const j = localStorage.getItem("officials_write_layers"); if (j) { const a = JSON.parse(j); if (Array.isArray(a)) setLayers(a); } } catch { /* none */ } }, []);
+  useEffect(() => { try { const j = localStorage.getItem("officials_write_layers"); if (j) { const a = JSON.parse(j); if (Array.isArray(a)) setLayers(a.map((x: Layer) => ({ ...x, pg: x.pg ?? 0, all: !!x.all }))); } } catch { /* none */ } }, []);
   useEffect(() => { try { localStorage.setItem("officials_write_layers", JSON.stringify(layers)); } catch { /* too big */ } }, [layers]);
   useEffect(() => { const off = (e: PointerEvent) => { if (!(e.target as HTMLElement)?.closest?.("[data-layer],.lay-menu,.lay-panel")) setSelLay(null); }; document.addEventListener("pointerdown", off); return () => document.removeEventListener("pointerdown", off); }, []);
   useEffect(() => { snapSoon(); }, [header]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const save = useCallback(() => { if (snapT.current) clearTimeout(snapT.current); snapT.current = setTimeout(snap, 500); try { if (body.current) { localStorage.setItem(DRAFT, body.current.innerHTML); const t = (body.current.innerText || "").trim(); setStats({ words: t ? t.split(/\s+/).length : 0, saved: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) }); } } catch { setStats((x) => ({ ...x, saved: "" })); } }, [snap]);
+  const save = useCallback(() => { if (snapT.current) clearTimeout(snapT.current); snapT.current = setTimeout(snap, 500); try { if (body.current) { localStorage.setItem(DRAFT, JSON.stringify({ pages: docPages(), cur: curRef.current })); setPages((o) => (o.length === pagesRef.current.length && o.every((h, i) => h === pagesRef.current[i]) ? o : [...pagesRef.current])); const t = (body.current.innerText || "").trim(); setStats({ words: t ? t.split(/\s+/).length : 0, saved: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) }); } } catch { setStats((x) => ({ ...x, saved: "" })); } }, [snap]);
   const saveNow = () => { snap(); save(); };
   useEffect(() => { const t = setInterval(save, 2500); return () => clearInterval(t); }, [save]);
 
@@ -120,6 +131,51 @@ export default function Write() {
     catch (e) { setErr((e as Error).message || "Could not open that design"); } finally { setBusy(""); }
   }
 
+  // ---- pages: add, go to, delete, drag to reorder, swipe ----
+  function remapLayers(f: (pg: number) => number | null) { setLayers((s) => s.flatMap((l) => { if (l.all) return [l]; const n = f(l.pg ?? 0); return n === null ? [] : [{ ...l, pg: n }]; })); }
+  function gotoPage(i: number) {
+    docPages(); if (i === curRef.current || i < 0 || i >= pagesRef.current.length || !body.current) return; snap();
+    curRef.current = i; setCur(i); body.current.innerHTML = pagesRef.current[i] || BLANK; setBubble(null); setMenu(null); setSelLay(null); setPages([...pagesRef.current]); snap(); save();
+    try { stripRef.current?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch { /* fine */ }
+    window.scrollTo?.({ top: 0 }); setLive(`Page ${i + 1} of ${pagesRef.current.length}`);
+  }
+  function addPage() {
+    docPages(); snap(); const at = curRef.current + 1; pagesRef.current.splice(at, 0, BLANK); remapLayers((p) => (p >= at ? p + 1 : p));
+    curRef.current = at; setCur(at); setPages([...pagesRef.current]); if (body.current) body.current.innerHTML = BLANK; setBubble(null); setMenu(null); snap(); save(); setLive(`Page ${at + 1} added.`);
+  }
+  function deletePage() {
+    if (pagesRef.current.length < 2) return; if (!confirm(`Delete page ${curRef.current + 1}? You can press Undo to bring it back.`)) return;
+    docPages(); snap(); const at = curRef.current; pagesRef.current.splice(at, 1); remapLayers((p) => (p === at ? null : p > at ? p - 1 : p));
+    curRef.current = Math.min(at, pagesRef.current.length - 1); setCur(curRef.current); setPages([...pagesRef.current]); if (body.current) body.current.innerHTML = pagesRef.current[curRef.current] || BLANK; snap(); save();
+  }
+  function movePage(from: number, to: number) {
+    if (from === to) return; docPages(); snap(); const arr = pagesRef.current; const [h] = arr.splice(from, 1); arr.splice(to, 0, h);
+    const f = (p: number) => (p === from ? to : from < to ? (p > from && p <= to ? p - 1 : p) : (p >= to && p < from ? p + 1 : p)); remapLayers(f);
+    const c = f(curRef.current); curRef.current = c; setCur(c); setPages([...arr]); snap(); save(); setLive(`Page moved to place ${to + 1}.`);
+  }
+  const tDrag = useRef<null | { i: number; x: number; sl: number; on: boolean; moved: boolean; t: ReturnType<typeof setTimeout> | null }>(null);
+  function overIndex(x: number): number { const kids = Array.from(stripRef.current?.querySelectorAll<HTMLElement>("[data-i]") || []); for (let k = 0; k < kids.length; k++) { const r = kids[k].getBoundingClientRect(); if (x < r.left + r.width / 2) return k; } return Math.max(0, kids.length - 1); }
+  function thumbDown(e: React.PointerEvent, i: number) {
+    if (e.button > 0) return; try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* fine */ }
+    const d = { i, x: e.clientX, sl: stripRef.current?.scrollLeft || 0, on: false, moved: false, t: null as ReturnType<typeof setTimeout> | null }; tDrag.current = d;
+    d.t = setTimeout(() => { if (tDrag.current === d && !d.moved) { d.on = true; setDragI(i); setOverI(i); } }, 320);
+  }
+  function thumbMove(e: React.PointerEvent) {
+    const d = tDrag.current; if (!d) return; const dx = e.clientX - d.x;
+    if (d.on) { setOverI(overIndex(e.clientX)); return; }
+    if (Math.abs(dx) > 8) { d.moved = true; if (d.t) clearTimeout(d.t); if (stripRef.current) stripRef.current.scrollLeft = d.sl - dx; }
+  }
+  function thumbUp(e: React.PointerEvent) {
+    const d = tDrag.current; tDrag.current = null; if (!d) return; if (d.t) clearTimeout(d.t);
+    if (d.on) { const to = overIndex(e.clientX); setDragI(null); setOverI(null); movePage(d.i, to); } else if (!d.moved) gotoPage(d.i);
+  }
+  const swipe = useRef<null | { x: number; y: number }>(null);
+  function swDown(e: React.PointerEvent) { if (e.pointerType !== "touch") return; const t = e.target as HTMLElement; if (t.closest(".lay,.mv,.pgstrip")) { swipe.current = null; return; } swipe.current = { x: e.clientX, y: e.clientY }; }
+  function swUp(e: React.PointerEvent) {
+    const s0 = swipe.current; swipe.current = null; if (!s0 || e.pointerType !== "touch") return; const dx = e.clientX - s0.x, dy = e.clientY - s0.y;
+    const sel = window.getSelection(); if (sel && !sel.isCollapsed) return; if (Math.abs(dx) > 90 && Math.abs(dy) < 45) gotoPage(curRef.current + (dx < 0 ? 1 : -1));
+  }
+
   // ---- attachments kept aside as layers: they appear on the paper only when ticked ----
   async function addLayer(kind: LayerKind, orig: string, name: string) {
     const l = await makeLayer(kind, orig, name); setLayers((s) => [...s, l]);
@@ -128,15 +184,15 @@ export default function Write() {
   const patch = (id: string, p: Partial<Layer>) => setLayers((s) => s.map((x) => (x.id === id ? { ...x, ...p } : x)));
   function tick(id: string, on: boolean) {
     setLayers((prev) => {
-      let next = prev.map((x) => (x.id === id ? { ...x, on } : x)); const l = next.find((x) => x.id === id)!;
+      let next = prev.map((x) => (x.id === id ? { ...x, on, ...(on && !x.all ? { pg: curRef.current } : {}) } : x)); const l = next.find((x) => x.id === id)!;
       if (on && !l.placed) {
         if (l.kind === "logo") { const q = spotXY(l, "top-left"); next = next.map((x) => (x.id === id ? { ...x, ...q, placed: true } : x)); }
-        else if (body.current) { const fit = autoFit(next, body.current, mmPx); next = next.map((x) => (fit[x.id] && (x.id === id || !x.placed) ? { ...x, ...fit[x.id], placed: true } : x)); }
+        else if (body.current) { const fit = autoFit(next, body.current, mmPx, curRef.current); next = next.map((x) => (fit[x.id] && (x.id === id || !x.placed) ? { ...x, ...fit[x.id], placed: true } : x)); }
       }
       return next;
     });
   }
-  function fitAuto() { if (!body.current) return; setLayers((prev) => { const fit = autoFit(prev, body.current!, mmPx); return prev.map((x) => (fit[x.id] ? { ...x, ...fit[x.id], placed: true } : x)); }); }
+  function fitAuto() { if (!body.current) return; setLayers((prev) => { const fit = autoFit(prev, body.current!, mmPx, curRef.current); return prev.map((x) => (fit[x.id] ? { ...x, ...fit[x.id], placed: true } : x)); }); }
   function setSpot(id: string, v: string) { if (v === "free") return; setLayers((prev) => prev.map((x) => (x.id === id ? { ...x, ...spotXY(x, v as LogoSpot), placed: true } : x))); }
   async function setShape(id: string, shape: Shape) { const l = layers.find((x) => x.id === id); if (!l) return; try { const r = await shapeImage(l.orig, shape); patch(id, { shape, src: r.src, nw: r.nw, nh: r.nh }); } catch (e) { setErr((e as Error).message); } }
   const drag = useRef<null | { id: string; mode: "move" | "size"; sx: number; sy: number; ox: number; oy: number; ow: number; moved: boolean }>(null); const layPress = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -151,21 +207,25 @@ export default function Write() {
     else patch(d.id, { w: Math.min(190, Math.max(8, d.ow + dx / mmPx)), placed: true });
   }
   function layUp() { drag.current = null; if (layPress.current) clearTimeout(layPress.current); }
-  const reserve = topReserve(layers);
+  const reserve = topReserve(layers, cur);
 
   // ---- preview and downloads: what you see is exactly what is downloaded ----
   function outItems(): OutItem[] {
-    const kinds = new Set<string>(); body.current?.querySelectorAll<HTMLElement>("[data-kind]").forEach((e) => kinds.add(e.dataset.kind || "pic")); layers.forEach((l) => l.on && kinds.add(l.kind));
+    const kinds = new Set<string>(); docPages().forEach((h) => { for (const m of h.matchAll(/data-kind="(\w+)"/g)) kinds.add(m[1]); }); layers.forEach((l) => l.on && kinds.add(l.kind));
     const L2: [string, string][] = [["logo", "Logo"], ["signature", "Signature"], ["stamp", "Stamp"], ["pic", "Pictures"]];
     return [...(hdr ? [{ key: "letterhead", label: "Letterhead" }] : []), ...L2.filter(([k]) => kinds.has(k)).map(([k, l]) => ({ key: k, label: l })), { key: "numbers", label: "Page numbers" }];
   }
-  async function withOff<T>(off: Set<string>, fn: (h: Header, numbers: boolean) => Promise<T>): Promise<T> {
-    const hidden: HTMLElement[] = [];
-    body.current?.querySelectorAll<HTMLElement>("[data-kind]").forEach((el) => { if (off.has(el.dataset.kind || "pic")) { const t = (el.closest(".mv") as HTMLElement) || el; if (!t.dataset.off) { t.dataset.off = "1"; t.style.display = "none"; hidden.push(t); } } });
-    try { return await fn(off.has("letterhead") ? null : hdr, !off.has("numbers")); } finally { hidden.forEach((t) => { delete t.dataset.off; t.style.display = ""; }); }
+  // every page is laid out in a hidden copy so the PDF and Word file are made from all the pages, in order
+  async function withOff<T>(off: Set<string>, fn: (h: Header, numbers: boolean, roots: HTMLElement[], tops: number[]) => Promise<T>): Promise<T> {
+    const list = docPages(); const wrap = document.createElement("div"); wrap.className = "paper"; const w = paper.current?.getBoundingClientRect().width || 794;
+    wrap.style.cssText = `position:fixed;left:-10000px;top:0;width:${w}px;padding:0;box-shadow:none;background:#fff;visibility:hidden;pointer-events:none;--pg:${pgPx}px`;
+    const lay2 = layers.filter((l) => !off.has(l.kind)); const tops = list.map((_, i) => topReserve(lay2, i));
+    const roots = list.map((h, i) => { const d = document.createElement("div"); d.className = "body"; d.style.cssText = `position:relative;padding:${Math.max(20, hdr ? hdr.top : 0, tops[i]) * mmPx}px 9.52% ${(hdr?.every ? 28 : 20) * mmPx}px`; d.innerHTML = h; d.querySelectorAll<HTMLElement>("[data-kind]").forEach((el) => { if (off.has(el.dataset.kind || "pic")) { const t = (el.closest(".mv") as HTMLElement) || el; t.dataset.off = "1"; t.style.display = "none"; } }); wrap.appendChild(d); return d; });
+    document.body.appendChild(wrap);
+    try { return await fn(off.has("letterhead") ? null : hdr, !off.has("numbers"), roots, tops); } finally { wrap.remove(); }
   }
-  const makePdf = useCallback((off: Set<string>) => withOff(off, (h, n) => writePdf(body.current!, { header: h, numbers: n, title, layers: layers.filter((l) => !off.has(l.kind)), firstTop: reserve || undefined })), [hdr, title, layers, reserve]); // eslint-disable-line react-hooks/exhaustive-deps
-  const makeWord = useCallback((off: Set<string>) => withOff(off, async (h, n) => (await import("../../../lib/writedocx")).writeDocx(body.current!, { header: h, numbers: n, title, layers: layers.filter((l) => !off.has(l.kind)), firstTop: reserve || undefined })), [hdr, title, layers, reserve]); // eslint-disable-line react-hooks/exhaustive-deps
+  const makePdf = useCallback((off: Set<string>) => withOff(off, (h, n, roots, tops) => writePdf(roots, { header: h, numbers: n, title, layers: layers.filter((l) => !off.has(l.kind)), tops })), [hdr, title, layers, pgPx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const makeWord = useCallback((off: Set<string>) => withOff(off, async (h, n, roots, tops) => (await import("../../../lib/writedocx")).writeDocx(roots, { header: h, numbers: n, title, layers: layers.filter((l) => !off.has(l.kind)), tops })), [hdr, title, layers, pgPx]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Restructure: the person's rough words, set out properly by the helper (never adds facts) ----
   function textOfPage(): string {
@@ -277,7 +337,7 @@ export default function Write() {
   }
   function fresh() {
     if (!confirm("Clear everything and start again? You can press Undo to bring it back.")) return;
-    snap(); if (body.current) body.current.innerHTML = "<div><br></div>"; headerRef.current = null; setHeader(null); setHdrOn(false); setLayers((l) => l.map((x) => ({ ...x, on: false }))); setBubble(null); setMenu(null); snap(); saveNow();
+    snap(); pagesRef.current = [BLANK]; curRef.current = 0; setCur(0); setPages([BLANK]); if (body.current) body.current.innerHTML = BLANK; headerRef.current = null; setHeader(null); setHdrOn(false); setLayers((l) => l.map((x) => ({ ...x, on: false }))); setBubble(null); setMenu(null); snap(); saveNow();
   }
   const tb = (label: string, onClick: () => void, extra?: string) => <button type="button" className="bt ghost sm" aria-label={extra || label} onMouseDown={(e) => e.preventDefault()} onClick={onClick} style={{ margin: 0 }}>{label}</button>;
   const mmPx = pgPx / 297;
@@ -327,13 +387,23 @@ export default function Write() {
         <select aria-label="Line spacing" defaultValue="" onChange={(e) => { if (e.target.value) { spacing(Number(e.target.value)); e.target.value = ""; } }} style={{ margin: 0, width: "auto" }}><option value="">Spacing…</option><option value="1.15">Tight</option><option value="1.4">Normal</option><option value="1.8">Wide</option><option value="2.2">Double</option></select><span className="wsep" />
       </div></div>
       </div>
+      <div className="pgbar" aria-label="Pages of this document">
+        <div className="pgstrip" ref={stripRef} role="tablist" aria-label="Pages">
+          {pages.map((h, i) => <div key={i} role="tab" aria-selected={i === cur} aria-label={`Page ${i + 1}`} data-i={i} className={"pgthumb" + (i === cur ? " cur" : "") + (dragI === i ? " drag" : "") + (overI === i && dragI !== null && dragI !== i ? " over" : "")}
+            onPointerDown={(e) => thumbDown(e, i)} onPointerMove={thumbMove} onPointerUp={thumbUp} onPointerCancel={() => { const d = tDrag.current; if (d?.t) clearTimeout(d.t); tDrag.current = null; setDragI(null); setOverI(null); }}>
+            <div className="pgmini" aria-hidden="true"><div className="pgtiny" dangerouslySetInnerHTML={{ __html: tiny(h) }} /></div>
+            <span className="pgn">{i + 1}</span></div>)}
+          <button type="button" className="pgadd" aria-label="Add page" onClick={addPage}><span>＋</span><small>Add page</small></button>
+        </div>
+        <div className="pgrow"><button type="button" className="bt ghost sm" aria-label="Previous page" disabled={cur === 0} onClick={() => gotoPage(cur - 1)}>‹</button><span aria-live="polite">Page {cur + 1} of {pages.length}</span><button type="button" className="bt ghost sm" aria-label="Next page" disabled={cur >= pages.length - 1} onClick={() => gotoPage(cur + 1)}>›</button>{pages.length > 1 && <button type="button" className="bt ghost sm" onClick={deletePage}>Delete this page</button>}</div>
+      </div>
       {live && <p role="status" className="muted" style={{ margin: ".3rem 0" }}>{live}</p>}
       {busy && <p role="status" className="muted">{busy}</p>}
       {err && <p className="err" role="alert">{err}</p>}
 
-      <div className="paper" ref={paper} data-letterhead={hdr ? "yes" : "no"} style={{ position: "relative", ["--pg" as any]: pgPx + "px", ...(hdr ? { backgroundImage: `url(${hdr.src})`, backgroundSize: "100% var(--pg)", backgroundRepeat: hdr.every ? "repeat-y" : "no-repeat" } : {}) }}>
+      <div className="paper" ref={paper} onPointerDown={swDown} onPointerUp={swUp} data-letterhead={hdr ? "yes" : "no"} style={{ position: "relative", ["--pg" as any]: pgPx + "px", ...(hdr ? { backgroundImage: `url(${hdr.src})`, backgroundSize: "100% var(--pg)", backgroundRepeat: hdr.every ? "repeat-y" : "no-repeat" } : {}) }}>
         {Array.from({ length: Math.max(1, Math.ceil((bodyH - 3) / pgPx)) - 0 }, (_, i) => i + 2).filter((n) => (n - 1) * pgPx < bodyH - 3).map((n) => <span key={n} className="pgl" style={{ top: pgPx * (n - 1) }}>page {n} starts</span>)}
-        {layers.filter((l) => l.on).map((l) => <div key={l.id} className={"lay" + (selLay === l.id ? " sel" : "")} data-layer={l.id} data-kind={l.kind} data-z={l.z} style={{ left: l.x * mmPx, top: l.y * mmPx, width: l.w * mmPx, zIndex: l.z === "back" ? 0 : 3, pointerEvents: l.z === "front" || selLay === l.id ? "auto" : "none" }}
+        {layers.filter((l) => l.on && (l.all || l.pg === cur)).map((l) => <div key={l.id} className={"lay" + (selLay === l.id ? " sel" : "")} data-layer={l.id} data-kind={l.kind} data-z={l.z} style={{ left: l.x * mmPx, top: l.y * mmPx, width: l.w * mmPx, zIndex: l.z === "back" ? 0 : 3, pointerEvents: l.z === "front" || selLay === l.id ? "auto" : "none" }}
           onPointerDown={(e) => layDown(e, l, "move")} onPointerMove={layMove} onPointerUp={layUp} onPointerCancel={layUp} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setLayMenu({ x: e.clientX, y: e.clientY, id: l.id, t: Date.now() }); }}>
           <img src={l.src} alt={KIND_NAME[l.kind]} draggable={false} style={{ width: "100%", display: "block", pointerEvents: "none" }} />
           {selLay === l.id && <span className="lay-grip" role="button" aria-label="Drag to make bigger or smaller" onPointerDown={(e) => layDown(e, l, "size")} />}
@@ -342,7 +412,7 @@ export default function Write() {
           style={{ position: "relative", zIndex: 1, padding: `${Math.max(20, hdr ? hdr.top : 0, reserve) * mmPx}px 9.52% ${(hdr?.every ? 28 : 20) * mmPx}px` }}
           onInput={save} onClick={onBodyClick} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) { e.preventDefault(); goHist(e.key.toLowerCase() === "y" || e.shiftKey ? 1 : -1); } }} onPointerDown={onDown} onPointerUp={cancelPress} onPointerMove={() => { /* a small wobble is fine */ }} onPointerCancel={cancelPress} onContextMenu={onCtx} />
       </div>
-      <p className="muted" style={{ marginTop: ".2rem" }}>{stats.words} words · about {Math.max(1, Math.ceil((bodyH - 3) / pgPx))} page{Math.ceil((bodyH - 3) / pgPx) > 1 ? "s" : ""}{stats.saved ? ` · saved on this phone at ${stats.saved}` : ""}. Gold marks at the edge show about where a page starts; long text moves to the next page by itself when you download.</p>
+      <p className="muted" style={{ marginTop: ".2rem" }}>{stats.words} words on this page · page {cur + 1} of {pages.length}{Math.ceil((bodyH - 3) / pgPx) > 1 ? " (this page is longer than one sheet, so it runs onto the next sheet when you download)" : ""}{stats.saved ? ` · saved on this phone at ${stats.saved}` : ""}. Gold marks at the edge show about where a page starts; long text moves to the next page by itself when you download.</p>
 
       <section className="card" style={{ marginTop: ".6rem" }}>
         <label>File name<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} /></label>
@@ -366,6 +436,8 @@ export default function Write() {
               <select aria-label={`Front or back of ${KIND_NAME[l.kind]}`} value={l.z} onChange={(e) => patch(l.id, { z: e.target.value as "back" | "front" })} style={{ margin: 0, width: "auto" }}><option value="front">In front of the text</option><option value="back">Behind the text</option></select>
               {l.kind !== "logo" && <button type="button" className="bt ghost sm" onClick={fitAuto}>Fit automatically</button>}
               <button type="button" className={selLay === l.id ? "bt sm" : "bt ghost sm"} onClick={() => setSelLay(selLay === l.id ? null : l.id)}>{selLay === l.id ? "Done moving" : "Move or resize"}</button>
+              <label style={{ display: "flex", gap: ".3rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={l.all} onChange={(e) => patch(l.id, { all: e.target.checked, ...(e.target.checked ? {} : { pg: curRef.current }) })} />On every page</label>
+              {!l.all && l.pg !== cur && <button type="button" className="bt ghost sm" onClick={() => patch(l.id, { pg: curRef.current })}>It is on page {l.pg + 1}. Bring it here</button>}
               <label style={{ margin: 0 }}>Size {Math.round(l.w)} mm<input type="range" aria-label={`Size of the ${KIND_NAME[l.kind]}`} min={8} max={190} value={l.w} onChange={(e) => patch(l.id, { w: Number(e.target.value), placed: true })} /></label>
             </div>}
           </div>)}
@@ -474,7 +546,7 @@ export default function Write() {
             {l.kind !== "logo" && <button type="button" role="menuitem" onClick={act(fitAuto)}>Fit automatically</button>}
             <button type="button" role="menuitem" onClick={act(() => tick(l.id, false))}>Take it off the page</button>
           </div></>; })()}
-      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} onClose={() => setPrev(false)} />}
+      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onClose={() => setPrev(false)} />}
 
       {who === "ask" && view === "edit" && <div className="sheet" role="dialog" aria-modal="true" aria-label="Who is this for">
         <div className="sheet-in">

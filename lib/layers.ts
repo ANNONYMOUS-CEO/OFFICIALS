@@ -6,6 +6,7 @@ export type Layer = {
   orig: string; src: string; nw: number; nh: number; // original picture, picture after the shape is applied, and its pixel size
   on: boolean; z: "back" | "front"; shape: Shape;
   x: number; y: number; w: number; // mm on the paper; height follows the picture
+  pg: number; all: boolean; // which page of the document it is on (0 is the first), or on every page
   placed: boolean; // true once it has been put somewhere (so ticking again keeps the place)
 };
 export const KIND_NAME: Record<LayerKind, string> = { logo: "Logo", signature: "Signature", stamp: "Stamp" };
@@ -61,7 +62,7 @@ export function removePaper(file: File, maxW = 700): Promise<string> {
 
 export async function makeLayer(kind: LayerKind, orig: string, name: string): Promise<Layer> {
   const im = await loadImg(orig);
-  return { id: "l" + Math.random().toString(36).slice(2, 9), kind, name, orig, src: orig, nw: im.naturalWidth, nh: im.naturalHeight, on: false, z: kind === "logo" ? "front" : "front", shape: "none", x: 20, y: 12, w: DEFAULT_W[kind], placed: false };
+  return { id: "l" + Math.random().toString(36).slice(2, 9), kind, name, orig, src: orig, nw: im.naturalWidth, nh: im.naturalHeight, on: false, z: kind === "logo" ? "front" : "front", shape: "none", x: 20, y: 12, w: DEFAULT_W[kind], pg: 0, all: false, placed: false };
 }
 
 export type LogoSpot = "top-left" | "top-middle" | "top-right" | "middle" | "bottom";
@@ -89,9 +90,9 @@ export function findAnchors(body: HTMLElement, mmPx: number): { closingBottom: n
 }
 
 /** Puts signature and stamp where they belong. Returns the new x/y for each layer id. */
-export function autoFit(layers: Layer[], body: HTMLElement, mmPx: number): Record<string, { x: number; y: number }> {
+export function autoFit(layers: Layer[], body: HTMLElement, mmPx: number, curPg = 0): Record<string, { x: number; y: number }> {
   const a = findAnchors(body, mmPx); const out: Record<string, { x: number; y: number }> = {};
-  const sig = layers.find((l) => l.kind === "signature" && l.on); const stamp = layers.find((l) => l.kind === "stamp" && l.on);
+  const sig = layers.find((l) => l.kind === "signature" && l.on && l.pg === curPg); const stamp = layers.find((l) => l.kind === "stamp" && l.on && l.pg === curPg);
   let rowY: number; let sx = a.textLeft;
   if (sig) {
     const h = hOf(sig);
@@ -108,8 +109,8 @@ export function autoFit(layers: Layer[], body: HTMLElement, mmPx: number): Recor
 }
 
 /** The text on page one should start below a logo that sits at the top. */
-export function topReserve(layers: Layer[]): number {
-  let r = 0; for (const l of layers) if (l.on && l.kind === "logo" && l.y < 60 && l.y + hOf(l) < 100) r = Math.max(r, l.y + hOf(l) + 5);
+export function topReserve(layers: Layer[], pg: number): number {
+  let r = 0; for (const l of layers) if (l.on && (l.all || (l.pg ?? 0) === pg) && l.kind === "logo" && l.y < 60 && l.y + hOf(l) < 100) r = Math.max(r, l.y + hOf(l) + 5);
   return r;
 }
 export const pageOf = (y: number) => Math.max(1, Math.floor(y / 297) + 1);
