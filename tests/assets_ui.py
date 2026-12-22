@@ -21,7 +21,7 @@ def route(r):
 with sync_playwright() as p:
     b=p.chromium.launch(); pg=b.new_page(viewport={"width":420,"height":900}); pg.route("http://localhost:8000/**",route)
     pg.goto("http://localhost:3100/login"); pg.evaluate("localStorage.setItem('token','t')")
-    pg.goto("http://localhost:3100/studio"); pg.wait_for_selector("text=My signature, logo and stamp",timeout=15000)
+    pg.goto("http://localhost:3100/studio/quick"); pg.wait_for_selector("text=My signature, logo and stamp",timeout=15000)
     ck("signature tile says not set yet and offers to make it", pg.locator('[data-asset="Signature"]').get_by_text("Not set yet").count()==1 and pg.get_by_role("link",name="Draw or snap it").count()==1)
     ck("logo shown from brand kit", pg.locator('[data-asset="Logo"] img').count()==1)
     ck("no stamp tile for a personal account", pg.locator('[data-asset="Company stamp"]').count()==0)

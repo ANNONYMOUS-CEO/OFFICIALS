@@ -50,7 +50,7 @@ export default function Designs() {
           </div>
         ))}
       </div>
-      <p style={{ marginTop: "1rem" }}>{!guest && <button type="button" className="bt ghost" onClick={() => setShowBrand(!showBrand)}>{showBrand ? "Hide brand kit" : "Brand kit"}</button>} <a href="/studio">Quick cards, flyers and logos</a></p>
+      <p style={{ marginTop: "1rem" }}>{!guest && <button type="button" className="bt ghost" onClick={() => setShowBrand(!showBrand)}>{showBrand ? "Hide brand kit" : "Brand kit"}</button>} <a href="/studio/quick">Quick cards, flyers and logos</a></p>
       {showBrand && <BrandForm space={space} brand={brand} onSaved={setBrand} />}
     </div>
   );

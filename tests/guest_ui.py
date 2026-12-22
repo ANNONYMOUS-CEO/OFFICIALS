@@ -17,8 +17,8 @@ def route(r):
     return ok({})
 with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 390, "height": 800}); pg = ctx.new_page(); pg.route("http://localhost:8000/**", route)
-    pg.goto("http://localhost:3100/studio"); pg.wait_for_selector("canvas", timeout=8000)
-    ck("Studio opens for a visitor with no redirect", pg.url.endswith("/studio") and pg.get_by_text("trying Studio as a visitor").count() == 1)
+    pg.goto("http://localhost:3100/studio/quick"); pg.wait_for_selector("canvas", timeout=8000)
+    ck("Studio opens for a visitor with no redirect", pg.url.endswith("/studio/quick") and pg.get_by_text("trying Studio as a visitor").count() == 1)
     ck("visitor can type and download", pg.get_by_role("button", name="Download card (PNG)").count() == 1)
     pg.goto("http://localhost:3100/studio/designs"); pg.wait_for_selector(".tl", timeout=8000)
     ck("Documentation templates open for a visitor", pg.url.endswith("/studio/designs") and pg.locator(".tl").count() > 3)
