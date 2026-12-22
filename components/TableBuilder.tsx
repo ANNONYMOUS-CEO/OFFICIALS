@@ -18,9 +18,9 @@ const PRESETS: Record<string, { label: string; title: string; cols: [string, Col
 };
 const mk = (k: string): TableDoc => { const p = PRESETS[k]; return { title: p.title, note: "", cols: p.cols.map(([name, type]) => ({ id: uid(), name, type, sum: name !== "Unit price" })), rows: [p.cols.map(() => "")], totals: true, accent: "#0f6b56", landscape: false, currency: "₦" }; };
 
-export type TableBuilderProps = { mode?: "page" | "doc"; onUse?: (d: TableDoc) => void; onCancel?: () => void };
-export default function TableBuilder({ mode = "page", onUse, onCancel }: TableBuilderProps) {
-  const [d, setD] = useState<TableDoc>(mk("invoice")); const [msg, setMsg] = useState(""); const [prev, setPrev] = useState(false); const [raw, setRaw] = useState(""); const [rawOpen, setRawOpen] = useState(false); const [headFirst, setHeadFirst] = useState(true); const [talk, setTalk] = useState(false); const dict = useRef<Dictation | null>(null);
+export type TableBuilderProps = { mode?: "page" | "doc"; onUse?: (d: TableDoc) => void; onCancel?: () => void; initial?: TableDoc };
+export default function TableBuilder({ mode = "page", onUse, onCancel, initial }: TableBuilderProps) {
+  const [d, setD] = useState<TableDoc>(() => initial ? JSON.parse(JSON.stringify(initial)) : mk("invoice")); const [msg, setMsg] = useState(""); const [prev, setPrev] = useState(false); const [raw, setRaw] = useState(""); const [rawOpen, setRawOpen] = useState(false); const [headFirst, setHeadFirst] = useState(true); const [talk, setTalk] = useState(false); const dict = useRef<Dictation | null>(null);
   const set = (p: Partial<TableDoc>) => setD((x) => ({ ...x, ...p }));
   const isInvoice = d.cols.length === 4 && d.cols[1].name === "Quantity" && d.cols[2].name === "Unit price" && d.cols[3].name === "Amount";
   function cell(r: number, c: number, v: string) {
@@ -56,8 +56,8 @@ export default function TableBuilder({ mode = "page", onUse, onCancel }: TableBu
     <div className="tbld">
       <style>{`.tbld{display:grid;gap:.7rem;max-width:100%;min-width:0}.tbld *{box-sizing:border-box;min-width:0}.tbld .chips{display:flex;gap:.4rem;flex-wrap:wrap}.tbld .chips .bt{margin:0;min-height:38px;padding:.25rem .7rem}.tbld table{width:100%;table-layout:fixed;border-collapse:collapse}.tbld th,.tbld td{padding:2px}.tbld input.cell{width:100%;margin:0;padding:.4rem .35rem;font-size:.95rem;min-height:40px}.tbld .grid{overflow-x:auto;max-width:100%}.tbld th input.cell{font-weight:700}.tbld .x{width:34px}.tbld .x button{margin:0;padding:0;width:32px;min-height:36px}.tbld .row2{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center}.tbld .row2 .bt{margin:0}.tbld details{border:1px solid rgba(128,150,140,.35);border-radius:10px;padding:.4rem .6rem}.tbld summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-weight:600}.tbld .colset{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;padding:.3rem 0;border-top:1px solid rgba(128,150,140,.25)}.tbld .colset select{margin:0;width:auto}.tbld .colset label{display:flex;gap:.3rem;align-items:center;margin:0}.tbld .colset input[type=checkbox]{width:20px;height:20px}`}</style>
       <div>
-        <p style={{ margin: "0 0 .3rem", fontWeight: 600 }}>What is the table for?</p>
-        <div className="chips" role="group" aria-label="Start from">{Object.entries(PRESETS).map(([k, v]) => <button key={k} type="button" className="bt ghost sm" onClick={() => setD(mk(k))}>{v.label.split(" (")[0]}</button>)}</div>
+        {!initial && <p style={{ margin: "0 0 .3rem", fontWeight: 600 }}>What is the table for?</p>}
+        {!initial && <div className="chips" role="group" aria-label="Start from">{Object.entries(PRESETS).map(([k, v]) => <button key={k} type="button" className="bt ghost sm" onClick={() => setD(mk(k))}>{v.label.split(" (")[0]}</button>)}</div>}
       </div>
       <label style={{ margin: 0 }}>Title<input value={d.title} onChange={(e) => set({ title: e.target.value })} maxLength={80} /></label>
       <div className="card" style={{ padding: ".6rem", display: "grid", gap: ".4rem" }}>
@@ -93,7 +93,7 @@ export default function TableBuilder({ mode = "page", onUse, onCancel }: TableBu
         </div>
       </details>
       {mode === "doc" ? <div className="row2" style={{ position: "sticky", bottom: 0, background: "#fff", padding: ".4rem 0" }}>
-        <button type="button" className="bt" onClick={() => onUse?.(d)}>✓ Put the table in my document</button>{onCancel && <button type="button" className="bt ghost" onClick={onCancel}>Cancel</button>}</div>
+        <button type="button" className="bt" onClick={() => onUse?.(d)}>{initial ? "✓ Update the table in my document" : "✓ Put the table in my document"}</button>{onCancel && <button type="button" className="bt ghost" onClick={onCancel}>Cancel</button>}</div>
       : <div className="row2">
         <button type="button" className="bt" onClick={save}>Save this table</button><button type="button" className="bt ghost" onClick={() => setPrev(true)}>Preview and download</button><button type="button" className="bt ghost" onClick={pdf}>Download PDF</button><button type="button" className="bt ghost" onClick={csv}>Download for Excel</button></div>}
       {msg && <p role="status" style={{ margin: 0 }}>{msg}</p>}

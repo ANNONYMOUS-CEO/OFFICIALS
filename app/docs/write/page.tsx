@@ -4,7 +4,7 @@ import { addClip, deleteClip, getDocFile, listClips, newId, saveDocFile, type Cl
 import TableBuilder from "../../../components/TableBuilder";
 import { tablePicture } from "../../../lib/tablepic";
 import { detectArea } from "../../../lib/letterhead";
-import { readKeepers, keep, unkeep, KEEP_NAME, type KeepKind, type Keeper } from "../../../lib/keepers";
+import { readKeepers, keep, unkeep, allKinds, layerKindOf, KEEP_NAME, type KeepKind, type Keeper } from "../../../lib/keepers";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../../lib/api";
 import { activeSpaceId } from "../../../lib/spaces";
@@ -190,11 +190,11 @@ export default function Write() {
 
 
   // ---- my saved items: kept for good, one tick to use anywhere ----
-  const [kept, setKept] = useState<Partial<Record<KeepKind, Keeper>>>({}); const [keptMsg, setKeptMsg] = useState("");
+  const [kept, setKept] = useState<Record<string, Keeper>>({}); const [keptMsg, setKeptMsg] = useState("");
   useEffect(() => {
     let live = true; const local = readKeepers(); setKept(local);
     (async () => {
-      const got: Partial<Record<KeepKind, Keeper>> = {};
+      const got: Record<string, Keeper> = {};
       try { const sp = activeSpaceId(); const b = await api(`/brand/${encodeURIComponent(sp)}`); if (b?.logo && !local.logo) got.logo = { src: b.logo, name: "From my brand kit" };
         try { const sg = (await api("/me/signature")).signature; if (sg && !local.signature) got.signature = { src: sg, name: "My saved signature" }; } catch { /* none */ }
         const m = /^company:(.+)$/.exec(sp); if (m && !local.stamp) { try { const st = (await api(`/companies/${m[1]}`)).stamp; if (st) got.stamp = { src: st, name: "My company stamp" }; } catch { /* none */ } }
@@ -203,8 +203,9 @@ export default function Write() {
     })();
     return () => { live = false; };
   }, []);
+  const [kinds, setKinds] = useState<string[]>(() => ["letterhead", "logo", "signature", "stamp", "passport"]); useEffect(() => { setKinds(allKinds()); }, [kept]);
   const SAVED = "My saved";
-  const layerOf = (k: KeepKind) => layers.find((l) => l.kind === k && l.name.startsWith(SAVED));
+  const layerOf = (k: KeepKind) => layers.find((l) => l.name.startsWith(SAVED) && l.kind === layerKindOf(k) && (layerKindOf(k) !== "item" || l.name === `${SAVED} ${KEEP_NAME[k]}`));
   const isUsed = (k: KeepKind) => (k === "letterhead" ? !!(header && header.name?.startsWith(SAVED) && hdrOn) : !!layerOf(k)?.on);
   async function useKept(k: KeepKind, on: boolean) {
     setErr(""); const it = kept[k]; if (!it) return;
@@ -214,7 +215,7 @@ export default function Write() {
         return;
       }
       const ex = layerOf(k); if (ex) { tick(ex.id, on); return; } if (!on) return;
-      const l = await addLayer(k as LayerKind, it.src, `${SAVED} ${KEEP_NAME[k]}`); tick(l.id, true);
+      const l = await addLayer(layerKindOf(k), it.src, `${SAVED} ${KEEP_NAME[k]}`); tick(l.id, true);
     } catch (e) { setErr((e as Error).message || "Could not use that"); }
   }
   function keepForGood(k: KeepKind, src: string, w?: number, h?: number) {
@@ -227,7 +228,7 @@ export default function Write() {
     if (!f) return; const k = tempKind.current; setErr(""); setBusy("Cleaning the picture…");
     try {
       if (k === "letterhead") { const c = await loadScaled(f, 1600); setHeader(await makeHeader(toJpeg(c, 1600, 0.85), c.width, c.height, "Temporary letterhead")); setHdrOn(true); }
-      else { const src = k === "signature" ? await signatureFromPhoto(f) : k === "stamp" ? await removePaper(f) : await removePaper(f); const l = await addLayer(k as LayerKind, src, `Temporary ${KEEP_NAME[k]}`); tick(l.id, true); }
+      else { const src = k === "signature" ? await signatureFromPhoto(f) : k === "stamp" ? await removePaper(f) : await removePaper(f); const l = await addLayer(layerKindOf(k), src, `Temporary ${KEEP_NAME[k]}`); tick(l.id, true); }
       setKeptMsg(`Using this ${KEEP_NAME[k]} for this document only. It is not saved.`);
     } catch (e) { setErr((e as Error).message || "Could not use that picture"); } finally { setBusy(""); if (tempFile.current) tempFile.current.value = ""; }
   }
@@ -268,7 +269,7 @@ export default function Write() {
   // ---- preview and downloads: what you see is exactly what is downloaded ----
   function outItems(): OutItem[] {
     const kinds = new Set<string>(); docPages().forEach((h) => { for (const m of h.matchAll(/data-kind="(\w+)"/g)) kinds.add(m[1]); }); layers.forEach((l) => kinds.add(l.kind));
-    const L2: [string, string][] = [["logo", "Logo"], ["signature", "Signature"], ["stamp", "Stamp"], ["table", "Table"], ["pic", "Pictures"]];
+    const L2: [string, string][] = [["logo", "Logo"], ["signature", "Signature"], ["stamp", "Stamp"], ["table", "Table"], ["item", "My pictures"], ["pic", "Pictures"]];
     const offK = (k: string) => !layers.some((l) => l.kind === k && l.on) && layers.some((l) => l.kind === k);
     return [...(header ? [{ key: "letterhead", label: "Letterhead", off: !hdrOn }] : []), ...L2.filter(([k]) => kinds.has(k)).map(([k, l]) => ({ key: k, label: l, off: offK(k) })), { key: "numbers", label: "Page numbers" }];
   }
@@ -413,9 +414,9 @@ export default function Write() {
   }
   function nudge(key: string, dx: number, dy: number) { if (key === "text") setShift((s0) => ({ x: Math.max(-15, Math.min(60, s0.x + dx)), y: Math.max(-15, Math.min(120, s0.y + dy)) })); else setHeader((h0) => (h0 ? { ...h0, dx: (h0.dx || 0) + dx, dy: (h0.dy || 0) + dy } : h0)); }
   function nudgeReset() { setShift({ x: 0, y: 0 }); setHeader((h0) => (h0 ? { ...h0, dx: 0, dy: 0 } : h0)); }
-  const [tblOpen, setTblOpen] = useState(false);
+  const [tblOpen, setTblOpen] = useState(false); const [tblEdit, setTblEdit] = useState<string | null>(null);
   async function putTable(d: import("../../../lib/tablepdf").TableDoc) {
-    try { try { saveTable(d); } catch { /* the picture still goes in */ } const l = await addLayer("table", tablePicture(d), d.title || "Table"); tick(l.id, true); setTblOpen(false); setLive("Table added under your text. Drag it in Preview or Rearrange to move it."); } catch (e) { setErr((e as Error).message || "Could not add the table"); }
+    try { try { saveTable(d); } catch { /* the picture still goes in */ } const png = tablePicture(d); if (tblEdit) { const im = await loadImg(png); patch(tblEdit, { orig: png, src: png, nw: im.naturalWidth, nh: im.naturalHeight, name: d.title || "Table", tdoc: d }); setTblEdit(null); setTblOpen(false); setLive("Table updated."); return; } const l = await addLayer("table", png, d.title || "Table"); patch(l.id, { tdoc: d }); tick(l.id, true); setTblOpen(false); setLive("Table added under your text. Tap it any time to change it, or drag it in Preview to move it."); } catch (e) { setErr((e as Error).message || "Could not add the table"); }
   }
   const penFirst = useRef(false);
   async function openPreview(withPen = false) {
@@ -553,7 +554,7 @@ body.wfocus .pwrap{margin:0}
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { setIns("home"); setSheet(true); }} style={{ margin: 0 }}>＋ Insert</button>
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setView("choose"); }} style={{ margin: 0 }}>▤ Templates</button>
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={openRestructure} style={{ margin: 0 }}>✨ Restructure</button>
-        <button type="button" className="bt ghost sm" aria-label="Add a table" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setTblOpen(true); }} style={{ margin: 0 }}>▦ Table</button>
+        <button type="button" className="bt ghost sm" aria-label="Add a table" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setTblEdit(null); setTblOpen(true); }} style={{ margin: 0 }}>▦ Table</button>
         <button type="button" className="bt ghost sm" aria-label="Write with a pen on the page" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); void openPreview(true); }} style={{ margin: 0, minWidth: 40 }}>✍</button>
         <button type="button" className="bt ghost sm" aria-label="Focus on the page" onMouseDown={(e) => e.preventDefault()} onClick={() => setFocusOn(true)} style={{ margin: "0 0 0 auto" }}>⛶ Focus</button>
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); void openPreview(); }} style={{ margin: 0 }}>👁 Preview</button>
@@ -589,7 +590,7 @@ body.wfocus .pwrap{margin:0}
       <div ref={wrapRef} className="pwrap" style={{ width: "100%", overflowX: zm > 1 ? "auto" : "hidden" }}><div style={{ width: PW * sc, height: paperH * sc }}>
       <div className="paper" ref={paper} onPointerDown={swDown} onPointerUp={swUp} data-letterhead={hdr ? "yes" : "no"} style={{ position: "relative", width: PW, transform: `scale(${sc})`, transformOrigin: "0 0", ["--pg" as any]: pgPx + "px", ...(hdr && (hdr.every || cur === 0) ? { backgroundImage: `url(${hdr.src})`, backgroundSize: "100% var(--pg)", backgroundPosition: `${(hdr.dx || 0) * mmPx}px ${(hdr.dy || 0) * mmPx}px`, backgroundRepeat: hdr.every ? "repeat-y" : "no-repeat" } : {}) }}>
         {layers.filter((l) => l.on && (l.all || l.pg === cur)).map((l) => <div key={l.id} className={"lay" + (selLay === l.id ? " sel" : "")} data-layer={l.id} data-kind={l.kind} data-z={l.z} style={{ left: l.x * mmPx, top: l.y * mmPx, width: l.w * mmPx, zIndex: l.z === "back" ? 0 : 3, pointerEvents: l.z === "front" || selLay === l.id ? "auto" : "none" }}
-          onPointerDown={(e) => layDown(e, l, "move")} onPointerMove={layMove} onPointerUp={layUp} onPointerCancel={layUp} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setLayMenu({ x: e.clientX, y: e.clientY, id: l.id, t: Date.now() }); }}>
+          onDoubleClick={() => { if (l.kind === "table" && l.tdoc) { setTblEdit(l.id); setTblOpen(true); } }} onPointerDown={(e) => layDown(e, l, "move")} onPointerMove={layMove} onPointerUp={layUp} onPointerCancel={layUp} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setLayMenu({ x: e.clientX, y: e.clientY, id: l.id, t: Date.now() }); }}>
           <img src={l.src} alt={KIND_NAME[l.kind]} draggable={false} style={{ width: "100%", display: "block", pointerEvents: "none" }} />
           {selLay === l.id && <span className="lay-grip" role="button" aria-label="Drag to make bigger or smaller" onPointerDown={(e) => layDown(e, l, "size")} />}
         </div>)}
@@ -604,13 +605,13 @@ body.wfocus .pwrap{margin:0}
         <div className="lay-panel card things" style={{ padding: ".5rem .6rem", margin: ".4rem 0" }} aria-label="My saved items">
           <button type="button" className="foldhead" aria-expanded={thingsOpen} aria-label={thingsOpen ? "Fold away my logo, letterhead, signature and stamp" : "Open my logo, letterhead, signature and stamp"} onClick={() => { const v = !thingsOpen; setThingsOpen(v); try { localStorage.setItem("officials_things_open", v ? "1" : "0"); } catch { /* fine */ } }}><span aria-hidden="true">{thingsOpen ? "▾" : "▸"}</span> My letterhead, logo, signature and stamp</button>
           {thingsOpen && <>
-          {(["letterhead", "logo", "signature", "stamp"] as KeepKind[]).map((k) => { const it = kept[k]; const lay = k === "letterhead" ? null : layerOf(k);
-            const others = k === "letterhead" ? [] : layers.filter((l) => l.kind === k && !l.name.startsWith(SAVED));
+          {kinds.map((k) => { const it = kept[k]; const lay = k === "letterhead" ? null : layerOf(k);
+            const others = k === "letterhead" || layerKindOf(k) === "item" ? [] : layers.filter((l) => l.kind === k && !l.name.startsWith(SAVED));
             return <div key={k} style={{ display: "contents" }}>
               {it ? <div className="trow">
                 <img className="th" src={it.src} alt="" style={{ height: k === "letterhead" ? 56 : 44, objectFit: k === "letterhead" ? "cover" : "contain" }} />
                 <label className="tick"><input type="checkbox" checked={isUsed(k)} onChange={(e) => useKept(k, e.target.checked)} />Use my {KEEP_NAME[k]}</label>
-                <div className="acts"><button type="button" className="bt ghost sm" aria-label={`Use another ${KEEP_NAME[k]} just now`} onClick={() => askTemp(k)}>Just once</button><a className="bt ghost sm" href={`/studio/scan?kind=${k}`} aria-label={`Replace my saved ${KEEP_NAME[k]}`}>Replace</a>{readKeepers()[k] && <button type="button" className="bt ghost sm" aria-label={`Stop keeping my ${KEEP_NAME[k]}`} onClick={() => forget(k)}>Forget</button>}</div>
+                <div className="acts"><button type="button" className="bt ghost sm" aria-label={`Use another ${KEEP_NAME[k]} just now`} onClick={() => askTemp(k)}>Just once</button><a className="bt ghost sm" href={`/studio/scan/mine?kind=${k}`} aria-label={`Replace my saved ${KEEP_NAME[k]}`}>Replace</a>{readKeepers()[k] && <button type="button" className="bt ghost sm" aria-label={`Stop keeping my ${KEEP_NAME[k]}`} onClick={() => forget(k)}>Forget</button>}</div>
                 {k === "letterhead" && header && header.name?.startsWith(SAVED) && <div className="ctl">{hdrOn && header && <><label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={header.every} onChange={(e) => setHeader({ ...header, every: e.target.checked })} />Repeat it on every page</label>
               <p className="muted" style={{ margin: 0 }}>Your text is kept inside the empty part of the letterhead. I found it for you. Change it if it is not right.</p>
               {([["top", "From the top", 20, 120], ["bottom", "From the bottom", 10, 90], ["left", "From the left", 10, 60], ["right", "From the right", 10, 60]] as [keyof NonNullable<Header>, string, number, number][]).map(([k, lab, lo, hi]) => <label key={k} style={{ margin: 0 }}>{lab} (mm): {Number(header[k] ?? 20)}<input type="range" aria-label={`Text ${lab.toLowerCase()}`} min={lo} max={hi} value={Number(header[k] ?? 20)} onChange={(e) => setHeader({ ...header, [k]: Number(e.target.value) })} /></label>)}
@@ -627,12 +628,12 @@ body.wfocus .pwrap{margin:0}
               </div>); })()}
               </div> : <div className="trow">
                 <span className="th none" aria-hidden="true">＋</span><span className="tick muted">No {KEEP_NAME[k]} saved yet</span>
-                <div className="acts"><a className="bt ghost sm" href={`/studio/scan?kind=${k}`}>Scan one and save it</a><button type="button" className="bt ghost sm" aria-label={`Use another ${KEEP_NAME[k]} just now`} onClick={() => askTemp(k)}>Use one just now</button></div>
+                <div className="acts"><a className="bt ghost sm" href={`/studio/scan/mine?kind=${k}`}>Scan one and save it</a><button type="button" className="bt ghost sm" aria-label={`Use another ${KEEP_NAME[k]} just now`} onClick={() => askTemp(k)}>Use one just now</button></div>
               </div>}
               {others.map((l) => <div key={l.id} className="trow">
                 <img className="th" src={l.src} alt="" style={{ height: 44, objectFit: "contain" }} />
                 <label className="tick"><input type="checkbox" checked={l.on} onChange={(e) => tick(l.id, e.target.checked)} />Use the {KIND_NAME[l.kind].toLowerCase()} <span className="muted">({l.name})</span></label>
-                <div className="acts">{l.kind !== "table" && l.kind !== "pen" && !l.name.startsWith("Temporary") && <button type="button" className="bt ghost sm" aria-label={`Save ${KIND_NAME[l.kind]} ${l.name} for good`} onClick={() => keepForGood(l.kind as KeepKind, l.orig)}>Save for good</button>}<button type="button" className="bt ghost sm" aria-label={`Remove ${KIND_NAME[l.kind]} ${l.name}`} onClick={() => setLayers((s) => s.filter((x) => x.id !== l.id))}>Remove</button></div>
+                <div className="acts">{l.kind !== "table" && l.kind !== "pen" && l.kind !== "item" && !l.name.startsWith("Temporary") && <button type="button" className="bt ghost sm" aria-label={`Save ${KIND_NAME[l.kind]} ${l.name} for good`} onClick={() => keepForGood(l.kind as KeepKind, l.orig)}>Save for good</button>}{l.kind === "table" && !!l.tdoc && <button type="button" className="bt sm" aria-label={`Change table ${l.name}`} onClick={() => { setTblEdit(l.id); setTblOpen(true); }}>✎ Change the table</button>}<button type="button" className="bt ghost sm" aria-label={`Remove ${KIND_NAME[l.kind]} ${l.name}`} onClick={() => setLayers((s) => s.filter((x) => x.id !== l.id))}>Remove</button></div>
                 {l.on && <div className="ctl">
                               {l.kind === "logo" && <select aria-label={`Where the ${l.name} logo goes`} defaultValue="" onChange={(e) => { setSpot(l.id, e.target.value); e.target.value = ""; }} style={{ margin: 0, width: "auto" }}><option value="">Where it goes…</option>{SPOTS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
                               {l.kind === "logo" && <select aria-label="Shape of the logo" value={l.shape} onChange={(e) => setShape(l.id, e.target.value as Shape)} style={{ margin: 0, width: "auto" }}><option value="none">As it is</option><option value="round">Round</option><option value="box">Box</option></select>}
@@ -654,10 +655,10 @@ body.wfocus .pwrap{margin:0}
               <button type="button" className="bt ghost sm" onClick={async () => { const a = await detectArea(header.src); setHeader({ ...header, top: Math.max(20, a.top), bottom: a.bottom, left: a.left, right: a.right }); }}>Fit my text to this letterhead again</button></>}</div>
               </div>}
             </div>; })}
-          {layers.filter((l) => l.kind === "table" || l.kind === "pen").map((l) => <div key={l.id} className="trow">
+          {layers.filter((l) => l.kind === "table" || l.kind === "pen" || (l.kind === "item" && l.name.startsWith("Temporary"))).map((l) => <div key={l.id} className="trow">
                 <img className="th" src={l.src} alt="" style={{ height: 44, objectFit: "contain" }} />
                 <label className="tick"><input type="checkbox" checked={l.on} onChange={(e) => tick(l.id, e.target.checked)} />Use the {KIND_NAME[l.kind].toLowerCase()} <span className="muted">({l.name})</span></label>
-                <div className="acts">{l.kind !== "table" && l.kind !== "pen" && !l.name.startsWith("Temporary") && <button type="button" className="bt ghost sm" aria-label={`Save ${KIND_NAME[l.kind]} ${l.name} for good`} onClick={() => keepForGood(l.kind as KeepKind, l.orig)}>Save for good</button>}<button type="button" className="bt ghost sm" aria-label={`Remove ${KIND_NAME[l.kind]} ${l.name}`} onClick={() => setLayers((s) => s.filter((x) => x.id !== l.id))}>Remove</button></div>
+                <div className="acts">{l.kind !== "table" && l.kind !== "pen" && l.kind !== "item" && !l.name.startsWith("Temporary") && <button type="button" className="bt ghost sm" aria-label={`Save ${KIND_NAME[l.kind]} ${l.name} for good`} onClick={() => keepForGood(l.kind as KeepKind, l.orig)}>Save for good</button>}{l.kind === "table" && !!l.tdoc && <button type="button" className="bt sm" aria-label={`Change table ${l.name}`} onClick={() => { setTblEdit(l.id); setTblOpen(true); }}>✎ Change the table</button>}<button type="button" className="bt ghost sm" aria-label={`Remove ${KIND_NAME[l.kind]} ${l.name}`} onClick={() => setLayers((s) => s.filter((x) => x.id !== l.id))}>Remove</button></div>
                 {l.on && <div className="ctl">
                               {l.kind === "logo" && <select aria-label={`Where the ${l.name} logo goes`} defaultValue="" onChange={(e) => { setSpot(l.id, e.target.value); e.target.value = ""; }} style={{ margin: 0, width: "auto" }}><option value="">Where it goes…</option>{SPOTS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
                               {l.kind === "logo" && <select aria-label="Shape of the logo" value={l.shape} onChange={(e) => setShape(l.id, e.target.value as Shape)} style={{ margin: 0, width: "auto" }}><option value="none">As it is</option><option value="round">Round</option><option value="box">Box</option></select>}
@@ -742,7 +743,7 @@ body.wfocus .pwrap{margin:0}
           {ins === "tables" && <div style={{ display: "grid", gap: ".5rem", marginTop: ".6rem" }}>
             <p className="muted" style={{ margin: 0 }}>Pick a table. It is kept aside; tick it under Attached to this document when you want it on the page.</p>
             {myTables.length === 0 ? <p className="muted">You have not saved a table yet. <a href="/docs/table">Make one in the Table section</a> and press Save.</p> :
-              myTables.map((t) => <div key={t.id} style={{ display: "flex", gap: ".4rem", alignItems: "stretch" }}><button type="button" className="qs-item" style={{ textAlign: "left", flex: 1 }} onClick={async () => { await addLayer("table", t.png, t.name); closeInsert(); }}><span className="ico"><img src={t.png} alt="" style={{ width: 44, height: 32, objectFit: "contain", background: "#fff", border: "1px solid #d6dfdb" }} /></span><span style={{ flex: 1 }}><b>{t.name}</b><br /><span>{t.doc.rows.length} row{t.doc.rows.length === 1 ? "" : "s"}</span></span></button>
+              myTables.map((t) => <div key={t.id} style={{ display: "flex", gap: ".4rem", alignItems: "stretch" }}><button type="button" className="qs-item" style={{ textAlign: "left", flex: 1 }} onClick={async () => { const l = await addLayer("table", t.png, t.name); patch(l.id, { tdoc: t.doc }); closeInsert(); }}><span className="ico"><img src={t.png} alt="" style={{ width: 44, height: 32, objectFit: "contain", background: "#fff", border: "1px solid #d6dfdb" }} /></span><span style={{ flex: 1 }}><b>{t.name}</b><br /><span>{t.doc.rows.length} row{t.doc.rows.length === 1 ? "" : "s"}</span></span></button>
                 <button type="button" className="bt ghost sm" aria-label={`Delete saved table ${t.name}`} onClick={() => { deleteTable(t.id); setMyTables(listTables()); }}>🗑</button></div>)}
           </div>}
           {ins === "phone" && <div style={{ display: "grid", gap: ".5rem", marginTop: ".6rem" }}>
@@ -765,8 +766,8 @@ body.wfocus .pwrap{margin:0}
         </div>
       </div>}
 
-      {tblOpen && <div className="sheet" role="dialog" aria-modal="true" aria-label="Make a table" onClick={(e) => e.target === e.currentTarget && setTblOpen(false)}>
-        <div className="sheet-in" style={{ maxWidth: "42rem" }}><h2 style={{ marginTop: 0 }}>Make a table</h2><TableBuilder mode="doc" onUse={(d) => void putTable(d)} onCancel={() => setTblOpen(false)} /></div></div>}
+      {tblOpen && <div className="sheet" role="dialog" aria-modal="true" aria-label="Make a table" onClick={(e) => e.target === e.currentTarget && (setTblOpen(false), setTblEdit(null))}>
+        <div className="sheet-in" style={{ maxWidth: "42rem" }}><h2 style={{ marginTop: 0 }}>{tblEdit ? "Change the table" : "Make a table"}</h2><TableBuilder key={tblEdit || "new"} mode="doc" initial={tblEdit ? (layers.find((l) => l.id === tblEdit)?.tdoc as import("../../../lib/tablepdf").TableDoc | undefined) : undefined} onUse={(d) => void putTable(d)} onCancel={() => { setTblOpen(false); setTblEdit(null); }} /></div></div>}
       {rs && <div className="sheet" role="dialog" aria-modal="true" aria-label="Restructure" onClick={(e) => e.target === e.currentTarget && !rs.busy && setRs(null)}>
         <div className="sheet-in">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h2 style={{ margin: 0 }}>Restructure</h2><button type="button" className="bt ghost sm" disabled={rs.busy} onClick={() => setRs(null)}>Close</button></div>
