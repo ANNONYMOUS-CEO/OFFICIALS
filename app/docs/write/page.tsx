@@ -63,7 +63,7 @@ export default function Write() {
   const [canTalk, setCanTalk] = useState(false); useEffect(() => setCanTalk(canDictate()), []);
   const phoneFile = useRef<HTMLInputElement>(null); type Kind = "logo" | "signature" | "stamp" | "pic" | "head" | "ocr";
   const [ins, setIns] = useState<"home" | "studio" | "phone" | "details">("home"); const [phoneObj, setPhoneObj] = useState<File | null>(null); const [phoneThumb, setPhoneThumb] = useState(""); const [designPick, setDesignPick] = useState<DesignRow | null>(null);
-  const [prev, setPrev] = useState(false); const [tplSheet, setTplSheet] = useState<null | { id: string; step: "pick" | "how" | "ask" }>(null);
+  const [prev, setPrev] = useState(false); const [bubble, setBubble] = useState<null | { x: number; y: number; inMv: boolean }>(null); const [tplSheet, setTplSheet] = useState<null | { id: string; step: "pick" | "how" | "ask" }>(null);
   const [vals, setVals] = useState<Record<string, string>>({}); const valsRef = useRef<Record<string, string>>({}); valsRef.current = vals; const [fi, setFi] = useState(0); const [fieldTalk, setFieldTalk] = useState(false); const fieldStop = useRef<null | Dictation>(null);
 
   // ---- setup ----
@@ -73,10 +73,30 @@ export default function Write() {
     try { const pic = sessionStorage.getItem("officials_import_picture"); if (pic && body.current) { sessionStorage.removeItem("officials_import_picture"); body.current.innerHTML += `<div><img src="${pic}" data-kind="pic" style="width:420px;max-width:100%" alt="pic"></div><div><br></div>`; setWho("none"); } } catch { /* nothing carried */ }
     document.execCommand("defaultParagraphSeparator", false, "div");
     const ro = new ResizeObserver(() => { if (paper.current) setPgPx(paper.current.getBoundingClientRect().width * 297 / 210); if (body.current) setBodyH(body.current.scrollHeight); }); if (paper.current) ro.observe(paper.current); if (body.current) ro.observe(body.current);
-    const sel = () => { const s = window.getSelection(); if (s && s.rangeCount && body.current?.contains(s.anchorNode)) saved.current = s.getRangeAt(0).cloneRange(); };
+    const sel = () => { const s = window.getSelection(); if (s && s.rangeCount && body.current?.contains(s.anchorNode)) { saved.current = s.getRangeAt(0).cloneRange(); if (!s.isCollapsed) { const r = s.getRangeAt(0).getBoundingClientRect(); const el = (s.anchorNode?.nodeType === 1 ? s.anchorNode : s.anchorNode?.parentElement) as HTMLElement | null; setBubble({ x: r.left + r.width / 2, y: r.bottom, inMv: !!el?.closest(".mv") }); } else setBubble(null); } else setBubble(null); };
+    snap();
     document.addEventListener("selectionchange", sel); return () => { ro.disconnect(); document.removeEventListener("selectionchange", sel); };
   }, []);
-  const save = useCallback(() => { try { if (body.current) { localStorage.setItem(DRAFT, body.current.innerHTML); const t = (body.current.innerText || "").trim(); setStats({ words: t ? t.split(/\s+/).length : 0, saved: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) }); } } catch { setStats((x) => ({ ...x, saved: "" })); } }, []);
+  // ---- undo / redo: our own history, so moving, deleting and clearing can be undone too ----
+  const hist = useRef<{ html: string; head: any }[]>([]); const hi = useRef(-1); const headerRef = useRef<any>(null); const snapT = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [hs, setHs] = useState({ u: false, r: false }); const imgIds = useRef(new Map<string, string>()); const imgSrc = useRef(new Map<string, string>());
+  headerRef.current = header;
+  const pack = (html: string) => html.replace(/src="(data:[^"]+)"/g, (_m, u: string) => { let k = imgIds.current.get(u); if (!k) { k = "@img" + imgIds.current.size; imgIds.current.set(u, k); imgSrc.current.set(k, u); } return `src="${k}"`; });
+  const unpack = (html: string) => html.replace(/src="(@img\d+)"/g, (_m, k: string) => `src="${imgSrc.current.get(k) || ""}"`);
+  const snap = useCallback(() => {
+    const b = body.current; if (!b) return; const html = pack(b.innerHTML); const cur = hist.current[hi.current]; if (cur && cur.html === html && cur.head === headerRef.current) return;
+    hist.current = hist.current.slice(0, hi.current + 1); hist.current.push({ html, head: headerRef.current }); if (hist.current.length > 60) hist.current.shift(); hi.current = hist.current.length - 1; setHs({ u: hi.current > 0, r: false });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const snapSoon = () => { if (snapT.current) clearTimeout(snapT.current); snapT.current = setTimeout(snap, 500); };
+  function goHist(d: number) {
+    if (snapT.current) clearTimeout(snapT.current); snap(); const n = hi.current + d; if (n < 0 || n >= hist.current.length || !body.current) return;
+    hi.current = n; const h = hist.current[n]; body.current.innerHTML = unpack(h.html); headerRef.current = h.head; setHeader(h.head); setHs({ u: n > 0, r: n < hist.current.length - 1 }); setMenu(null); setBubble(null);
+    try { localStorage.setItem(DRAFT, body.current.innerHTML); } catch { /* too big */ }
+  }
+  useEffect(() => { snapSoon(); }, [header]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const save = useCallback(() => { if (snapT.current) clearTimeout(snapT.current); snapT.current = setTimeout(snap, 500); try { if (body.current) { localStorage.setItem(DRAFT, body.current.innerHTML); const t = (body.current.innerText || "").trim(); setStats({ words: t ? t.split(/\s+/).length : 0, saved: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) }); } } catch { setStats((x) => ({ ...x, saved: "" })); } }, [snap]);
+  const saveNow = () => { snap(); save(); };
   useEffect(() => { const t = setInterval(save, 2500); return () => clearInterval(t); }, [save]);
 
   async function pickMine() {
@@ -91,14 +111,14 @@ export default function Write() {
 
   // ---- editing helpers ----
   const focusBody = () => { const b = body.current; if (!b) return; b.focus(); const s = window.getSelection(); if (s && saved.current) { s.removeAllRanges(); s.addRange(saved.current); } };
-  const cmd = (c: string, v?: string) => { focusBody(); document.execCommand(c, false, v); save(); };
+  const cmd = (c: string, v?: string) => { focusBody(); document.execCommand(c, false, v); saveNow(); };
   function setSize(pt: number) {
     focusBody(); document.execCommand("fontSize", false, "7");
-    body.current?.querySelectorAll<HTMLElement>('font[size="7"]').forEach((f) => { const s = document.createElement("span"); s.style.fontSize = `${pt}pt`; s.innerHTML = f.innerHTML; f.replaceWith(s); }); save();
+    body.current?.querySelectorAll<HTMLElement>('font[size="7"]').forEach((f) => { const s = document.createElement("span"); s.style.fontSize = `${pt}pt`; s.innerHTML = f.innerHTML; f.replaceWith(s); }); saveNow();
   }
   function blockOfCaret(): HTMLElement | null { const s = window.getSelection(); let n: Node | null = s?.anchorNode || null; while (n && n !== body.current) { if (n.nodeType === 1 && ["DIV", "P", "LI", "H1", "H2", "H3"].includes((n as HTMLElement).tagName)) return n as HTMLElement; n = n.parentNode; } return null; }
-  function spacing(v: number) { focusBody(); const b = blockOfCaret(); if (b) b.style.lineHeight = String(v); save(); }
-  function insertHtml(html: string) { focusBody(); document.execCommand("insertHTML", false, html); save(); }
+  function spacing(v: number) { focusBody(); const b = blockOfCaret(); if (b) b.style.lineHeight = String(v); saveNow(); }
+  function insertHtml(html: string) { focusBody(); document.execCommand("insertHTML", false, html); saveNow(); }
   const imgHtml = (src: string, widthPx: number, kind: string) => `<img src="${src}" data-kind="${kind}" style="width:${widthPx}px;max-width:100%" alt="${kind}">&nbsp;`;
   const detailsHtml = (d: { name?: string; address?: string; phone?: string; email?: string; website?: string; reg_no?: string }) =>
     `<div><b>${esc(d.name || "")}</b></div>` + [d.address, d.phone && `Tel: ${d.phone}`, d.email, d.website, d.reg_no && `RC ${d.reg_no}`].filter(Boolean).map((l) => `<div>${esc(String(l))}</div>`).join("") + "<div><br></div>";
@@ -175,33 +195,47 @@ export default function Write() {
     if (mv && img) setMenu({ x, y, kind: "mvimg", el: mv }); else if (mv) setMenu({ x, y, kind: "mv", el: mv }); else if (img) setMenu({ x, y, kind: "img", el: img });
     else if (s && !s.isCollapsed && body.current?.contains(s.anchorNode)) setMenu({ x, y, kind: "text" }); else return false; return true;
   }
-  const onDown = (e: React.PointerEvent) => { setMenu(null); if (e.button > 0) return; const t = e.target as HTMLElement; if (t.closest(".mvh") || (t.closest(".mv") && t.tagName === "IMG")) { startDrag(e, t.closest(".mv") as HTMLElement); return; } const x = e.clientX, y = e.clientY; pressT.current = setTimeout(() => openMenuAt(x, y, t), 550); };
+  const onDown = (e: React.PointerEvent) => { setMenu(null); if (e.button > 0) return; const t = e.target as HTMLElement; if (t.closest("[data-act]")) return; if (t.closest(".mvd") || (t.closest(".mv") && t.tagName === "IMG")) { startDrag(e, t.closest(".mv") as HTMLElement); return; } const x = e.clientX, y = e.clientY; pressT.current = setTimeout(() => openMenuAt(x, y, t), 550); };
   const cancelPress = () => { if (pressT.current) clearTimeout(pressT.current); pressT.current = null; };
   const onCtx = (e: React.MouseEvent) => { if (openMenuAt(e.clientX, e.clientY, e.target as HTMLElement)) e.preventDefault(); };
 
   function startDrag(e: React.PointerEvent, mv: HTMLElement) {
     e.preventDefault(); const pr = body.current!.getBoundingClientRect(); const sx = e.clientX, sy = e.clientY, ox = mv.offsetLeft, oy = mv.offsetTop; const el = e.target as HTMLElement; try { el.setPointerCapture?.(e.pointerId); } catch { /* fine */ }
     const move = (m: PointerEvent) => { mv.style.left = Math.max(0, Math.min(pr.width - 40, ox + m.clientX - sx)) + "px"; mv.style.top = Math.max(0, oy + m.clientY - sy) + "px"; };
-    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); save(); }; window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); saveNow(); }; window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
   }
+  function mvStrip(isImg: boolean) {
+    const h = document.createElement("div"); h.className = "mvh"; h.contentEditable = "false";
+    h.innerHTML = `<span class="mvd" title="Hold and drag to move">✥ Drag</span><button type="button" data-act="smaller" aria-label="Make smaller">−</button><button type="button" data-act="bigger" aria-label="Make bigger">+</button><button type="button" data-act="normal">${isImg ? "In the text" : "Normal text"}</button><button type="button" data-act="del" aria-label="Delete this box">🗑 Delete</button>`; return h;
+  }
+  function scaleMv(mv: HTMLElement, f: number) {
+    const w = mv.getBoundingClientRect().width; mv.style.width = Math.max(70, Math.round(w * f)) + "px";
+    if (!mv.querySelector("img")) { const inner = mv.querySelector(":scope > div:not(.mvh)") as HTMLElement | null; if (inner) [inner, ...Array.from(inner.querySelectorAll<HTMLElement>("*"))].forEach((e) => { const px = parseFloat(getComputedStyle(e).fontSize) || 16; e.style.fontSize = Math.max(6, Math.round(px * f * 10) / 10) + "px"; }); }
+    saveNow();
+  }
+  function deleteMv(mv: HTMLElement) { body.current?.querySelector(`.ph[data-for="${mv.dataset.id}"]`)?.remove(); mv.remove(); setMenu(null); saveNow(); }
+  const onBodyClick = (e: React.MouseEvent) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-act]"); const mv = btn?.closest<HTMLElement>(".mv"); if (!btn || !mv) return; e.preventDefault();
+    const a = btn.dataset.act; if (a === "del") deleteMv(mv); else if (a === "normal") keepInText(mv); else scaleMv(mv, a === "bigger" ? 1.2 : 1 / 1.2);
+  };
   function makeMovable(el?: HTMLElement) {
     const b = body.current!; const br = b.getBoundingClientRect(); const id = uid(); const mv = document.createElement("div"); mv.className = "mv"; mv.dataset.id = id;
     const place = (r: DOMRect) => { mv.style.left = Math.max(0, r.left - br.left) + "px"; mv.style.top = Math.max(0, r.top - br.top) + "px"; };
     const ph = document.createElement("span"); ph.className = "ph"; ph.dataset.for = id; ph.contentEditable = "false";
-    if (el && el.tagName === "IMG") { const r = el.getBoundingClientRect(); place(r); mv.style.width = r.width + "px"; el.replaceWith(ph); const im = el as HTMLImageElement; im.style.width = "100%"; mv.appendChild(im); }
-    else { const s = window.getSelection(); if (!s || s.isCollapsed || !s.rangeCount) return; const rg = s.getRangeAt(0); const r = rg.getBoundingClientRect(); place(r); mv.style.width = Math.max(160, r.width + 24) + "px"; const frag = rg.extractContents(); const h = document.createElement("span"); h.className = "mvh"; h.contentEditable = "false"; h.textContent = "✥ drag"; mv.appendChild(h); const inner = document.createElement("div"); inner.appendChild(frag); mv.appendChild(inner); rg.insertNode(ph); s.removeAllRanges(); }
-    b.appendChild(mv); setMenu(null); save();
+    if (el && el.tagName === "IMG") { const r = el.getBoundingClientRect(); place(r); mv.style.width = r.width + "px"; el.replaceWith(ph); const im = el as HTMLImageElement; im.style.width = "100%"; mv.appendChild(mvStrip(true)); mv.appendChild(im); }
+    else { const s = window.getSelection(); if (!s || s.isCollapsed || !s.rangeCount) return; const rg = s.getRangeAt(0); const r = rg.getBoundingClientRect(); place(r); mv.style.width = Math.max(160, r.width + 24) + "px"; const frag = rg.extractContents(); mv.appendChild(mvStrip(false)); const inner = document.createElement("div"); inner.appendChild(frag); mv.appendChild(inner); rg.insertNode(ph); s.removeAllRanges(); }
+    b.appendChild(mv); setMenu(null); saveNow();
   }
   function keepInText(mv: HTMLElement) {
     const ph = body.current!.querySelector(`.ph[data-for="${mv.dataset.id}"]`); const img = mv.querySelector("img"); const frag = document.createDocumentFragment();
     if (img) { (img as HTMLElement).style.width = Math.round(mv.getBoundingClientRect().width) + "px"; frag.appendChild(img); } else { mv.querySelectorAll(".mvh").forEach((x) => x.remove()); mv.firstElementChild?.childNodes.forEach((n) => frag.appendChild(n.cloneNode(true))); }
-    if (ph) { ph.replaceWith(frag); } else { body.current!.appendChild(frag); } mv.remove(); setMenu(null); save();
+    if (ph) { ph.replaceWith(frag); } else { body.current!.appendChild(frag); } mv.remove(); setMenu(null); saveNow();
   }
   function imgAct(el: HTMLElement, a: "bigger" | "smaller" | "left" | "center" | "right" | "remove") {
     const w = el.getBoundingClientRect().width;
     if (a === "bigger") el.style.width = Math.round(w * 1.2) + "px"; else if (a === "smaller") el.style.width = Math.max(30, Math.round(w / 1.2)) + "px";
     else if (a === "remove") { const mv = el.closest(".mv"); (mv || el).remove(); } else { let p = el.parentElement as HTMLElement; if (p === body.current) { const d = document.createElement("div"); el.replaceWith(d); d.appendChild(el); p = d; } p.style.textAlign = a; }
-    setMenu(null); save();
+    setMenu(null); saveNow();
   }
 
   async function download_() {
@@ -209,7 +243,10 @@ export default function Write() {
     try { const b = await makePdf(new Set()); download(b, `${(title || "document").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "document"}.pdf`); }
     catch (e) { setErr((e as Error).message || "Could not make the PDF"); } finally { setBusy(""); }
   }
-  function fresh() { if (!confirm("Start a new document? What you typed will be cleared.")) return; if (body.current) body.current.innerHTML = "<div><br></div>"; setHeader(null); save(); }
+  function fresh() {
+    if (!confirm("Clear everything and start again? You can press Undo to bring it back.")) return;
+    snap(); if (body.current) body.current.innerHTML = "<div><br></div>"; headerRef.current = null; setHeader(null); setBubble(null); setMenu(null); snap(); saveNow();
+  }
   const tb = (label: string, onClick: () => void, extra?: string) => <button type="button" className="bt ghost sm" aria-label={extra || label} onMouseDown={(e) => e.preventDefault()} onClick={onClick} style={{ margin: 0 }}>{label}</button>;
   const mmPx = pgPx / 297;
 
@@ -219,7 +256,7 @@ export default function Write() {
 .paper .body{box-sizing:border-box;outline:0;color:#1b2b26 !important;min-height:var(--pg);font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.4;color:#1b2b26;position:relative;word-wrap:break-word}
 .paper .body img{max-width:100%;cursor:pointer}.paper .body img:active{outline:2px solid var(--seal)}
 .mv{position:absolute;border:1.5px dashed var(--seal);background:rgba(255,255,255,.92);padding:.25rem;min-width:80px;resize:horizontal;overflow:auto;z-index:3}
-.mv .mvh{display:block;font-size:.7rem;color:var(--seal-deep);cursor:grab;touch-action:none;user-select:none;margin-bottom:.15rem}
+.mv .mvh{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center;font-size:.8rem;color:#0b4a3a;user-select:none;margin-bottom:.25rem;font-family:Arial,sans-serif;line-height:1}.mvh .mvd{cursor:grab;touch-action:none;padding:.5rem .55rem;border:1px dashed #0f6b56;border-radius:8px;background:#e6f3ee}.mvh button{min-width:36px;min-height:36px;border:1px solid #0f6b56;background:#fff;color:#0b4a3a;border-radius:8px;font-size:.85rem;padding:0 .45rem}.mvh button[data-act=del]{border-color:#b3261e;color:#b3261e}.wbubble{position:fixed;z-index:95;display:flex;gap:.3rem;background:#fff;border:1px solid #d6dfdb;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:.3rem}.wbubble button{min-height:40px;padding:0 .7rem;border:1px solid #0f6b56;background:#fff;color:#0b4a3a;border-radius:8px;font-size:.9rem}.wbubble button.del{border-color:#b3261e;color:#b3261e}
 .mv img{touch-action:none;cursor:grab;display:block}.ph{display:inline}
 .wstick{position:sticky;top:0;z-index:20;background:var(--paper,#fff);border-bottom:1px solid #d6dfdb}.wbar{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;padding:.35rem 0}.wbar .bt{min-height:40px}.wtray{overflow-y:auto;overflow-x:hidden;transition:max-height .25s ease,opacity .2s ease}.wtool{padding:.1rem 0 .35rem;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}.wtool .bt{min-width:40px;min-height:40px;padding:.2rem .55rem}.wtool select{min-height:40px;max-width:46vw}.wsep{display:none}
 .wmenu{position:fixed;z-index:90;background:#fff;border:1px solid #d6dfdb;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:.3rem;display:grid;min-width:190px}
@@ -227,22 +264,24 @@ export default function Write() {
 .pgl{position:absolute;right:0;font-size:.65rem;color:#a07a1f;pointer-events:none;border-top:2px solid rgba(201,154,46,.8);padding:1px 4px 0 6px;background:rgba(255,255,255,.85);border-radius:0 0 0 6px}`}</style>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: ".5rem", flexWrap: "wrap" }}>
         <h1 style={{ margin: 0 }}>Type a document</h1>
-        <div style={{ display: "flex", gap: ".4rem" }}><button type="button" className="bt ghost sm" onClick={() => setWho("ask")}>Who is this for?</button><button type="button" className="bt ghost sm" onClick={fresh}>New</button></div>
+        <div style={{ display: "flex", gap: ".4rem" }}><button type="button" className="bt ghost sm" onClick={() => setWho("ask")}>Who is this for?</button><button type="button" className="bt ghost sm" onClick={fresh}>🗑 Clear all</button></div>
       </div>
       <p className="muted" style={{ margin: ".2rem 0" }}>Type like in Word. Hold your finger (or right-click) on a picture or highlighted words to decide if they stay in the text or become a movable box.</p>
 
       <div className="wstick">
       <div className="wbar">
+        <button type="button" className="bt ghost sm" aria-label="Undo" disabled={!hs.u} onMouseDown={(e) => e.preventDefault()} onClick={() => goHist(-1)} style={{ margin: 0, minWidth: 40 }}>↶</button>
+        <button type="button" className="bt ghost sm" aria-label="Redo" disabled={!hs.r} onMouseDown={(e) => e.preventDefault()} onClick={() => goHist(1)} style={{ margin: 0, minWidth: 40 }}>↷</button>
         <button type="button" className="bt ghost sm" aria-expanded={tools} onMouseDown={(e) => e.preventDefault()} onClick={() => setTools(!tools)} style={{ margin: 0 }}>{tools ? "▲ Hide tools" : "▼ Tools"}</button>
         {canTalk && (!talk ? <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={speak} style={{ margin: 0 }}>🎤 Speak</button> : <>
           {paused ? <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={resumeTalk} style={{ margin: 0 }}>▶ Continue</button> : <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={pauseTalk} style={{ margin: 0 }}>⏸ Pause</button>}
           <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={speak} style={{ margin: 0 }}>■ Stop</button></>)}
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { setIns("home"); setSheet(true); }} style={{ margin: 0 }}>＋ Insert</button>
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={openTemplates} style={{ margin: 0 }}>▤ Templates</button>
-        <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setPrev(true); }} style={{ margin: "0 0 0 auto" }}>👁 Preview</button>
+        <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); setPrev(true); }} style={{ margin: "0 0 0 auto" }}>👁 Preview</button>
       </div>
       <div className="wtray" style={{ maxHeight: tools ? "40vh" : 0, opacity: tools ? 1 : 0 }}><div className="wtool" role="toolbar" aria-label="Formatting">
-        {tb("↶", () => cmd("undo"), "Undo")}{tb("↷", () => cmd("redo"), "Redo")}<span className="wsep" />
+        
         <select aria-label="Font" defaultValue="Arial" onChange={(e) => cmd("fontName", e.target.value)} style={{ margin: 0, width: "auto" }}>{FONTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         <select aria-label="Size" defaultValue="12" onChange={(e) => setSize(Number(e.target.value))} style={{ margin: 0, width: "auto" }}>{SIZES.map((s) => <option key={s} value={s}>{s}</option>)}</select>
         {tb("B", () => cmd("bold"), "Bold")}{tb("I", () => cmd("italic"), "Italic")}{tb("U", () => cmd("underline"), "Underline")}
@@ -261,7 +300,7 @@ export default function Write() {
         {Array.from({ length: Math.max(1, Math.ceil((bodyH - 3) / pgPx)) - 0 }, (_, i) => i + 2).filter((n) => (n - 1) * pgPx < bodyH - 3).map((n) => <span key={n} className="pgl" style={{ top: pgPx * (n - 1) }}>page {n} starts</span>)}
         <div ref={body} className="body" contentEditable suppressContentEditableWarning spellCheck
           style={{ padding: `${Math.max(20, header ? header.top : 0) * mmPx}px 9.52% ${(header?.every ? 28 : 20) * mmPx}px` }}
-          onInput={save} onPointerDown={onDown} onPointerUp={cancelPress} onPointerMove={() => { /* a small wobble is fine */ }} onPointerCancel={cancelPress} onContextMenu={onCtx} />
+          onInput={save} onClick={onBodyClick} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) { e.preventDefault(); goHist(e.key.toLowerCase() === "y" || e.shiftKey ? 1 : -1); } }} onPointerDown={onDown} onPointerUp={cancelPress} onPointerMove={() => { /* a small wobble is fine */ }} onPointerCancel={cancelPress} onContextMenu={onCtx} />
       </div>
       <p className="muted" style={{ marginTop: ".2rem" }}>{stats.words} words · about {Math.max(1, Math.ceil((bodyH - 3) / pgPx))} page{Math.ceil((bodyH - 3) / pgPx) > 1 ? "s" : ""}{stats.saved ? ` · saved on this phone at ${stats.saved}` : ""}. Gold marks at the edge show about where a page starts; long text moves to the next page by itself when you download.</p>
 
@@ -269,11 +308,16 @@ export default function Write() {
         <label>File name<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} /></label>
         {header && <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: ".2rem 0" }}><input type="checkbox" style={{ width: "auto" }} checked={header.every} onChange={(e) => setHeader({ ...header, every: e.target.checked })} />Repeat the letterhead on every page ({header.name}) <button type="button" className="bt ghost sm" onClick={() => setHeader(null)}>Remove</button></label>}
         {header && <label>Start typing this far down the page (mm): {header.top}<input type="range" min={20} max={90} value={header.top} onChange={(e) => setHeader({ ...header, top: Number(e.target.value) })} /></label>}
-        <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap", marginTop: ".4rem" }}><button type="button" className="bt" onClick={() => { save(); setPrev(true); }} disabled={!!busy}>Preview and download</button><button type="button" className="bt ghost" onClick={download_} disabled={!!busy}>Download PDF</button></div>
+        <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap", marginTop: ".4rem" }}><button type="button" className="bt" onClick={() => { saveNow(); setPrev(true); }} disabled={!!busy}>Preview and download</button><button type="button" className="bt ghost" onClick={download_} disabled={!!busy}>Download PDF</button></div>
         <p className="muted" style={{ margin: ".4rem 0 0" }}>In the preview you can zoom, choose what goes in (letterhead, signature, stamp…) and save as PDF, Word, picture or print.</p>
       </section>
 
       <input ref={phoneFile} type="file" accept="image/*" hidden aria-label="Choose a picture from this phone" onChange={(e) => phoneChosen(e.target.files?.[0])} />
+
+      {bubble && !menu && typeof window !== "undefined" && <div className="wbubble" role="toolbar" aria-label="Highlighted words" style={{ left: Math.max(8, Math.min(bubble.x - 100, window.innerWidth - 230)), top: bubble.y + 54 > window.innerHeight ? Math.max(8, bubble.y - 100) : bubble.y + 12 }}>
+        {!bubble.inMv && <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { makeMovable(); setBubble(null); }}>⧉ Movable box</button>}
+        <button type="button" className="del" onMouseDown={(e) => e.preventDefault()} onClick={() => { focusBody(); document.execCommand("delete"); setBubble(null); saveNow(); }}>🗑 Delete</button>
+      </div>}
 
       {menu && <div className="wmenu" style={{ left: Math.min(menu.x, (typeof window !== "undefined" ? window.innerWidth : 400) - 210), top: Math.min(menu.y, (typeof window !== "undefined" ? window.innerHeight : 600) - 280) }} role="menu">
         {menu.kind === "text" && <button type="button" role="menuitem" onClick={() => makeMovable()}>Make these words a movable box</button>}
@@ -284,9 +328,9 @@ export default function Write() {
           <button type="button" role="menuitem" onClick={() => imgAct(menu.el!, "remove")}>Remove</button></>}
         {(menu.kind === "mv" || menu.kind === "mvimg") && menu.el && <>
           <button type="button" role="menuitem" onClick={() => keepInText(menu.el!)}>Keep in the text</button>
-          {menu.kind === "mvimg" && <><button type="button" role="menuitem" onClick={() => { const i = menu.el!.querySelector("img") as HTMLElement; menu.el!.style.width = Math.round(menu.el!.getBoundingClientRect().width * 1.2) + "px"; void i; setMenu(null); save(); }}>Bigger</button>
-            <button type="button" role="menuitem" onClick={() => { menu.el!.style.width = Math.max(30, Math.round(menu.el!.getBoundingClientRect().width / 1.2)) + "px"; setMenu(null); save(); }}>Smaller</button></>}
-          <button type="button" role="menuitem" onClick={() => { menu.el!.remove(); setMenu(null); save(); }}>Remove</button></>}
+          {menu.kind === "mvimg" && <><button type="button" role="menuitem" onClick={() => { const i = menu.el!.querySelector("img") as HTMLElement; menu.el!.style.width = Math.round(menu.el!.getBoundingClientRect().width * 1.2) + "px"; void i; setMenu(null); saveNow(); }}>Bigger</button>
+            <button type="button" role="menuitem" onClick={() => { menu.el!.style.width = Math.max(30, Math.round(menu.el!.getBoundingClientRect().width / 1.2)) + "px"; setMenu(null); saveNow(); }}>Smaller</button></>}
+          <button type="button" role="menuitem" onClick={() => deleteMv(menu.el!)}>Delete</button></>}
         <button type="button" role="menuitem" onClick={() => setMenu(null)}>Close</button>
       </div>}
 
