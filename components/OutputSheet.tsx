@@ -4,6 +4,7 @@ import { renderPdf } from "../lib/pdfpreview";
 import { download, makeZip } from "../lib/scan";
 
 export type OutItem = { key: string; label: string; off?: boolean };
+export type Box = { id: string; label: string; x: number; y: number; w: number; h: number; pg: number; all?: boolean }; // a picture on the page, in mm
 type Props = {
   name: string;                                   // file name without extension
   items?: OutItem[];                              // things that can be left out (letterhead, signature, stamp…)
@@ -11,6 +12,10 @@ type Props = {
   word?: (off: Set<string>) => Promise<Blob>;
   excel?: () => Promise<Blob>;
   onClose: () => void;
+  boxes?: () => Box[];                             // pictures that can be dragged right on the preview
+  onMoveBox?: (id: string, x: number, y: number, off: Set<string>) => void;
+  nudges?: { key: string; label: string }[];      // whole things moved with small arrows: the letter text, the letterhead
+  onNudge?: (key: string, dx: number, dy: number) => void; onNudgeReset?: () => void;
   onCopy?: (src: string, page: number) => Promise<void>; // keeps this page as a picture in My files, to paste somewhere else
   onArrange?: (off: Set<string>) => void;         // closes the preview so things can be moved on the page itself, then comes back
   onRestructure?: () => void;                     // sends the words to the helper to be set out properly (typing page only)
@@ -19,7 +24,7 @@ type Props = {
 const slug = (s: string) => (s || "document").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "document";
 const toBlob = (c: HTMLCanvasElement, type: string, q = 0.92) => new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not save the picture"))), type, q));
 
-export default function OutputSheet({ name, items = [], make, word, excel, onClose, onRestructure, onArrange, onCopy, defaultMode = "scroll" }: Props) {
+export default function OutputSheet({ name, items = [], make, word, excel, onClose, onRestructure, onArrange, onCopy, boxes, onMoveBox, nudges = [], onNudge, onNudgeReset, defaultMode = "scroll" }: Props) {
   const [mode, setMode] = useState<"scroll" | "swipe">(defaultMode); const [idx, setIdx] = useState(0); const sw = useRef<HTMLDivElement>(null);
   const [off, setOff] = useState<Set<string>>(() => new Set(items.filter((i) => i.off).map((i) => i.key))); const [pages, setPages] = useState<HTMLCanvasElement[]>([]); const [srcs, setSrcs] = useState<string[]>([]);
   const [busy, setBusy] = useState("Making your preview…"); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
@@ -42,6 +47,15 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const onCloseRef = useRef(onClose); onCloseRef.current = onClose;
 
+  const [adj, setAdj] = useState(false); const [drag, setDrag] = useState<null | { id: string; dx: number; dy: number }>(null);
+  const boxNow = boxes ? boxes() : [];
+  const Over = (i: number) => boxNow.filter((b) => b.pg === i || b.all).map((b) => { const d = drag?.id === b.id ? drag : { dx: 0, dy: 0 };
+    return <div key={b.id} role="button" aria-label={`Move the ${b.label}`} title={`Drag the ${b.label}`} data-box={b.id}
+      style={{ position: "absolute", left: `${((b.x + d.dx) / 210) * 100}%`, top: `${((b.y + d.dy) / 297) * 100}%`, width: `${(b.w / 210) * 100}%`, height: `${(b.h / 297) * 100}%`, outline: "2px dashed #5ad1ae", background: "rgba(90,209,174,.12)", touchAction: "none", cursor: "grab", zIndex: 2 }}
+      onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); const el = e.currentTarget; try { el.setPointerCapture(e.pointerId); } catch { /* fine */ } const W = (el.parentElement as HTMLElement).getBoundingClientRect().width; const sx = e.clientX, sy = e.clientY; let cur = { dx: 0, dy: 0 };
+        const mv = (m: PointerEvent) => { cur = { dx: ((m.clientX - sx) / W) * 210, dy: ((m.clientY - sy) / W) * 210 }; setDrag({ id: b.id, ...cur }); };
+        const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); setDrag(null); if (Math.abs(cur.dx) + Math.abs(cur.dy) > 0.5 && onMoveBox) onMoveBox(b.id, Math.max(0, Math.min(210 - b.w, b.x + cur.dx)), Math.max(0, Math.min(297 - b.h - 2, b.y + cur.dy)), off); };
+        window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up); }} />; });
   const goTo = (i: number) => { setIdx(i); if (mode === "swipe") { const el = sw.current; if (el) el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" }); } else box.current?.querySelector(`[data-pg="${i}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const toggle = (k: string) => setOff((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
   const w = () => box.current?.clientWidth || 360; const h = () => box.current?.clientHeight || 600;
@@ -84,14 +98,21 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
       {items.length > 0 && <div style={{ padding: ".4rem .6rem", borderBottom: "1px solid #33423c", display: "flex", gap: ".4rem 1rem", flexWrap: "wrap", alignItems: "center" }}>
         <span style={{ fontSize: ".85rem", opacity: .8 }}>Tick what you want on it. I place it for you:</span>
         {items.map((it) => <label key={it.key} style={{ display: "flex", gap: ".35rem", alignItems: "center", margin: 0, fontSize: ".95rem", minHeight: 36 }}><input type="checkbox" style={{ width: 20, height: 20 }} checked={!off.has(it.key)} onChange={() => toggle(it.key)} />{it.label}</label>)}
+        {(nudges.length > 0 || boxNow.length > 0) && <button type="button" className="bt ghost sm" aria-expanded={adj} onClick={() => setAdj(!adj)} style={{ margin: 0, minHeight: 36 }}>{adj ? "▲ Hide" : "✥ Move things"}</button>}
+      </div>}
+      {adj && <div style={{ padding: ".4rem .6rem", borderBottom: "1px solid #33423c", display: "grid", gap: ".4rem" }}>
+        {boxNow.length > 0 && <p style={{ margin: 0, fontSize: ".85rem", opacity: .85 }}>Drag the logo, signature or stamp on the page to move it. Use the arrows to move the whole letter or the letterhead.</p>}
+        {nudges.map((n) => <div key={n.key} style={{ display: "flex", gap: ".3rem", alignItems: "center", flexWrap: "wrap" }}><span style={{ minWidth: 92, fontSize: ".9rem" }}>{n.label}</span>
+          {([["▲", 0, -2], ["▼", 0, 2], ["◀", -2, 0], ["▶", 2, 0]] as [string, number, number][]).map(([g, dx, dy]) => <button key={g} type="button" className="bt ghost sm" aria-label={`Move ${n.label} ${g === "▲" ? "up" : g === "▼" ? "down" : g === "◀" ? "left" : "right"}`} onClick={() => onNudge?.(n.key, dx, dy)} style={{ margin: 0, minHeight: 36, minWidth: 40 }}>{g}</button>)}</div>)}
+        {nudges.length > 0 && <div><button type="button" className="bt ghost sm" onClick={() => onNudgeReset?.()} style={{ margin: 0, minHeight: 34 }}>Put the letter and letterhead back</button></div>}
       </div>}
       <div ref={box} aria-label="Pages" style={{ flex: 1, overflow: mode === "swipe" ? "hidden" : "auto", padding: mode === "swipe" ? 0 : 12, background: "#2a3430", WebkitOverflowScrolling: "touch", minHeight: 0 }}>
         {err && <p role="alert" style={{ color: "#ffb4a8", padding: 12 }}>{err}</p>}
         {busy && !pages.length && <p role="status" style={{ padding: 12 }}>{busy}</p>}
         {mode === "scroll" ? <div style={{ width: `${z * 100}%`, minWidth: 0, margin: "0 auto", opacity: busy && pages.length ? .55 : 1 }}>
-          {srcs.map((s, i) => <div key={i} data-pg={i} style={{ marginBottom: 12 }}><img src={s} alt={`Page ${i + 1}`} style={{ width: "100%", display: "block", background: "#fff", boxShadow: "0 2px 12px rgba(0,0,0,.5)" }} /><div style={{ textAlign: "center", fontSize: ".75rem", opacity: .7, marginTop: 3 }}>Page {i + 1} of {srcs.length}</div></div>)}
+          {srcs.map((s, i) => <div key={i} data-pg={i} style={{ marginBottom: 12 }}><div style={{ position: "relative" }}><img src={s} alt={`Page ${i + 1}`} style={{ width: "100%", display: "block", background: "#fff", boxShadow: "0 2px 12px rgba(0,0,0,.5)" }} />{Over(i)}</div><div style={{ textAlign: "center", fontSize: ".75rem", opacity: .7, marginTop: 3 }}>Page {i + 1} of {srcs.length}</div></div>)}
         </div> : <div ref={sw} data-swipe onScroll={() => { const el = sw.current; if (el && el.clientWidth) setIdx(Math.round(el.scrollLeft / el.clientWidth)); }} style={{ display: "flex", overflowX: "auto", overflowY: "hidden", scrollSnapType: "x mandatory", height: "100%", opacity: busy && pages.length ? .55 : 1 }}>
-          {srcs.map((s, i) => <div key={i} data-pg={i} style={{ flex: "0 0 100%", scrollSnapAlign: "center", overflowY: "auto", padding: 12, boxSizing: "border-box" }}><div style={{ width: `${z * 100}%`, margin: "0 auto" }}><img src={s} alt={`Page ${i + 1}`} style={{ width: "100%", display: "block", background: "#fff", boxShadow: "0 2px 12px rgba(0,0,0,.5)" }} /><div style={{ textAlign: "center", fontSize: ".75rem", opacity: .7, marginTop: 3 }}>Page {i + 1} of {srcs.length}</div></div></div>)}
+          {srcs.map((s, i) => <div key={i} data-pg={i} style={{ flex: "0 0 100%", scrollSnapAlign: "center", overflowY: "auto", padding: 12, boxSizing: "border-box" }}><div style={{ width: `${z * 100}%`, margin: "0 auto" }}><div style={{ position: "relative" }}><img src={s} alt={`Page ${i + 1}`} style={{ width: "100%", display: "block", background: "#fff", boxShadow: "0 2px 12px rgba(0,0,0,.5)" }} />{Over(i)}</div><div style={{ textAlign: "center", fontSize: ".75rem", opacity: .7, marginTop: 3 }}>Page {i + 1} of {srcs.length}</div></div></div>)}
         </div>}
       </div>
       {srcs.length > 0 && <div role="tablist" aria-label="Pages overview" style={{ display: "flex", gap: ".4rem", overflowX: "auto", padding: ".4rem .6rem", background: "#16201c", borderTop: "1px solid #33423c" }}>

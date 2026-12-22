@@ -546,3 +546,4 @@ html[data-theme=dark] .disp-opt.on{border-color:var(--seal)}
 .pgtiny img{max-width:100%}.pgtiny .tmv{position:static;border:0}.pgtiny .tmvh,.pgtiny .tph{display:none}
 .nofoot .dsfoot{display:none !important}
 .sh-g{margin:1rem 0 .3rem;font-size:1.05rem}.sh-list{display:grid;gap:.5rem}
+main.wrap{overflow-x:clip}

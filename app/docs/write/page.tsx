@@ -39,10 +39,11 @@ export default function Write() {
   const docPages = () => { if (body.current) pagesRef.current[curRef.current] = body.current.innerHTML; return pagesRef.current; }; const [title, setTitle] = useState("Document");
   const [sheet, setSheet] = useState(false); const [menu, setMenu] = useState<null | { x: number; y: number; kind: "img" | "text" | "mv" | "mvimg"; el?: HTMLElement }>(null);
   const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [designs, setDesigns] = useState<DesignRow[] | null>(null);
-  const [lang, setLang] = useState("en-NG"); const [talk, setTalk] = useState(false); const [live, setLive] = useState(""); const stopTalk = useRef<null | Dictation>(null); const [paused, setPaused] = useState(false); const [tools, setTools] = useState(true); const [focusOn, setFocusOn] = useState(false);
+  const [lang, setLang] = useState("en-NG"); const [talk, setTalk] = useState(false); const [live, setLive] = useState(""); const stopTalk = useRef<null | Dictation>(null); const [paused, setPaused] = useState(false); const [tools, setTools] = useState(true); const [focusOn, setFocusOn] = useState(false); const [pagesOpen, setPagesOpen] = useState(true);
+  useEffect(() => { try { if (localStorage.getItem("officials_pages_open") === "0") setPagesOpen(false); } catch { /* fine */ } }, []);
   useEffect(() => { document.body.classList.toggle("wfocus", focusOn); return () => document.body.classList.remove("wfocus"); }, [focusOn]);
   useEffect(() => { if (!focusOn) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") closeFocus(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [focusOn]);
-  const [other, setOther] = useState({ name: "", address: "", phone: "", email: "" }); const pgPx = 1123; const PW = 794; const [sc, setSc] = useState(1); const scRef = useRef(1); const [zm, setZm] = useState(1); const zmRef = useRef(1); const wrapRef = useRef<HTMLDivElement>(null); const [paperH, setPaperH] = useState(1123); const [bodyH, setBodyH] = useState(0); const [stats, setStats] = useState({ words: 0, saved: "" });
+  const [other, setOther] = useState({ name: "", address: "", phone: "", email: "" }); const pgPx = 1123; const PW = 794; const [sc, setSc] = useState(1); const scRef = useRef(1); const [zm, setZm] = useState(1); const zmRef = useRef(1); const wrapRef = useRef<HTMLDivElement>(null); const [paperH, setPaperH] = useState(1123); const [shift, setShift] = useState({ x: 0, y: 0 }); const shiftRef = useRef(shift); shiftRef.current = shift; const [bodyH, setBodyH] = useState(0); const [stats, setStats] = useState({ words: 0, saved: "" });
   const [canTalk, setCanTalk] = useState(false); useEffect(() => setCanTalk(canDictate()), []);
   const phoneFile = useRef<HTMLInputElement>(null); type Kind = "logo" | "signature" | "stamp" | "pic" | "head" | "ocr";
   const [ins, setIns] = useState<"home" | "studio" | "phone" | "details" | "tables" | "clips">("home"); const [myTables, setMyTables] = useState<SavedTable[]>([]); const [phoneObj, setPhoneObj] = useState<File | null>(null); const [phoneThumb, setPhoneThumb] = useState(""); const [designPick, setDesignPick] = useState<DesignRow | null>(null);
@@ -83,7 +84,7 @@ export default function Write() {
     hi.current = n; const h = hist.current[n]; const o = JSON.parse(h.html); pagesRef.current = (o.p as string[]).map(unpack); curRef.current = Math.min(o.c, pagesRef.current.length - 1); setCur(curRef.current); setPages([...pagesRef.current]); body.current.innerHTML = pagesRef.current[curRef.current]; headerRef.current = h.head; setHeader(h.head); setHs({ u: n > 0, r: n < hist.current.length - 1 }); setMenu(null); setBubble(null);
     try { localStorage.setItem(DRAFT, JSON.stringify({ pages: pagesRef.current, cur: curRef.current })); } catch { /* too big */ }
   }
-  useEffect(() => { try { const j = localStorage.getItem("officials_write_layers"); if (j) { const a = JSON.parse(j); if (Array.isArray(a)) setLayers(a.map((x: Layer) => ({ ...x, pg: x.pg ?? 0, all: !!x.all }))); } } catch { /* none */ } }, []);
+  useEffect(() => { try { const j = localStorage.getItem("officials_write_layers"); if (j) { const a = JSON.parse(j); if (Array.isArray(a)) setLayers(a.map((x: Layer) => ({ ...x, pg: x.pg ?? 0, all: !!x.all, y: Math.max(0, Math.min(x.y, 297 - hOf(x) - 4)) }))); } } catch { /* none */ } }, []);
   useEffect(() => { try { localStorage.setItem("officials_write_layers", JSON.stringify(layers)); } catch { /* too big */ } }, [layers]);
   useEffect(() => { const off = (e: PointerEvent) => { if (!(e.target as HTMLElement)?.closest?.("[data-layer],.lay-menu,.lay-panel")) setSelLay(null); }; document.addEventListener("pointerdown", off); return () => document.removeEventListener("pointerdown", off); }, []);
   useEffect(() => { snapSoon(); }, [header]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -243,7 +244,7 @@ export default function Write() {
   }
   function layMove(e: React.PointerEvent) {
     const d = drag.current; if (!d) return; const dx = e.clientX - d.sx, dy = e.clientY - d.sy; if (!d.moved && Math.abs(dx) + Math.abs(dy) < 4) return; d.moved = true; if (layPress.current) clearTimeout(layPress.current);
-    if (d.mode === "move") patch(d.id, { x: Math.min(205, Math.max(-5, d.ox + dx / (mmPx * scRef.current))), y: Math.max(0, d.oy + dy / (mmPx * scRef.current)), placed: true });
+    if (d.mode === "move") patch(d.id, { x: Math.min(205, Math.max(-5, d.ox + dx / (mmPx * scRef.current))), y: Math.max(0, Math.min(297 - 8, d.oy + dy / (mmPx * scRef.current))), placed: true });
     else patch(d.id, { w: Math.min(190, Math.max(8, d.ow + dx / (mmPx * scRef.current))), placed: true });
   }
   function layUp() { drag.current = null; if (layPress.current) clearTimeout(layPress.current); }
@@ -260,16 +261,16 @@ export default function Write() {
   async function withOff<T>(off: Set<string>, fn: (h: Header, numbers: boolean, roots: HTMLElement[], tops: number[], lay: Layer[]) => Promise<T>): Promise<T> {
     const list = docPages(); const wrap = document.createElement("div"); wrap.className = "paper"; const w = PW;
     wrap.style.cssText = `position:fixed;left:-10000px;top:0;width:${w}px;padding:0;box-shadow:none;background:#fff;visibility:hidden;pointer-events:none;--pg:${pgPx}px`;
-    const H = !off.has("letterhead") && header ? header : null; let lay2: Layer[] = layers.filter((l) => !off.has(l.kind)).map((l) => { const e = { ...l, on: true }; if (!e.placed) { e.pg = e.kind === "logo" ? 0 : Math.max(0, list.length - 1); if (e.kind === "logo") Object.assign(e, spotXY(e, "top-left")); } return e; }); const tops = list.map((_, i) => topReserve(lay2, i));
-    const roots = list.map((h, i) => { const d = document.createElement("div"); d.className = "body"; d.style.cssText = `position:relative;padding:${Math.max(20, H ? H.top : 0, tops[i]) * mmPx}px 9.52% ${(H?.every ? 28 : 20) * mmPx}px`; d.innerHTML = h; d.querySelectorAll<HTMLElement>("[data-kind]").forEach((el) => { if (off.has(el.dataset.kind || "pic")) { const t = (el.closest(".mv") as HTMLElement) || el; t.dataset.off = "1"; t.style.display = "none"; } }); wrap.appendChild(d); return d; });
+    const H = !off.has("letterhead") && header ? header : null; let lay2: Layer[] = layers.filter((l) => !off.has(l.kind)).map((l) => { const e = { ...l, on: true, x: Math.max(0, Math.min(l.x, 210 - Math.min(l.w, 210))), y: Math.max(0, Math.min(l.y, 297 - hOf(l) - 4)) }; if (!e.placed) { e.pg = e.kind === "logo" ? 0 : Math.max(0, list.length - 1); if (e.kind === "logo") Object.assign(e, spotXY(e, "top-left")); } return e; }); const tops = list.map((_, i) => topReserve(lay2, i));
+    const roots = list.map((h, i) => { const d = document.createElement("div"); d.className = "body"; d.style.cssText = `position:relative;padding:${(Math.max(20, H ? H.top : 0, tops[i]) + shiftRef.current.y) * mmPx}px 9.52% ${(H?.every ? 28 : 20) * mmPx}px ${(shiftRef.current.x + 20) * mmPx}px`; d.innerHTML = h; d.querySelectorAll<HTMLElement>("[data-kind]").forEach((el) => { if (off.has(el.dataset.kind || "pic")) { const t = (el.closest(".mv") as HTMLElement) || el; t.dataset.off = "1"; t.style.display = "none"; } }); wrap.appendChild(d); return d; });
     document.body.appendChild(wrap);
     try {
       const todo = lay2.filter((l) => !l.placed); if (todo.length) { const fits: Record<string, { x: number; y: number }> = {}; for (const pg of new Set(todo.map((l) => l.pg))) { const r = roots[Math.min(pg, roots.length - 1)]; if (r) Object.assign(fits, autoFit(lay2, r, mmPx, pg)); } lay2 = lay2.map((l) => (fits[l.id] && !l.placed ? { ...l, ...fits[l.id], placed: true } : l)); }
       return await fn(H, !off.has("numbers"), roots, tops, lay2);
     } finally { wrap.remove(); }
   }
-  const makePdf = useCallback((off: Set<string>) => withOff(off, (h, n, roots, tops, lay) => writePdf(roots, { header: h, numbers: n, title, layers: lay, tops })), [header, title, layers, pgPx]); // eslint-disable-line react-hooks/exhaustive-deps
-  const makeWord = useCallback((off: Set<string>) => withOff(off, async (h, n, roots, tops, lay) => (await import("../../../lib/writedocx")).writeDocx(roots, { header: h, numbers: n, title, layers: lay, tops })), [header, title, layers, pgPx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const makePdf = useCallback((off: Set<string>) => withOff(off, (h, n, roots, tops, lay) => { effRef.current = lay; return writePdf(roots, { header: h, numbers: n, title, layers: lay, tops }); }), [header, title, layers, pgPx, shift]); // eslint-disable-line react-hooks/exhaustive-deps
+  const makeWord = useCallback((off: Set<string>) => withOff(off, async (h, n, roots, tops, lay) => (await import("../../../lib/writedocx")).writeDocx(roots, { header: h, numbers: n, title, layers: lay, tops })), [header, title, layers, pgPx, shift]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Restructure: the person's rough words, set out properly by the helper (never adds facts) ----
   function textOfPage(): string {
@@ -380,7 +381,14 @@ export default function Write() {
 
 
   // ---- preview: my saved things are offered there, placed for me; and I can rearrange on the page and come back ----
-  const returnPrev = useRef(false);
+  const returnPrev = useRef(false); const effRef = useRef<Layer[]>([]);
+  const previewBoxes = () => effRef.current.filter((l) => l.on).map((l) => ({ id: l.id, label: KIND_NAME[l.kind].toLowerCase(), x: l.x, y: l.y, w: l.w, h: hOf(l), pg: l.pg ?? 0, all: l.all }));
+  function moveFromPreview(id: string, x: number, y: number, off: Set<string>) {
+    const lay = effRef.current;
+    setLayers((prev) => prev.map((l) => { const e = lay.find((z) => z.id === l.id); if (!e) return { ...l, on: false }; return { ...l, ...e, ...(l.id === id ? { x, y, placed: true } : {}) }; })); setHdrOn(!off.has("letterhead") && !!header);
+  }
+  function nudge(key: string, dx: number, dy: number) { if (key === "text") setShift((s0) => ({ x: Math.max(-15, Math.min(60, s0.x + dx)), y: Math.max(-15, Math.min(120, s0.y + dy)) })); else setHeader((h0) => (h0 ? { ...h0, dx: (h0.dx || 0) + dx, dy: (h0.dy || 0) + dy } : h0)); }
+  function nudgeReset() { setShift({ x: 0, y: 0 }); setHeader((h0) => (h0 ? { ...h0, dx: 0, dy: 0 } : h0)); }
   async function openPreview() {
     saveNow(); const k = readKeepers();
     try {
@@ -451,7 +459,7 @@ export default function Write() {
   }
   function paginate() {
     const b = body.current; if (!b || stopTalk.current || b.offsetParent === null) return; const { hdr: h, reserve: rv } = latest.current; const S = scRef.current || 1;
-    const padB = (h?.every ? 28 : 20) * mmPx, padT = Math.max(20, h ? h.top : 0, rv) * mmPx; const cap = pgPx - padB - (pgPx - padT - padB) * 0.04; const bTop = b.getBoundingClientRect().top;
+    const padB = (h?.every ? 28 : 20) * mmPx, padT = (Math.max(20, h ? h.top : 0, rv) + shiftRef.current.y) * mmPx; const cap = pgPx - padB - (pgPx - padT - padB) * 0.04; const bTop = b.getBoundingClientRect().top;
     const kids = Array.from(b.childNodes).filter((x) => !(x.nodeType === 1 && (x as HTMLElement).classList.contains("mv"))) as ChildNode[];
     const bottom = (x: ChildNode) => { if (x.nodeType === 1) { const e = x as HTMLElement; return e.offsetTop + e.offsetHeight; } const r = document.createRange(); r.selectNode(x); return (r.getBoundingClientRect().bottom - bTop) / S; };
     const k = kids.findIndex((x) => bottom(x) > cap); if (k < 0) return;
@@ -462,6 +470,7 @@ export default function Write() {
     const sel = window.getSelection(); const caretIn = !!(sel && sel.anchorNode && b.contains(sel.anchorNode) && (moved.some((m) => m.contains(sel.anchorNode)) || (sel.anchorNode === b && true)));
     const html = moved.map((m) => (m.nodeType === 1 ? (m as HTMLElement).outerHTML : `<div>${esc(m.textContent || "")}</div>`)).join("");
     moved.forEach((m) => { if (m.parentNode === b) m.remove(); }); if (!b.firstChild) b.innerHTML = BLANK;
+    if (!html.replace(/<[^>]*>|&nbsp;|\s/g, "") && !/<img/.test(html)) { save(); return; } // only empty lines ran over: no new page for them
     docPages(); const at = curRef.current + 1; const arr = pagesRef.current; const nx = arr[at];
     if (nx === undefined) arr.push(html); else if (!nx.replace(/<[^>]*>|&nbsp;|\s/g, "")) arr[at] = html; else arr[at] = html + nx;
     setPages([...arr]); setLive(`Page ${at} was full, so the rest went on to page ${at + 1}.`);
@@ -487,7 +496,7 @@ body.wfocus main.wrap{padding-top:.3rem !important;max-width:none !important}
 body.wfocus main.wrap>div>*:not(.pwrap):not(style):not(.wfx){display:none !important}
 body.wfocus .pwrap{margin:0}
 `}</style>
-      <style>{`.paper{position:relative;background-color:#fff !important;color:#1b2b26 !important;border:1px solid #d6dfdb;box-shadow:0 2px 12px rgba(0,0,0,.08);margin:0;box-sizing:border-box}.zrow{display:flex;gap:.35rem;align-items:center;flex-wrap:wrap;margin:.4rem 0}.pwrap{margin:.2rem 0}
+      <style>{`.paper{position:relative;background-color:#fff !important;color:#1b2b26 !important;border:1px solid #d6dfdb;box-shadow:0 2px 12px rgba(0,0,0,.08);margin:0;box-sizing:border-box}.lay-panel,.lay-panel *{min-width:0;max-width:100%}.lay-panel input[type=checkbox]{min-width:20px;width:20px !important;height:20px;flex:none}.lay-panel label{text-transform:none !important;letter-spacing:0 !important;font-size:.95rem}.lay-panel div[style*="display: flex"]{flex-wrap:wrap}.lay-panel .bt{white-space:normal}.pgcollapsed .pgstrip{display:none}.zrow{display:flex;gap:.35rem;align-items:center;flex-wrap:wrap;margin:.4rem 0}.pwrap{margin:.2rem 0}
 .paper .body{box-sizing:border-box;width:100%;outline:0;color:#1b2b26 !important;min-height:var(--pg);font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.4;color:#1b2b26;position:relative;word-wrap:break-word}
 .paper .body img{max-width:100%;cursor:pointer}.paper .body img:active{outline:2px solid var(--seal)}
 .mv{position:absolute;border:1.5px dashed var(--seal);background:rgba(255,255,255,.92);padding:.55rem;min-width:60px;overflow:visible;z-index:3;cursor:move}.mv>div:not(.mvh){cursor:text}
@@ -514,6 +523,7 @@ body.wfocus .pwrap{margin:0}
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { setIns("home"); setSheet(true); }} style={{ margin: 0 }}>＋ Insert</button>
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setView("choose"); }} style={{ margin: 0 }}>▤ Templates</button>
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={openRestructure} style={{ margin: 0 }}>✨ Restructure</button>
+        <button type="button" className="bt ghost sm" aria-expanded={pagesOpen} aria-label={pagesOpen ? "Hide the page strip" : "Show the page strip"} onMouseDown={(e) => e.preventDefault()} onClick={() => { const v = !pagesOpen; setPagesOpen(v); try { localStorage.setItem("officials_pages_open", v ? "1" : "0"); } catch { /* fine */ } }} style={{ margin: 0 }}>{pagesOpen ? "▤ Hide pages" : "▤ Pages"}</button>
         <button type="button" className="bt ghost sm" aria-label="Focus on the page" onMouseDown={(e) => e.preventDefault()} onClick={() => setFocusOn(true)} style={{ margin: "0 0 0 auto" }}>⛶ Focus</button>
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); void openPreview(); }} style={{ margin: 0 }}>👁 Preview</button>
       </div>
@@ -529,7 +539,7 @@ body.wfocus .pwrap{margin:0}
         <select aria-label="Line spacing" defaultValue="" onChange={(e) => { if (e.target.value) { spacing(Number(e.target.value)); e.target.value = ""; } }} style={{ margin: 0, width: "auto" }}><option value="">Spacing…</option><option value="1.15">Tight</option><option value="1.4">Normal</option><option value="1.8">Wide</option><option value="2.2">Double</option></select><span className="wsep" />
       </div></div>
       </div>
-      <div className="pgbar" aria-label="Pages of this document">
+      <div className={"pgbar" + (pagesOpen ? "" : " pgcollapsed")} aria-label="Pages of this document">
         <div className="pgstrip" ref={stripRef} role="tablist" aria-label="Pages">
           {pages.map((h, i) => <div key={i} role="tab" aria-selected={i === cur} aria-label={`Page ${i + 1}`} data-i={i} className={"pgthumb" + (i === cur ? " cur" : "") + (dragI === i ? " drag" : "") + (overI === i && dragI !== null && dragI !== i ? " over" : "")}
             onPointerDown={(e) => thumbDown(e, i)} onPointerMove={thumbMove} onPointerUp={thumbUp} onPointerCancel={() => { const d = tDrag.current; if (d?.t) clearTimeout(d.t); tDrag.current = null; setDragI(null); setOverI(null); }}>
@@ -545,14 +555,14 @@ body.wfocus .pwrap{margin:0}
 
       <div className="zrow" aria-label="Zoom the page"><button type="button" className="bt ghost sm" aria-label="Zoom out" onClick={() => { zmRef.current = Math.max(1, zmRef.current / 1.25); setZm(zmRef.current); recalc(); }}>−</button><span aria-live="polite" style={{ minWidth: 48, textAlign: "center" }}>{Math.round(sc * 100)}%</span><button type="button" className="bt ghost sm" aria-label="Zoom in" onClick={() => { zmRef.current = Math.min(3, zmRef.current * 1.25); setZm(zmRef.current); recalc(); }}>＋</button><button type="button" className="bt ghost sm" onClick={() => { zmRef.current = 1; setZm(1); recalc(); }}>Fit the page</button><span className="muted" style={{ fontSize: ".8rem" }}>The page is shown as it prints. Zoom in to type comfortably.</span></div>
       <div ref={wrapRef} className="pwrap" style={{ width: "100%", overflowX: zm > 1 ? "auto" : "hidden" }}><div style={{ width: PW * sc, height: paperH * sc }}>
-      <div className="paper" ref={paper} onPointerDown={swDown} onPointerUp={swUp} data-letterhead={hdr ? "yes" : "no"} style={{ position: "relative", width: PW, transform: `scale(${sc})`, transformOrigin: "0 0", ["--pg" as any]: pgPx + "px", ...(hdr && (hdr.every || cur === 0) ? { backgroundImage: `url(${hdr.src})`, backgroundSize: "100% var(--pg)", backgroundRepeat: hdr.every ? "repeat-y" : "no-repeat" } : {}) }}>
+      <div className="paper" ref={paper} onPointerDown={swDown} onPointerUp={swUp} data-letterhead={hdr ? "yes" : "no"} style={{ position: "relative", width: PW, transform: `scale(${sc})`, transformOrigin: "0 0", ["--pg" as any]: pgPx + "px", ...(hdr && (hdr.every || cur === 0) ? { backgroundImage: `url(${hdr.src})`, backgroundSize: "100% var(--pg)", backgroundPosition: `${(hdr.dx || 0) * mmPx}px ${(hdr.dy || 0) * mmPx}px`, backgroundRepeat: hdr.every ? "repeat-y" : "no-repeat" } : {}) }}>
         {layers.filter((l) => l.on && (l.all || l.pg === cur)).map((l) => <div key={l.id} className={"lay" + (selLay === l.id ? " sel" : "")} data-layer={l.id} data-kind={l.kind} data-z={l.z} style={{ left: l.x * mmPx, top: l.y * mmPx, width: l.w * mmPx, zIndex: l.z === "back" ? 0 : 3, pointerEvents: l.z === "front" || selLay === l.id ? "auto" : "none" }}
           onPointerDown={(e) => layDown(e, l, "move")} onPointerMove={layMove} onPointerUp={layUp} onPointerCancel={layUp} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setLayMenu({ x: e.clientX, y: e.clientY, id: l.id, t: Date.now() }); }}>
           <img src={l.src} alt={KIND_NAME[l.kind]} draggable={false} style={{ width: "100%", display: "block", pointerEvents: "none" }} />
           {selLay === l.id && <span className="lay-grip" role="button" aria-label="Drag to make bigger or smaller" onPointerDown={(e) => layDown(e, l, "size")} />}
         </div>)}
         <div ref={body} className="body" contentEditable suppressContentEditableWarning spellCheck
-          style={{ position: "relative", zIndex: 1, padding: `${Math.max(20, hdr ? hdr.top : 0, reserve) * mmPx}px 9.52% ${(hdr?.every ? 28 : 20) * mmPx}px` }}
+          style={{ position: "relative", zIndex: 1, padding: `${(Math.max(20, hdr ? hdr.top : 0, reserve) + shift.y) * mmPx}px 9.52% ${(hdr?.every ? 28 : 20) * mmPx}px ${(shift.x + 20) * mmPx}px` }}
           onInput={save} onClick={onBodyClick} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) { e.preventDefault(); goHist(e.key.toLowerCase() === "y" || e.shiftKey ? 1 : -1); } }} onPointerDown={onDown} onPointerUp={cancelPress} onPointerMove={() => { /* a small wobble is fine */ }} onPointerCancel={cancelPress} onContextMenu={onCtx} />
       </div></div></div>
       <p className="muted" style={{ marginTop: ".2rem" }}>{stats.words} words on this page · page {cur + 1} of {pages.length}{stats.saved ? ` · saved on this phone at ${stats.saved}` : ""}. When a page is full, the rest goes onto the next page by itself.</p>
@@ -711,7 +721,7 @@ body.wfocus .pwrap{margin:0}
             {l.kind !== "logo" && <button type="button" role="menuitem" onClick={act(fitAuto)}>Fit automatically</button>}
             <button type="button" role="menuitem" onClick={act(() => tick(l.id, false))}>Take it off the page</button>
           </div></>; })()}
-      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onRestructure={() => { setPrev(false); setTimeout(openRestructure, 50); }} onArrange={(o) => void arrange(o)} onCopy={copyPage} onClose={() => setPrev(false)} />}
+      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onRestructure={() => { setPrev(false); setTimeout(openRestructure, 50); }} onArrange={(o) => void arrange(o)} boxes={previewBoxes} onMoveBox={moveFromPreview} nudges={[{ key: "text", label: "Letter text" }, ...(header ? [{ key: "letterhead", label: "Letterhead" }] : [])]} onNudge={nudge} onNudgeReset={nudgeReset} onCopy={copyPage} onClose={() => setPrev(false)} />}
 
       {who === "ask" && view === "edit" && <div className="sheet" role="dialog" aria-modal="true" aria-label="Who is this for">
         <div className="sheet-in">

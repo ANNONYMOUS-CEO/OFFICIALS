@@ -46,7 +46,7 @@ export async function writeDocx(rootIn: HTMLElement | HTMLElement[], o: WriteOpt
     return new ImageRun({ type: d.type, data: d.data, transformation: { width: px(wmm), height: px(hmm) }, floating: { horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: Math.round(xmm * 36000) }, verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, offset: Math.round(ymm * 36000) }, behindDocument: behind, allowOverlap: true, wrap: { type: TextWrappingType.NONE } } } as any);
   };
   const letter = o.header ? await fl(o.header.src, 0, 0, 210, 297, true) : null;
-  const layerRuns = (await Promise.all((o.layers || []).filter((l) => l.on && l.y < 297 && ((l.pg ?? 0) === 0 || l.all)).map((l) => fl(l.src, l.x, l.y, l.w, hOf(l), l.z === "back")))).filter(Boolean) as ImageRun[];
+  const layerRuns = (await Promise.all((o.layers || []).filter((l) => l.on).map((l) => ({ ...l, y: Math.max(0, Math.min(l.y, 297 - hOf(l) - 4)) })).filter((l) => ((l.pg ?? 0) === 0 || l.all)).map((l) => fl(l.src, l.x, l.y, l.w, hOf(l), l.z === "back")))).filter(Boolean) as ImageRun[];
   const first = [letter, ...layerRuns].filter(Boolean) as ImageRun[]; const rest = o.header?.every && letter ? [letter] : [];
   if (first.length) {
     const mkH = (runs: ImageRun[]) => new DHeader({ children: [new Paragraph({ children: runs.length ? runs : [new TextRun("")] })] });

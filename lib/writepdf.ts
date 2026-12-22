@@ -5,7 +5,7 @@ type Run = { t: string; b: boolean; i: boolean; u: boolean; pt: number; f: "helv
 type Block =
   | { k: "p"; align: "left" | "center" | "right" | "justify"; runs: Run[]; lh: number; mark?: string; indent: number; after: number }
   | { k: "img"; src: string; wmm: number; hmm: number; align: string };
-export type Header = { src: string; w: number; h: number; every: boolean; top: number } | null; // a letterhead is a whole page picture behind the text; top = where typing starts (mm)
+export type Header = { src: string; w: number; h: number; every: boolean; top: number; dx?: number; dy?: number } | null; // a letterhead is a whole page picture behind the text; top = where typing starts (mm)
 export type WriteOpts = { header: Header; numbers: boolean; title: string; layers?: Layer[]; tops?: number[] }; // tops: how far down page one starts for each page of the document (a logo at the top pushes it down)
 
 const PX_MM = 25.4 / 96, PT_MM = 25.4 / 72;
@@ -56,10 +56,10 @@ export async function writePdf(rootIn: HTMLElement | HTMLElement[], o: WriteOpts
   const { jsPDF } = await import("jspdf"); const doc = new jsPDF({ unit: "mm", format: "a4", compress: true }); const W = 210, H = 297, MX = 20, MT = 20; const MB = o.header?.every ? 28 : 20;
   const pxPerMm = root0.getBoundingClientRect().width / W; const hdr = o.header;
   let page = 1; let y = MT; let ri = 0; let first = 1; const top = () => { let t = hdr && (hdr.every || page === 1) ? Math.max(MT, hdr.top) : MT; if (page === first) t = Math.max(t, o.tops?.[ri] || 0); return t; };
-  const lays = (o.layers || []).filter((l) => l.on);
+  const lays = (o.layers || []).filter((l) => l.on).map((l) => ({ ...l, x: Math.max(0, Math.min(l.x, W - Math.min(l.w, W))), y: Math.max(0, Math.min(l.y, H - hOf(l) - 4)) })); // a picture always stays on its sheet
   const mine = (l: Layer, z: string, sheet: number) => l.z === z && Math.floor(l.y / H) === sheet && ((l.pg ?? 0) === ri || (l.all && sheet === 0));
   const putLayer = (l: Layer, sheet: number) => doc.addImage(l.src, /png/i.test(l.src.slice(0, 20)) ? "PNG" : "JPEG", l.x, l.y - sheet * H, l.w, hOf(l), undefined, "FAST");
-  const drawHeader = () => { if (hdr && (hdr.every || page === 1)) doc.addImage(hdr.src, "JPEG", 0, 0, W, H, undefined, "FAST"); lays.filter((l) => mine(l, "back", page - first)).forEach((l) => putLayer(l, page - first)); }; // pictures set behind the text go down first
+  const drawHeader = () => { if (hdr && (hdr.every || page === 1)) doc.addImage(hdr.src, "JPEG", hdr.dx || 0, hdr.dy || 0, W, H, undefined, "FAST"); lays.filter((l) => mine(l, "back", page - first)).forEach((l) => putLayer(l, page - first)); }; // pictures set behind the text go down first
   const newPage = () => { doc.addPage(); page++; drawHeader(); y = top(); };
   const setF = (r: Run) => { doc.setFont(r.f, r.b && r.i ? "bolditalic" : r.b ? "bold" : r.i ? "italic" : "normal"); doc.setFontSize(r.pt); };
 

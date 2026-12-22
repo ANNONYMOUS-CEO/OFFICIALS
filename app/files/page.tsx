@@ -49,7 +49,7 @@ export default function Files() {
       <p className="muted">Everything you have worked on, in one place. Your documents are kept here as you type. Open one to carry on where you stopped.</p>
       <input aria-label="Search my files" placeholder="Search my files" value={q} onChange={(e) => setQ(e.target.value)} />
       <section className="card" style={{ padding: ".7rem", margin: ".6rem 0", display: "grid", gap: ".4rem" }} aria-label="Cloud storage">
-        <b>☁ Cloud storage</b>
+        <b>☁ Cloud storage</b><p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>Your files are always kept on this phone first. The cloud is a copy you choose to make, so you can open them on other devices. It will be for paid users later; for now everyone can use it free.</p>
         {!inn ? <p className="muted" style={{ margin: 0 }}>Sign in to keep your files in the cloud. Then you can open them on any phone or computer where you log in.</p> : <>
           {cloud && <><div style={{ height: 8, background: "var(--line,#d6dfdb)", borderRadius: 4 }}><div style={{ width: `${Math.min(100, (cloud.used / cloud.quota) * 100)}%`, height: 8, background: cloud.used / cloud.quota > 0.85 ? "#b4531a" : "var(--seal,#0f6b56)", borderRadius: 4 }} /></div><p className="muted" style={{ margin: 0 }}>{mb(cloud.used)} used of {mb(cloud.quota)} free space</p></>}
           <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt" disabled={!!busy} onClick={saveAll}>☁ Save my files in the cloud</button><button type="button" className="bt ghost" disabled={!!busy} onClick={getAll}>Get my files from the cloud</button></div>

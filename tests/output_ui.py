@@ -35,17 +35,17 @@ with sync_playwright() as p:
     # --- preview
     pg.get_by_role("button",name="Preview",exact=False).first.click(); pg.wait_for_selector("img[alt='Page 1']",timeout=60000)
     dlg=pg.get_by_role("dialog",name="Preview"); ck("preview shows page 1 as a picture", True)
-    ck("tick boxes for stamp and page numbers", dlg.get_by_label("Stamp").count()==1 and dlg.get_by_label("Page numbers").count()==1)
+    ck("tick boxes for stamp and page numbers", dlg.get_by_label("Stamp",exact=True).count()==1 and dlg.get_by_label("Page numbers",exact=True).count()==1)
     z0=dlg.locator("[aria-live=polite]").filter(has_text="%").first.inner_text(); dlg.get_by_role("button",name="Zoom in").click(); z1=dlg.locator("[aria-live=polite]").filter(has_text="%").first.inner_text(); ck(f"zoom in changes size ({z0}->{z1})", z0!=z1)
     dlg.get_by_role("button",name="Whole page").click(); dlg.get_by_role("button",name="Real size").click(); dlg.get_by_role("button",name="Fit width").click()
     # PDF with stamp, then without
     with pg.expect_download(timeout=60000) as d: dlg.get_by_role("button",name="Download PDF").click()
     f1=d.value.path(); n1=len(subprocess.run(["pdfimages","-list",f1],capture_output=True,text=True).stdout.strip().splitlines())-2
-    dlg.get_by_label("Stamp").uncheck(); pg.wait_for_timeout(2500); pg.wait_for_selector("img[alt='Page 1']")
+    dlg.get_by_label("Stamp",exact=True).uncheck(); pg.wait_for_timeout(2500); pg.wait_for_selector("img[alt='Page 1']")
     with pg.expect_download(timeout=60000) as d: dlg.get_by_role("button",name="Download PDF").click()
     f2=d.value.path(); n2=len(subprocess.run(["pdfimages","-list",f2],capture_output=True,text=True).stdout.strip().splitlines())-2
     print("images with / without stamp:",n1,n2); ck("untick stamp removes it from the PDF", n1>=1 and n2==0)
-    dlg.get_by_label("Stamp").check(); pg.wait_for_timeout(2500)
+    dlg.get_by_label("Stamp",exact=True).check(); pg.wait_for_timeout(2500)
     # Word
     with pg.expect_download(timeout=60000) as d: dlg.get_by_role("button",name="Download Word").click()
     wp=d.value.path(); import docx as D; dd=D.Document(wp); wt="\n".join(x.text for x in dd.paragraphs)
