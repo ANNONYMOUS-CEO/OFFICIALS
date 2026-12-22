@@ -8,50 +8,18 @@ import { loadScaled, download, toJpeg } from "../../../lib/scan";
 import { readText } from "../../../lib/ocr";
 import { signatureFromPhoto } from "../../../lib/signature";
 import { writePdf, type Header } from "../../../lib/writepdf";
+import { answersText, esc, today, type Tpl } from "../../../lib/doctemplates";
 import { KINDS, markToHtml, restructure } from "../../../lib/restructure";
+import DocLibrary from "../../../components/DocLibrary";
+import TemplateFlow from "../../../components/TemplateFlow";
 import OutputSheet, { type OutItem } from "../../../components/OutputSheet";
 
 type Mine = { brand: any; sig: string | null; stamp: string | null } | null;
 const FONTS: [string, string][] = [["Arial", "Arial (clean)"], ["Times New Roman", "Times New Roman (formal)"], ["Courier New", "Courier (typewriter)"]];
 const SIZES = [9, 10, 11, 12, 14, 16, 18, 24, 32];
 const DRAFT = "officials_write_draft";
-const today = () => new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-const L = (t: string) => `<div>${t}</div>`;
-// Templates: each has questions (asked one by one, by voice or typing) and a layout. Anything left empty stays as [words in brackets] to fill in later.
-type Field = { k: string; label: string; hint: string; long?: boolean };
-type Tpl = { label: string; about: string; fields: Field[]; build: (v: Record<string, string>) => string };
-const lines = (t: string) => t.split(/\n+/).map((x) => x.trim()).filter(Boolean);
-const para = (t: string, ph: string) => (t.trim() ? lines(t).map((l) => L(esc(l))).join("") : L(ph));
-const one = (t: string, ph: string) => esc(t.trim() || ph);
-const items = (t: string, ph: string, tag: "ul" | "ol") => `<${tag}>${(t.trim() ? lines(t) : [ph]).map((l) => `<li>${esc(l)}</li>`).join("")}</${tag}>`;
-const buildTpl = (id: string, v: Record<string, string>) => TEMPLATES[id].build({ ...Object.fromEntries(TEMPLATES[id].fields.map((f) => [f.k, ""])), ...v });
-const TEMPLATES: Record<string, Tpl> = {
-  letter: { label: "Formal letter", about: "To a person or an office", fields: [
-    { k: "from", label: "Your address", hint: "Where the letter is coming from" }, { k: "to", label: "Who is it for?", hint: "For example: The Managing Director" }, { k: "org", label: "Their organisation and address", hint: "Name of the place and where it is" },
-    { k: "subject", label: "Subject of the letter", hint: "A short heading, like: Request for a meeting" }, { k: "body", label: "What do you want to say?", hint: "Say it in your own words", long: true }, { k: "name", label: "Your name", hint: "For the end of the letter" }],
-    build: (v) => `<div style="text-align:right">${one(v.from, "[Your address]")}</div><div style="text-align:right">${today()}</div>${L("<br>")}${L(one(v.to, "The [Title of person]"))}${L(one(v.org, "[Name of organisation and address]"))}${L("<br>")}${L("Dear Sir/Madam,")}${L("<br>")}${L(`<b><u>${one(v.subject, "[SUBJECT OF THE LETTER]").toUpperCase()}</u></b>`)}${L("<br>")}${para(v.body, "[Write your letter here.]")}${L("<br>")}${L("Yours faithfully,")}${L("<br><br>")}${L("______________________")}${L(one(v.name, "[Your name]"))}` },
-  application: { label: "Job application", about: "Applying for a post", fields: [
-    { k: "company", label: "Company or office", hint: "Who are you writing to?" }, { k: "post", label: "The job", hint: "For example: Sales Officer" }, { k: "where", label: "Where did you see it?", hint: "Newspaper, website, a friend…" },
-    { k: "about", label: "Who are you, and what have you done?", hint: "Your school, work and skills", long: true }, { k: "phone", label: "Your phone number", hint: "So they can call you" }, { k: "name", label: "Your name", hint: "For the end of the letter" }],
-    build: (v) => `<div style="text-align:right">${today()}</div>${L("The Human Resources Manager,")}${L(one(v.company, "[Company name and address]"))}${L("<br>")}${L("Dear Sir/Madam,")}${L("<br>")}${L(`<b><u>APPLICATION FOR THE POST OF ${one(v.post, "[JOB TITLE]").toUpperCase()}</u></b>`)}${L("<br>")}${L(`I write to apply for the position of ${one(v.post, "[job title]")} advertised ${v.where.trim() ? "on " + esc(v.where.trim()) : "on [where you saw it]"}.`)}${para(v.about, "[Say who you are and what you have done.]")}${L("<br>")}${L("I have attached my CV and certificates. I am available for an interview at your convenience.")}${L("<br>")}${L("Yours faithfully,")}${L("<br><br>")}${L("______________________")}${L(one(v.name, "[Your name]"))}${L(one(v.phone, "[Phone number]"))}` },
-  report: { label: "Short report", about: "Introduction, findings, advice", fields: [
-    { k: "title", label: "Title of the report", hint: "What is it about?" }, { k: "author", label: "Prepared by", hint: "Your name" }, { k: "intro", label: "Introduction", hint: "Why was this report written?", long: true },
-    { k: "findings", label: "Findings", hint: "What did you find?", long: true }, { k: "advice", label: "Recommendations", hint: "What should be done?", long: true }],
-    build: (v) => `<h1>${one(v.title, "[Report title]")}</h1>${L(`Prepared by ${one(v.author, "[name]")} · ${today()}`)}${L("<br>")}<h2>1. Introduction</h2>${para(v.intro, "[Why this report was written.]")}<h2>2. Findings</h2>${para(v.findings, "[What you found.]")}<h2>3. Recommendations</h2>${para(v.advice, "[What should be done.]")}${L("<br>")}${L(`Prepared by: ${one(v.author, "[name]")}`)}${L("<br><br>")}${L("Signature: ______________________")}${L(`Date: ${today()}`)}` },
-  minutes: { label: "Meeting minutes", about: "Who came and what was decided", fields: [
-    { k: "place", label: "Where was the meeting?", hint: "The place" }, { k: "present", label: "Who was present?", hint: "Names" }, { k: "absent", label: "Who was absent?", hint: "Names, or say none" },
-    { k: "agenda", label: "What was on the agenda?", hint: "One item per line", long: true }, { k: "decisions", label: "What was decided?", hint: "One decision per line, with who and by when", long: true }, { k: "ended", label: "What time did it end?", hint: "For example: 3:30 pm" }, { k: "secretary", label: "Who took the minutes?", hint: "The secretary's name" }, { k: "chairman", label: "Who was the chairman?", hint: "The name of who led the meeting" }],
-    build: (v) => `<h1>Minutes of meeting</h1>${L(`Date: ${today()}`)}${L(`Place: ${one(v.place, "[place]")}`)}${L(`Present: ${one(v.present, "[names]")}`)}${L(`Absent: ${one(v.absent, "[names]")}`)}${L("<br>")}<h2>Agenda</h2>${items(v.agenda, "[Item]", "ol")}<h2>Decisions and action</h2>${items(v.decisions, "[Decision], [who], [by when]", "ul")}${L(`Meeting ended at ${one(v.ended, "[time]")}.`)}${L("<br><br>")}${L(`Minutes taken by: ${one(v.secretary, "[secretary]")}`)}${L("Signature: ______________________")}${L("<br>")}${L(`Approved by (Chairman): ${one(v.chairman, "[chairman]")}`)}${L("Signature: ______________________   Date: ____________")}` },
-  receipt: { label: "Receipt note", about: "Money received", fields: [
-    { k: "from", label: "Received from", hint: "The name of who paid" }, { k: "amount", label: "Amount", hint: "In figures" }, { k: "words", label: "Amount in words", hint: "Written out" }, { k: "reason", label: "Being payment for", hint: "What the money was for" }, { k: "by", label: "Received by", hint: "Your name" }],
-    build: (v) => `<h1>Receipt</h1>${L(`Date: ${today()}`)}${L(`Received from: ${one(v.from, "[name]")}`)}${L(`Amount: ${one(v.amount, "[amount in figures]")}`)}${L(`Amount in words: ${one(v.words, "[words]")}`)}${L(`Being payment for: ${one(v.reason, "[reason]")}`)}${L("<br><br>")}${L("<br>")}${L(`Received by: ${one(v.by, "[name]")}`)}${L("<br><br>")}${L("Signature: ______________________")}${L(`Date: ${today()}`)}${L("Stamp: ")}` },
-  memo: { label: "Office memo", about: "A short note inside an office", fields: [
-    { k: "to", label: "To", hint: "Who is it for?" }, { k: "from", label: "From", hint: "Your name and role" }, { k: "subject", label: "Subject", hint: "A few words" }, { k: "msg", label: "Message", hint: "What do they need to know?", long: true }],
-    build: (v) => `<h1>MEMO</h1>${L(`<b>To:</b> ${one(v.to, "[who]")}`)}${L(`<b>From:</b> ${one(v.from, "[name and role]")}`)}${L(`<b>Date:</b> ${today()}`)}${L(`<b>Subject:</b> ${one(v.subject, "[subject]")}`)}${L("<hr>")}${para(v.msg, "[Write the message here.]")}${L("<br>")}${L("Yours faithfully,")}${L("<br><br>")}${L("Signed: ______________________")}${L(one(v.from, "[Name and role]"))}` },
-};
 const uid = () => Math.random().toString(36).slice(2, 8);
 const fileUrl = (f: File) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error("Could not read the picture")); r.readAsDataURL(f); });
-const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c] as string));
 
 export default function Write() {
   const body = useRef<HTMLDivElement>(null); const paper = useRef<HTMLDivElement>(null); const saved = useRef<Range | null>(null);
@@ -65,11 +33,11 @@ export default function Write() {
   const phoneFile = useRef<HTMLInputElement>(null); type Kind = "logo" | "signature" | "stamp" | "pic" | "head" | "ocr";
   const [ins, setIns] = useState<"home" | "studio" | "phone" | "details">("home"); const [phoneObj, setPhoneObj] = useState<File | null>(null); const [phoneThumb, setPhoneThumb] = useState(""); const [designPick, setDesignPick] = useState<DesignRow | null>(null);
   const [prev, setPrev] = useState(false); const [rs, setRs] = useState<null | { kind: string; hint: string; busy: boolean; err: string; scope: "all" | "sel"; text: string }>(null); const [bubble, setBubble] = useState<null | { x: number; y: number; inMv: boolean }>(null); const [tplSheet, setTplSheet] = useState<null | { id: string; step: "pick" | "how" | "ask" }>(null);
-  const [vals, setVals] = useState<Record<string, string>>({}); const valsRef = useRef<Record<string, string>>({}); valsRef.current = vals; const [fi, setFi] = useState(0); const [fieldTalk, setFieldTalk] = useState(false); const fieldStop = useRef<null | Dictation>(null);
+  const [view, setView] = useState<"choose" | "edit">("choose"); const [flow, setFlow] = useState<null | { tpl: Tpl; ai: boolean }>(null); const [hasDraft, setHasDraft] = useState(false);
 
   // ---- setup ----
   useEffect(() => {
-    try { const d = localStorage.getItem(DRAFT); if (d && body.current) { body.current.innerHTML = d; setWho("none"); } } catch { /* no draft */ }
+    try { const d = localStorage.getItem(DRAFT); if (d && body.current && d.replace(/<[^>]*>/g, "").trim()) { body.current.innerHTML = d; setWho("none"); setHasDraft(true); } } catch { /* no draft */ }
     if (body.current && !body.current.innerHTML.trim()) body.current.innerHTML = "<div><br></div>";
     try { const pic = sessionStorage.getItem("officials_import_picture"); if (pic && body.current) { sessionStorage.removeItem("officials_import_picture"); body.current.innerHTML += `<div><img src="${pic}" data-kind="pic" style="width:420px;max-width:100%" alt="pic"></div><div><br></div>`; setWho("none"); } } catch { /* nothing carried */ }
     document.execCommand("defaultParagraphSeparator", false, "div");
@@ -183,25 +151,16 @@ export default function Write() {
   }
 
   // ---- templates ----
-  function openTemplates() { setTplSheet({ id: "", step: "pick" }); }
-  function chooseTemplate(id: string) { setVals({}); setFi(0); setTplSheet({ id, step: "how" }); }
-  function layoutOnly(id: string) { insertHtml(buildTpl(id, {})); setTplSheet(null); }
-  function stopField() { fieldStop.current?.(); fieldStop.current = null; setFieldTalk(false); }
-  function startField(id: string, i: number) {
-    stopField(); const f = TEMPLATES[id].fields[i]; const base = (vals[f.k] || "").trim(); let closed = false; setFieldTalk(true);
-    const put = (t: string) => setVals((v) => ({ ...v, [f.k]: (base ? base + (f.long ? " " : " ") : "") + t }));
-    fieldStop.current = startDictation(lang, (t) => {
-      if (closed) return; const m = /\bnext section\b[.,]?/i;
-      if (m.test(t)) { closed = true; put(t.replace(m, "").replace(/\s+$/, "")); fieldStop.current?.(); fieldStop.current = null; setTimeout(() => goField(id, i + 1, true), 350); return; }
-      put(t);
-    }, (why) => { if (!closed) { setFieldTalk(false); if (why) setErr(why); } });
+  const fill = (t: Tpl, v: Record<string, string>) => t.build({ ...Object.fromEntries(t.fields.map((f) => [f.k, ""])), ...v });
+  function flowLayout() { if (!flow) return; insertHtml(fill(flow.tpl, {})); setFlow(null); }
+  async function flowFinish(v: Record<string, string>, how: "build" | "ai") {
+    if (!flow) return; const t = flow.tpl;
+    if (how === "build") { insertHtml(fill(t, v)); setFlow(null); setPrev(true); return; }
+    setBusy("Writing your document… this can take a few seconds"); setErr("");
+    try { const res = await restructure(answersText(t, v), "other", `Document: ${t.label}. Use only these details, in this order. Where a detail says (not given), leave a [bracket] placeholder.`); insertHtml(markToHtml(res.text)); setFlow(null); setPrev(true); }
+    catch (e) { setErr((e as Error).message || "The helper could not write it just now"); insertHtml(fill(t, v)); setFlow(null); setLive("The helper was not available, so I put your details in under their headings instead. You can edit them, or try Restructure later."); }
+    finally { setBusy(""); }
   }
-  function goField(id: string, i: number, talk = false) {
-    stopField(); const n = TEMPLATES[id].fields.length;
-    if (i >= n) { finishTemplate(id); return; }
-    setFi(Math.max(0, i)); setTplSheet({ id, step: "ask" }); if (talk) setTimeout(() => startField(id, i), 200);
-  }
-  function finishTemplate(id: string) { insertHtml(buildTpl(id, valsRef.current)); setTplSheet(null); setPrev(true); }
 
   // ---- voice ----
   function speak() {
@@ -277,6 +236,8 @@ export default function Write() {
 
   return (
     <main className="wrap" style={{ maxWidth: 900, paddingBottom: "6rem" }}>
+      {view === "choose" && <DocLibrary hasDraft={hasDraft} onBack={stats.words > 0 ? () => setView("edit") : undefined} onBlank={() => setView("edit")} onContinue={() => setView("edit")} onPick={(tpl, ai) => { setWho("none"); setView("edit"); setFlow({ tpl, ai }); }} />}
+      <div style={{ display: view === "edit" ? undefined : "none" }}>
       <style>{`.paper{position:relative;background-color:#fff !important;color:#1b2b26 !important;border:1px solid #d6dfdb;box-shadow:0 2px 12px rgba(0,0,0,.08);margin:.6rem auto;max-width:794px}
 .paper .body{box-sizing:border-box;outline:0;color:#1b2b26 !important;min-height:var(--pg);font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.4;color:#1b2b26;position:relative;word-wrap:break-word}
 .paper .body img{max-width:100%;cursor:pointer}.paper .body img:active{outline:2px solid var(--seal)}
@@ -302,7 +263,7 @@ export default function Write() {
           {paused ? <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={resumeTalk} style={{ margin: 0 }}>▶ Continue</button> : <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={pauseTalk} style={{ margin: 0 }}>⏸ Pause</button>}
           <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={speak} style={{ margin: 0 }}>■ Stop</button></>)}
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { setIns("home"); setSheet(true); }} style={{ margin: 0 }}>＋ Insert</button>
-        <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={openTemplates} style={{ margin: 0 }}>▤ Templates</button>
+        <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setView("choose"); }} style={{ margin: 0 }}>▤ Templates</button>
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={openRestructure} style={{ margin: 0 }}>✨ Restructure</button>
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); setPrev(true); }} style={{ margin: "0 0 0 auto" }}>👁 Preview</button>
       </div>
@@ -427,41 +388,11 @@ export default function Write() {
         </div>
       </div>}
 
-      {tplSheet && <div className="sheet" role="dialog" aria-modal="true" aria-label="Templates" onClick={(e) => e.target === e.currentTarget && (stopField(), setTplSheet(null))}>
-        <div className="sheet-in">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: ".4rem" }}>
-            {tplSheet.step === "pick" ? <h2 style={{ margin: 0 }}>Templates</h2> : <button type="button" className="bt ghost sm" onClick={() => { stopField(); setTplSheet(tplSheet.step === "ask" ? { id: tplSheet.id, step: "how" } : { id: "", step: "pick" }); }}>← Back</button>}
-            <button type="button" className="bt ghost sm" onClick={() => { stopField(); setTplSheet(null); }}>Close</button>
-          </div>
-          {tplSheet.step === "pick" && <div style={{ display: "grid", gap: ".5rem", marginTop: ".6rem" }}>
-            {Object.entries(TEMPLATES).map(([k, t]) => <button key={k} type="button" className="qs-item" onClick={() => chooseTemplate(k)} style={{ textAlign: "left" }}><span className="ico">▤</span><span style={{ flex: 1 }}><b>{t.label}</b><br /><span>{t.about}</span></span></button>)}
-          </div>}
-          {tplSheet.step === "how" && <div style={{ display: "grid", gap: ".5rem", marginTop: ".6rem" }}>
-            <h3 style={{ margin: 0 }}>{TEMPLATES[tplSheet.id].label}</h3>
-            <button type="button" className="qs-item" onClick={() => goField(tplSheet.id, 0)} style={{ textAlign: "left" }}><span className="ico">🎤</span><span style={{ flex: 1 }}><b>Ask me, one part at a time</b><br /><span>You speak or type each part. I build the document and show a preview</span></span></button>
-            <button type="button" className="qs-item" onClick={() => layoutOnly(tplSheet.id)} style={{ textAlign: "left" }}><span className="ico">⌨️</span><span style={{ flex: 1 }}><b>Put the layout in, I will type</b><br /><span>Words in [brackets] are for you to replace</span></span></button>
-          </div>}
-          {tplSheet.step === "ask" && (() => { const t = TEMPLATES[tplSheet.id]; const f = t.fields[fi]; const last = fi === t.fields.length - 1; return (
-            <div style={{ display: "grid", gap: ".5rem", marginTop: ".6rem" }}>
-              <p className="muted" style={{ margin: 0 }} aria-live="polite">{t.label} · part {fi + 1} of {t.fields.length}</p>
-              <div style={{ height: 6, background: "var(--line,#d6dfdb)", borderRadius: 4 }}><div style={{ width: `${((fi + 1) / t.fields.length) * 100}%`, height: 6, background: "var(--seal,#0f6b56)", borderRadius: 4 }} /></div>
-              <h3 style={{ margin: ".2rem 0 0" }}>{f.label}</h3>
-              <p className="muted" style={{ margin: 0 }}>{f.hint}</p>
-              <textarea aria-label={f.label} rows={f.long ? 6 : 2} value={vals[f.k] || ""} onChange={(e) => setVals({ ...vals, [f.k]: e.target.value })} style={{ margin: 0 }} />
-              <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
-                {canTalk && <button type="button" className={fieldTalk ? "bt" : "bt ghost"} onClick={() => (fieldTalk ? stopField() : startField(tplSheet.id, fi))}>{fieldTalk ? "■ Stop speaking" : "🎤 Speak this part"}</button>}
-                {fi > 0 && <button type="button" className="bt ghost" onClick={() => goField(tplSheet.id, fi - 1)}>← Back</button>}
-                <button type="button" className="bt" onClick={() => goField(tplSheet.id, fi + 1)}>{last ? "Finish and preview" : "Next →"}</button>
-              </div>
-              {canTalk && <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>Tip: when you finish a part, say &ldquo;next section&rdquo; and it moves on and keeps listening. Leave a part empty to fill it in later.</p>}
-              {fieldTalk && <p className="muted" role="status" style={{ margin: 0 }}>Listening…</p>}
-            </div>); })()}
-        </div>
-      </div>}
+      {flow && <TemplateFlow tpl={flow.tpl} lang={lang} aiFinish={flow.ai} onLayout={flowLayout} onFinish={flowFinish} onClose={() => setFlow(null)} />}
 
       {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} onClose={() => setPrev(false)} />}
 
-      {who === "ask" && <div className="sheet" role="dialog" aria-modal="true" aria-label="Who is this for">
+      {who === "ask" && view === "edit" && <div className="sheet" role="dialog" aria-modal="true" aria-label="Who is this for">
         <div className="sheet-in">
           <h2 style={{ margin: 0 }}>Who is this document for?</h2>
           <p className="muted" style={{ margin: ".3rem 0 .6rem" }}>Choose whose details you can bring in. Nothing is put on the page until you add it.</p>
@@ -473,6 +404,7 @@ export default function Write() {
         </div>
       </div>}
       {mineMsg && who !== "ask" && <p className="muted" role="status">{mineMsg}</p>}
+      </div>
     </main>
   );
 }

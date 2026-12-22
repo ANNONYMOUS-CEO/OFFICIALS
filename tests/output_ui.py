@@ -1,3 +1,4 @@
+import re
 """Preview + 4 exports + include ticks + simpler Insert + guided templates (speak one part after another)."""
 from playwright.sync_api import sync_playwright
 from urllib.parse import urlparse
@@ -22,7 +23,7 @@ window.SpeechRecognition=window.webkitSpeechRecognition=function(){this.start=()
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={"width":412,"height":860},accept_downloads=True); pg=ctx.new_page(); errs=[]
     pg.on("pageerror", lambda e: errs.append(str(e)[:200])); pg.route("**/*",route)
-    pg.goto("http://localhost:3100/docs/write"); pg.get_by_text("Just start typing").click()
+    pg.goto("http://localhost:3100/docs/write"); pg.get_by_role("button",name="Blank page").click(); pg.get_by_text("Just start typing").click()
     body=pg.locator(".paper .body"); body.click(); pg.keyboard.type("Dear Sir, this is my letter for the preview test.")
     # --- insert: simple two-step flow, signature from phone
     pg.get_by_role("button",name="Insert").click()
@@ -59,7 +60,7 @@ with sync_playwright() as p:
     ck("no Excel button on a typed document", dlg.get_by_role("button",name="Download Excel").count()==0)
     pg.screenshot(path="/tmp/out1.png"); dlg.get_by_role("button",name="Close",exact=True).click()
     # --- templates: type answers
-    pg.get_by_role("button",name="Templates").click(); pg.get_by_role("button",name="Formal letter").click()
+    pg.get_by_role("button",name="Templates").click(); pg.get_by_role("button",name=re.compile(r"^▤ Formal letter")).click()
     pg.get_by_role("button",name="Ask me, one part at a time").click()
     ck("first question shown", pg.get_by_text("part 1 of 6").count()==1)
     pg.get_by_label("Your address").fill("12 Aso Road, Abuja"); pg.get_by_role("button",name="Next →").click()
@@ -74,7 +75,7 @@ with sync_playwright() as p:
     # --- templates: speak, 'next section' moves on by itself
     pg.add_init_script(FAKE)
     pg.goto("http://localhost:3100/docs/write"); pg.get_by_role("button",name="Just start typing").click() if pg.get_by_role("button",name="Just start typing").count() else None
-    pg.get_by_role("button",name="Templates").click(); pg.get_by_role("button",name="Office memo").click(); pg.get_by_role("button",name="Ask me, one part at a time").click()
+    pg.get_by_role("button",name="Templates").click(); pg.get_by_role("button",name="Memorandum").click(); pg.get_by_role("button",name="Ask me, one part at a time").click()
     pg.get_by_role("button",name="Speak this part").click(); pg.wait_for_selector("text=part 2 of 4",timeout=10000)
     ck("saying 'next section' moves to the next part", pg.get_by_label("From",exact=True).count()==1)
     pg.wait_for_selector("text=part 3 of 4",timeout=10000); ck("and keeps listening, part by part", True)

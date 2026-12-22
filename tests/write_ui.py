@@ -20,7 +20,7 @@ def text(path): return subprocess.run(["pdftotext","-layout",path,"-"],capture_o
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={"width":420,"height":900},accept_downloads=True); pg=ctx.new_page(); errs=[]
     pg.on("pageerror", lambda e: errs.append(str(e)[:200])); pg.route("**/*",route)
-    pg.goto("http://localhost:3100/docs/write"); pg.wait_for_selector("text=Who is this document for?")
+    pg.goto("http://localhost:3100/docs/write"); pg.get_by_role("button",name="Blank page").click(); pg.wait_for_selector("text=Who is this document for?")
     pg.get_by_text("Someone else").click()
     body=pg.locator(".paper .body"); body.click()
     pg.keyboard.type("Dear Sir, this is a long paragraph written to test that justification wraps over several lines and stays inside the page margins without breaking anything at all today.")

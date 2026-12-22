@@ -18,7 +18,7 @@ window.SpeechRecognition=window.webkitSpeechRecognition=function(){
 with sync_playwright() as p:
     b=p.chromium.launch(); pg=b.new_page(viewport={"width":420,"height":900}); pg.add_init_script(FAKE)
     pg.route("**/*", lambda r: r.continue_() if "localhost:3100" in r.request.url else r.fulfill(status=200,body="{}",content_type="application/json"))
-    pg.goto("http://localhost:3100/docs/write"); pg.get_by_text("Just start typing").click(); pg.locator(".paper .body").click()
+    pg.goto("http://localhost:3100/docs/write"); pg.get_by_role("button",name="Blank page").click(); pg.get_by_text("Just start typing").click(); pg.locator(".paper .body").click()
     pg.get_by_role("button",name="Speak").click(); pg.wait_for_timeout(900)
     live=pg.locator("[role=status]").first.inner_text(); print(repr(live))
     pg.get_by_role("button",name="Stop").click(); pg.wait_for_timeout(700)

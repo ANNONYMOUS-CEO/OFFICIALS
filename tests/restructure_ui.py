@@ -1,3 +1,4 @@
+import re
 from playwright.sync_api import sync_playwright
 from urllib.parse import urlparse
 import json, sys
@@ -19,7 +20,7 @@ def route(r):
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={"width":412,"height":860}); pg=ctx.new_page(); errs=[]
     pg.on("pageerror", lambda e: errs.append(str(e)[:200])); pg.route("**/*",route)
-    pg.goto("http://localhost:3100/docs/write"); pg.get_by_text("Just start typing").click()
+    pg.goto("http://localhost:3100/docs/write"); pg.get_by_role("button",name="Blank page").click(); pg.get_by_text("Just start typing").click()
     body=pg.locator(".paper .body"); body.click(); pg.keyboard.type("i want to go for my sister wedding next week pls write to my md")
     # not signed in
     pg.get_by_role("button",name="Restructure").first.click(); ck("sheet shows my own words", pg.get_by_text("sister wedding").count()>=1)
@@ -50,8 +51,8 @@ with sync_playwright() as p:
     # --- closings on every template
     def tpl(label, answers):
         pg.evaluate("document.querySelector('.paper .body').innerHTML='<div><br></div>'")
-        pg.get_by_role("button",name="Templates").click(); pg.get_by_role("button",name=label).click(); pg.get_by_role("button",name="Put the layout in, I will type").click(); pg.wait_for_timeout(300); return body.inner_text()
-    m=tpl("Office memo",0); ck("memo ends with Yours faithfully, a signature line and the sender", "Yours faithfully" in m and "Signed: ____" in m and "[Name and role]" in m)
+        pg.get_by_role("button",name="Templates").click(); pg.get_by_role("button",name=re.compile("^▤ "+label)).click(); pg.get_by_role("button",name="Put the layout in, I will type").click(); pg.wait_for_timeout(300); return body.inner_text()
+    m=tpl("Memorandum",0); ck("memo ends with Yours faithfully, a signature line and the sender", "Yours faithfully" in m and "Signed: ____" in m and "[Name and role]" in m)
     rcp=tpl("Receipt note",0); ck("receipt has received by, signature line, date and stamp", "Received by" in rcp and "Signature: ____" in rcp and "Stamp" in rcp)
     rep=tpl("Short report",0); ck("report ends with prepared by and a signature", "Prepared by" in rep.split("Recommendations")[-1] and "Signature: ____" in rep)
     mn=tpl("Meeting minutes",0); ck("minutes have secretary and chairman signature lines", mn.count("Signature: ____")==2 and "Chairman" in mn and "Minutes taken by" in mn)

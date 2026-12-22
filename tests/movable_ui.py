@@ -9,7 +9,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(); pg=b.new_page(viewport={"width":412,"height":860}); errs=[]
     pg.on("pageerror", lambda e: errs.append(str(e)[:200])); pg.on("dialog", lambda d: d.accept())
     pg.route("**/*", lambda r: r.continue_() if "localhost:3100" in r.request.url else r.fulfill(status=200,body="{}",content_type="application/json"))
-    pg.goto("http://localhost:3100/docs/write"); pg.get_by_text("Just start typing").click()
+    pg.goto("http://localhost:3100/docs/write"); pg.get_by_role("button",name="Blank page").click(); pg.get_by_text("Just start typing").click()
     body=pg.locator(".paper .body"); body.click(); pg.keyboard.type("Plain first line"); pg.keyboard.press("Enter"); pg.keyboard.type("Move me please"); pg.keyboard.press("Enter"); pg.keyboard.type("Last line here"); pg.wait_for_timeout(700)
     ck("undo/redo always visible in the top bar", pg.get_by_role("button",name="Undo").is_visible() and pg.get_by_role("button",name="Redo").is_visible())
     pg.evaluate(SEL,"Move me"); pg.wait_for_selector(".wbubble",timeout=5000)

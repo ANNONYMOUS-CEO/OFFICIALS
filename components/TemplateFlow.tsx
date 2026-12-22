@@ -1,0 +1,67 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { LANGS, canDictate, startDictation, type Dictation } from "../lib/dictate";
+import type { Tpl } from "../lib/doctemplates";
+
+type Props = {
+  tpl: Tpl; lang: string; aiFinish: boolean; startAt?: "how" | "ask";
+  onLayout: () => void;                                   // put the empty layout in and let me type
+  onFinish: (values: Record<string, string>, how: "build" | "ai") => void;
+  onClose: () => void;
+};
+/** Asks for each part of a document one after another (typing or speaking, "next section" moves on), then hands the answers back. */
+export default function TemplateFlow({ tpl, lang, aiFinish, startAt = "how", onLayout, onFinish, onClose }: Props) {
+  const [step, setStep] = useState<"how" | "ask" | "done">(startAt); const [i, setI] = useState(0); const [vals, setVals] = useState<Record<string, string>>({});
+  const [talk, setTalk] = useState(false); const [err, setErr] = useState(""); const stop = useRef<null | Dictation>(null); const [can, setCan] = useState(false); const valsRef = useRef(vals); valsRef.current = vals;
+  useEffect(() => setCan(canDictate()), []); useEffect(() => () => { stop.current?.(); }, []);
+  const n = tpl.fields.length;
+  const stopTalk = () => { stop.current?.(); stop.current = null; setTalk(false); };
+  function startField(idx: number) {
+    stopTalk(); const f = tpl.fields[idx]; const base = (valsRef.current[f.k] || "").trim(); let closed = false; setTalk(true); setErr("");
+    const put = (t: string) => setVals((v) => ({ ...v, [f.k]: (base ? base + " " : "") + t }));
+    stop.current = startDictation(lang, (t) => {
+      if (closed) return; const m = /\bnext section\b[.,]?/i;
+      if (m.test(t)) { closed = true; put(t.replace(m, "").replace(/\s+$/, "")); stop.current?.(); stop.current = null; setTalk(false); setTimeout(() => go(idx + 1, true), 350); return; }
+      put(t);
+    }, (why) => { if (!closed) { setTalk(false); if (why) setErr(why); } });
+  }
+  function go(idx: number, withMic = false) {
+    stopTalk(); if (idx >= n) { if (aiFinish) setStep("done"); else onFinish(valsRef.current, "build"); return; }
+    setI(Math.max(0, idx)); setStep("ask"); if (withMic) setTimeout(() => startField(idx), 200);
+  }
+  const f = tpl.fields[Math.min(i, n - 1)]; const last = i === n - 1;
+  return (
+    <div className="sheet" role="dialog" aria-modal="true" aria-label="Templates" onClick={(e) => e.target === e.currentTarget && (stopTalk(), onClose())}>
+      <div className="sheet-in">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: ".4rem" }}>
+          {step === "how" ? <h2 style={{ margin: 0 }}>{tpl.label}</h2> : <button type="button" className="bt ghost sm" onClick={() => { stopTalk(); setStep(step === "done" ? "ask" : "how"); if (step === "done") setI(n - 1); }}>← Back</button>}
+          <button type="button" className="bt ghost sm" onClick={() => { stopTalk(); onClose(); }}>Close</button>
+        </div>
+        {step === "how" && <div style={{ display: "grid", gap: ".5rem", marginTop: ".6rem" }}>
+          <p className="muted" style={{ margin: 0 }}>{tpl.about}</p>
+          <button type="button" className="qs-item" onClick={() => go(0)} style={{ textAlign: "left" }}><span className="ico">🎤</span><span style={{ flex: 1 }}><b>Ask me, one part at a time</b><br /><span>You speak or type each part. I put the document together for you</span></span></button>
+          <button type="button" className="qs-item" onClick={onLayout} style={{ textAlign: "left" }}><span className="ico">⌨️</span><span style={{ flex: 1 }}><b>Put the layout in, I will type</b><br /><span>Words in [brackets] are for you to replace</span></span></button>
+        </div>}
+        {step === "ask" && <div style={{ display: "grid", gap: ".5rem", marginTop: ".6rem" }}>
+          <p className="muted" style={{ margin: 0 }} aria-live="polite">{tpl.label} · part {i + 1} of {n}</p>
+          <div style={{ height: 6, background: "var(--line,#d6dfdb)", borderRadius: 4 }}><div style={{ width: `${((i + 1) / n) * 100}%`, height: 6, background: "var(--seal,#0f6b56)", borderRadius: 4 }} /></div>
+          <h3 style={{ margin: ".2rem 0 0" }}>{f.label}</h3><p className="muted" style={{ margin: 0 }}>{f.hint}</p>
+          <textarea aria-label={f.label} rows={f.long ? 6 : 2} value={vals[f.k] || ""} onChange={(e) => setVals({ ...vals, [f.k]: e.target.value })} style={{ margin: 0 }} />
+          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
+            {can && <button type="button" className={talk ? "bt" : "bt ghost"} onClick={() => (talk ? stopTalk() : startField(i))}>{talk ? "■ Stop speaking" : "🎤 Speak this part"}</button>}
+            {i > 0 && <button type="button" className="bt ghost" onClick={() => go(i - 1)}>← Back</button>}
+            <button type="button" className="bt" onClick={() => go(i + 1)}>{last ? (aiFinish ? "Next →" : "Finish and preview") : "Next →"}</button>
+          </div>
+          {can && <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>Tip: when you finish a part, say &ldquo;next section&rdquo; and it moves on and keeps listening. Leave a part empty to fill it in later.</p>}
+          {talk && <p className="muted" role="status" style={{ margin: 0 }}>Listening…</p>}{err && <p className="err" role="alert">{err}</p>}
+        </div>}
+        {step === "done" && <div style={{ display: "grid", gap: ".5rem", marginTop: ".6rem" }}>
+          <h3 style={{ margin: 0 }}>That is everything</h3>
+          <button type="button" className="qs-item" onClick={() => onFinish(vals, "ai")} style={{ textAlign: "left" }}><span className="ico">✨</span><span style={{ flex: 1 }}><b>Write it properly for me</b><br /><span>The helper sets your details out as a finished document. Free</span></span></button>
+          <button type="button" className="qs-item" onClick={() => onFinish(vals, "build")} style={{ textAlign: "left" }}><span className="ico">📝</span><span style={{ flex: 1 }}><b>Put them in as I wrote them</b><br /><span>Each part under its own heading. You can edit after</span></span></button>
+        </div>}
+        {canDictate() && step === "how" && <p className="muted" style={{ margin: ".4rem 0 0", fontSize: ".85rem" }}>Voice language: {LANGS.find(([v]) => v === lang)?.[1] || lang} (change it in Insert)</p>}
+      </div>
+    </div>
+  );
+}
