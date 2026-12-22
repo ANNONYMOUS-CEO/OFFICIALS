@@ -9,7 +9,7 @@ with sync_playwright() as p:
     pg.goto("http://localhost:3100/docs/table"); pg.wait_for_selector("text=Table maker")
     pg.get_by_label("Item row 1").fill("Cement bags"); pg.get_by_label("Quantity row 1").fill("20"); pg.get_by_label("Unit price row 1").fill("17500")
     ck("amount fills itself", pg.get_by_label("Amount row 1").input_value()=="350000")
-    pg.get_by_role("button",name="Add a row").click()
+    pg.get_by_role("button",name="＋ Row").click()
     pg.get_by_label("Item row 2").fill("Sand trips"); pg.get_by_label("Quantity row 2").fill("3"); pg.get_by_label("Unit price row 2").fill("45000.50")
     ck("total row adds up, unit price not summed", "₦485,001.50" in pg.locator("tfoot").inner_text() and "62,500" not in pg.locator("tfoot").inner_text())
     with pg.expect_download() as d: pg.get_by_role("button",name="Download PDF").click()

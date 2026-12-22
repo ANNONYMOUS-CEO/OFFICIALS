@@ -9,7 +9,7 @@ with sync_playwright() as p:
     pg.route("**/*", lambda r: r.continue_() if "localhost:3100" in r.request.url else r.fulfill(status=200,headers={"Access-Control-Allow-Origin":"*"},body="{}"))
     pg.goto("http://localhost:3100/docs/table"); pg.evaluate("localStorage.clear()"); pg.reload()
     ck("table maker has no invoice or quotation wording", pg.get_by_text("Invoice or quotation").count()==0)
-    pg.get_by_role("button",name=re.compile("Write or speak plain data")).click()
+    pass
     pg.get_by_label("Plain data").fill("Name, Phone, Amount paid\nAda, 0803 111 2222, 15000\nTunde, 0802 333 4444, 20000")
     pg.get_by_role("button",name="Make the table",exact=True).click(); pg.wait_for_timeout(300)
     ck("plain data became a table: heading from line one, 2 rows", pg.get_by_label("Column 1 name").input_value()=="Name" and pg.get_by_label("Column 3 name").input_value()=="Amount paid" and pg.get_by_label("Name row 2").input_value()=="Tunde")

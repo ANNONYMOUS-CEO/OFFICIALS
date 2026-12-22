@@ -8,7 +8,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errs.append(str(e)[:200])); pg.route("**/*", lambda r: r.continue_() if "localhost:3100" in r.request.url else r.fulfill(status=200,body="{}",content_type="application/json"))
     pg.goto("http://localhost:3100/docs/table")
     pg.get_by_label("Item row 1").fill("Cement bags"); pg.get_by_label("Quantity row 1").fill("10"); pg.get_by_label("Unit price row 1").fill("9500")
-    pg.get_by_role("button",name="＋ Add a row").click(); pg.get_by_label("Item row 2").fill("Sand"); pg.get_by_label("Quantity row 2").fill("3"); pg.get_by_label("Unit price row 2").fill("20000")
+    pg.get_by_role("button",name="＋ Row").click(); pg.get_by_label("Item row 2").fill("Sand"); pg.get_by_label("Quantity row 2").fill("3"); pg.get_by_label("Unit price row 2").fill("20000")
     pg.get_by_role("button",name="Preview and download").click(); pg.wait_for_selector("img[alt='Page 1']",timeout=60000); dlg=pg.get_by_role("dialog",name="Preview")
     ck("preview of the table", True); ck("Excel and Word offered", dlg.get_by_role("button",name="Download Excel").count()==1 and dlg.get_by_role("button",name="Download Word").count()==1)
     with pg.expect_download(timeout=60000) as d: dlg.get_by_role("button",name="Download Excel").click()

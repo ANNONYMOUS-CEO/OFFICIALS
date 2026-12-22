@@ -1,6 +1,8 @@
 "use client";
 import { autoOn, pushDoc, signedIn } from "../../../lib/cloud";
 import { addClip, deleteClip, getDocFile, listClips, newId, saveDocFile, type Clip } from "../../../lib/myfiles";
+import TableBuilder from "../../../components/TableBuilder";
+import { tablePicture } from "../../../lib/tablepic";
 import { detectArea } from "../../../lib/letterhead";
 import { readKeepers, keep, unkeep, KEEP_NAME, type KeepKind, type Keeper } from "../../../lib/keepers";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -13,7 +15,7 @@ import { readText } from "../../../lib/ocr";
 import { signatureFromPhoto } from "../../../lib/signature";
 import { KIND_NAME, SPOTS, autoFit, hOf, loadImg, makeLayer, removePaper, shapeImage, spotXY, topReserve, type Layer, type LayerKind, type LogoSpot, type Shape } from "../../../lib/layers";
 import { writePdf, type Header } from "../../../lib/writepdf";
-import { deleteTable, listTables, type SavedTable } from "../../../lib/mytables";
+import { deleteTable, listTables, saveTable, type SavedTable } from "../../../lib/mytables";
 import { answersText, esc, today, type Tpl } from "../../../lib/doctemplates";
 import { KINDS, markToHtml, restructure } from "../../../lib/restructure";
 import DocLibrary from "../../../components/DocLibrary";
@@ -411,6 +413,10 @@ export default function Write() {
   }
   function nudge(key: string, dx: number, dy: number) { if (key === "text") setShift((s0) => ({ x: Math.max(-15, Math.min(60, s0.x + dx)), y: Math.max(-15, Math.min(120, s0.y + dy)) })); else setHeader((h0) => (h0 ? { ...h0, dx: (h0.dx || 0) + dx, dy: (h0.dy || 0) + dy } : h0)); }
   function nudgeReset() { setShift({ x: 0, y: 0 }); setHeader((h0) => (h0 ? { ...h0, dx: 0, dy: 0 } : h0)); }
+  const [tblOpen, setTblOpen] = useState(false);
+  async function putTable(d: import("../../../lib/tablepdf").TableDoc) {
+    try { try { saveTable(d); } catch { /* the picture still goes in */ } const l = await addLayer("table", tablePicture(d), d.title || "Table"); tick(l.id, true); setTblOpen(false); setLive("Table added under your text. Drag it in Preview or Rearrange to move it."); } catch (e) { setErr((e as Error).message || "Could not add the table"); }
+  }
   const penFirst = useRef(false);
   async function openPreview(withPen = false) {
     penFirst.current = withPen;
@@ -547,6 +553,7 @@ body.wfocus .pwrap{margin:0}
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { setIns("home"); setSheet(true); }} style={{ margin: 0 }}>＋ Insert</button>
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setView("choose"); }} style={{ margin: 0 }}>▤ Templates</button>
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={openRestructure} style={{ margin: 0 }}>✨ Restructure</button>
+        <button type="button" className="bt ghost sm" aria-label="Add a table" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setTblOpen(true); }} style={{ margin: 0 }}>▦ Table</button>
         <button type="button" className="bt ghost sm" aria-label="Write with a pen on the page" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); void openPreview(true); }} style={{ margin: 0, minWidth: 40 }}>✍</button>
         <button type="button" className="bt ghost sm" aria-label="Focus on the page" onMouseDown={(e) => e.preventDefault()} onClick={() => setFocusOn(true)} style={{ margin: "0 0 0 auto" }}>⛶ Focus</button>
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); void openPreview(); }} style={{ margin: 0 }}>👁 Preview</button>
@@ -758,6 +765,8 @@ body.wfocus .pwrap{margin:0}
         </div>
       </div>}
 
+      {tblOpen && <div className="sheet" role="dialog" aria-modal="true" aria-label="Make a table" onClick={(e) => e.target === e.currentTarget && setTblOpen(false)}>
+        <div className="sheet-in" style={{ maxWidth: "42rem" }}><h2 style={{ marginTop: 0 }}>Make a table</h2><TableBuilder mode="doc" onUse={(d) => void putTable(d)} onCancel={() => setTblOpen(false)} /></div></div>}
       {rs && <div className="sheet" role="dialog" aria-modal="true" aria-label="Restructure" onClick={(e) => e.target === e.currentTarget && !rs.busy && setRs(null)}>
         <div className="sheet-in">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h2 style={{ margin: 0 }}>Restructure</h2><button type="button" className="bt ghost sm" disabled={rs.busy} onClick={() => setRs(null)}>Close</button></div>
