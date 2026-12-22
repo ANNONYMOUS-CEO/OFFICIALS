@@ -1,49 +1,111 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { keep, readKeepers } from "../lib/keepers";
 import { download } from "../lib/scan";
+import CameraSheet from "./CameraSheet";
+import { BGS, PAPERS, SIZES, SPACINGS, framingProblems, layoutSheet, planCrop, renderPhoto, sheetPdf, sheetPicture } from "../lib/passportphoto";
+import type { Analysis } from "../lib/passportml";
 
 const loadImg = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("Could not read that picture")); i.src = src; });
 const fileUrl = (f: File) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error("Could not read that picture")); r.readAsDataURL(f); });
-const BGS: [string, string][] = [["#ffffff", "White"], ["#dbe9f7", "Light blue"], ["#e6e6e6", "Light grey"]];
+const MM600 = 600 / 25.4;
 
-/** A first, simple passport photo: the person is cut out, put on a plain background and framed 35 x 45 mm. A fuller version comes later. */
+/** Passport photo: snap or pick, I cut you out, frame the head to the Nigerian 35 x 45 mm rules, put you on the colour you choose, clean the light and skin a little, then give one photo or a sheet to print and cut. */
 export default function ScanPassport({ embedded = false }: { embedded?: boolean }) {
-  const [cut, setCut] = useState<HTMLCanvasElement | null>(null); const [bg, setBg] = useState("#ffffff"); const [zoom, setZoom] = useState(1); const [up, setUp] = useState(0);
-  const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState(""); const [out, setOut] = useState(""); const cam = useRef<HTMLInputElement>(null); const pick = useRef<HTMLInputElement>(null); const [has, setHas] = useState(false);
+  const [an, setAn] = useState<Analysis | null>(null); const [bg, setBg] = useState("#ffffff"); const [sizeId, setSizeId] = useState("ng");
+  const [adj, setAdj] = useState({ zoom: 1, up: 0, side: 0 }); const [bright, setBright] = useState(1); const [smooth, setSmooth] = useState(0.35); const [straight, setStraight] = useState(true);
+  const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState(""); const [cam, setCam] = useState<null | "user" | "environment">(null); const pick = useRef<HTMLInputElement>(null); const [has, setHas] = useState(false);
+  const [mode, setMode] = useState<"one" | "sheet">("one"); const [shelf, setShelf] = useState<{ id: number; url: string }[]>([]);
+  const [paperId, setPaperId] = useState("a4"); const [spId, setSpId] = useState("tight"); const [count, setCount] = useState<string>("all"); const [lines, setLines] = useState(true); const [sheetUrl, setSheetUrl] = useState("");
   useEffect(() => { setHas(!!readKeepers().passport); }, []);
+  const size = SIZES.find((z) => z.id === sizeId) || SIZES[0]; const paper = PAPERS.find((z) => z.id === paperId) || PAPERS[0]; const sp = SPACINGS.find((z) => z.id === spId) || SPACINGS[0];
   async function process(f: File | undefined) {
-    if (!f) return; setErr(""); setMsg(""); setOut(""); setBusy("Removing the background…");
+    if (!f) return; setErr(""); setMsg(""); setAn(null); setBusy("Finding you and removing the background…");
     try {
-      const im = await loadImg(await fileUrl(f)); const sc = Math.min(1, 1100 / Math.max(im.naturalWidth, im.naturalHeight)); const c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * sc); c.height = Math.round(im.naturalHeight * sc); c.getContext("2d")!.drawImage(im, 0, 0, c.width, c.height);
-      let r: HTMLCanvasElement; try { const { cutOut } = await import("../lib/cutout"); r = await cutOut(c); } catch { throw new Error("I could not remove the background. It needs internet the first time. Check your connection and try again."); }
-      setCut(r); setZoom(1); setUp(0);
-    } catch (e) { setErr((e as Error).message || "Could not use that photo"); } finally { setBusy(""); if (cam.current) cam.current.value = ""; if (pick.current) pick.current.value = ""; }
+      const im = await loadImg(await fileUrl(f)); const sc = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight)); const c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * sc); c.height = Math.round(im.naturalHeight * sc); c.getContext("2d")!.drawImage(im, 0, 0, c.width, c.height);
+      let r: Analysis; try { const { analyse } = await import("../lib/passportml"); r = await analyse(c); } catch { throw new Error("I could not find you in the photo or remove the background. It needs internet the first time. Check your connection and try again."); }
+      setAn(r); setAdj({ zoom: 1, up: 0, side: 0 });
+    } catch (e) { setErr((e as Error).message || "Could not use that photo"); } finally { setBusy(""); if (pick.current) pick.current.value = ""; }
   }
-  useEffect(() => { // frame: 35 x 45 mm at 600 px wide; the person fills the frame and sits slightly up
-    if (!cut) { setOut(""); return; }
-    const W = 600, H = Math.round(W * 45 / 35); const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d")!; x.fillStyle = bg; x.fillRect(0, 0, W, H);
-    const s = Math.max(W / cut.width, H / cut.height) * zoom; const dw = cut.width * s, dh = cut.height * s; x.drawImage(cut, (W - dw) / 2, H - dh - up * H * 0.3, dw, dh);
-    setOut(c.toDataURL("image/jpeg", 0.92));
-  }, [cut, bg, zoom, up]);
-  function save() { if (!out) return; if (has && !confirm("This replaces your saved passport photo. Continue?")) return; try { keep("passport", { src: out, w: 600, h: 771, name: "Saved by me" }); setHas(true); setMsg("Saved as my passport photo. You will find “Use my passport photo” in your typing pages."); } catch (e) { setErr((e as Error).message); } }
+  const problems = useMemo(() => (an ? framingProblems({ w: an.cut.width, h: an.cut.height, crownY: an.crownY, subject: an.subject, face: an.face, headL: an.headL, headR: an.headR }) : []), [an]);
+  const photo = useMemo(() => { // the finished photo, at 600 dots per inch
+    if (!an || !an.face) return null; const W = Math.round(size.w * MM600), H = Math.round(size.h * MM600);
+    return renderPhoto(an.cut, planCrop(an.crownY, an.face, size, W, H, adj, straight), size, bg, bright, smooth, W, H);
+  }, [an, size, adj, straight, bg, bright, smooth]);
+  const photoUrl = useMemo(() => (photo ? photo.toDataURL("image/jpeg", 0.95) : ""), [photo]);
+  const sheetPhotos = shelf.length ? shelf.map((s) => s.url) : photoUrl ? [photoUrl] : [];
+  const L = layoutSheet(paper, size, sp.gap, sp.margin); const shown = count === "all" ? L.count : Math.min(Number(count), L.count);
+  useEffect(() => { // a small picture of the sheet to look at
+    if (mode !== "sheet" || !sheetPhotos.length) { setSheetUrl(""); return; } let live = true;
+    void Promise.all(sheetPhotos.map(loadImg)).then((ims) => { if (!live) return; const cs = ims.map((im) => { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d")!.drawImage(im, 0, 0); return c; }); setSheetUrl(sheetPicture(cs, paper, size, sp, count === "all" ? "all" : Number(count), lines, 4).toDataURL("image/jpeg", 0.85)); });
+    return () => { live = false; };
+  }, [mode, sheetPhotos.join("|").length, shelf.length, photoUrl, paperId, spId, count, lines, sizeId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const base = `passport-photo-${size.w}x${size.h}mm`;
+  async function share(blob: Blob, name: string, type: string) { const f = new File([blob], name, { type }); const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }; try { if (nav.share && nav.canShare?.({ files: [f] })) await nav.share({ files: [f], title: name }); else { download(blob, name); setMsg("This phone cannot open the share list from here, so it was downloaded. Open it and share from your files."); } } catch { /* cancelled */ } }
+  const blobOf = async (u: string) => (await fetch(u)).blob();
+  const pdf = () => sheetPdf(sheetPhotos, paper, size, sp, count === "all" ? "all" : Number(count), lines);
+  async function print() { try { const b = await pdf(); const u = URL.createObjectURL(b); const w = window.open(u, "_blank"); if (!w) { setErr("Your browser stopped the print window. Allow pop-ups, or download the PDF and print it."); return; } setMsg("The PDF opened. Print it from there at 100% size, not “fit to page”."); } catch (e) { setErr((e as Error).message); } }
+  function save() { if (!photoUrl) return; if (has && !confirm("This replaces your saved passport photo. Continue?")) return; try { keep("passport", { src: photoUrl, w: Math.round(size.w * MM600), h: Math.round(size.h * MM600), name: "Saved by me" }); setHas(true); setMsg("Saved as my passport photo. You will find “Use my passport photo” in your typing pages."); } catch (e) { setErr((e as Error).message); } }
+  const S = (k: keyof typeof adj, v: number) => setAdj((a) => ({ ...a, [k]: v }));
   return (
-    <main className={embedded ? undefined : "wrap"} style={embedded ? undefined : { maxWidth: 560 }}>
+    <main className={embedded ? undefined : "wrap"} style={embedded ? undefined : { maxWidth: 600 }}>
       {!embedded && <p style={{ margin: 0 }}><a href="/studio/scan">← Scan and pick</a></p>}
       {!embedded && <h1 style={{ margin: ".3rem 0" }}>Passport photo</h1>}
-      <p className="muted">Stand in good light, face the phone, shoulders in view. I cut you out, put you on a plain background and frame it 35 × 45 mm.</p>
+      <p className="muted">Snap yourself with the front or back camera, or pick a photo. I find your face, remove the background, frame it to the Nigerian passport size (35 × 45 mm, face 70 to 80% of the photo), brighten and smooth it. I do not redraw your face: your eyes and features stay exactly yours.</p>
       <section className="card" style={{ display: "grid", gap: ".6rem" }}>
-        <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt" onClick={() => cam.current?.click()} disabled={!!busy}>📷 Take a photo</button><button type="button" className="bt ghost" onClick={() => pick.current?.click()} disabled={!!busy}>Pick from my phone</button></div>
-        <input ref={cam} type="file" accept="image/*" capture="user" hidden aria-label="Take a photo" onChange={(e) => void process(e.target.files?.[0])} /><input ref={pick} type="file" accept="image/*" hidden aria-label="Pick a picture" onChange={(e) => void process(e.target.files?.[0])} />
-        {busy && <p role="status" className="muted" style={{ margin: 0 }}>{busy}</p>}{err && <p className="err" role="alert">{err}</p>}{msg && <p role="status" style={{ margin: 0 }}>{msg}</p>}
-        {out && <>
-          <img src={out} alt="Your passport photo" style={{ width: "100%", maxWidth: 300, justifySelf: "center", border: "1px solid #d6dfdb", borderRadius: 4 }} />
-          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }} role="group" aria-label="Background">{BGS.map(([c, n]) => <button key={c} type="button" className={bg === c ? "bt sm" : "bt ghost sm"} aria-pressed={bg === c} onClick={() => setBg(c)} style={{ margin: 0 }}>{n}</button>)}</div>
-          <label style={{ margin: 0 }}>Bigger or smaller<input type="range" aria-label="Size of me in the frame" min={0.7} max={1.6} step={0.02} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} /></label>
-          <label style={{ margin: 0 }}>Higher or lower<input type="range" aria-label="Move me up or down" min={-1} max={1} step={0.05} value={up} onChange={(e) => setUp(Number(e.target.value))} /></label>
-          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt" onClick={save}>{has ? "Save as my passport photo (replaces the old one)" : "Save as my passport photo"}</button><button type="button" className="bt ghost" onClick={async () => download(await (await fetch(out)).blob(), "passport-photo.jpg")}>Download</button></div>
+        <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
+          <button type="button" className="bt" onClick={() => setCam("user")} disabled={!!busy}>🤳 Front camera</button>
+          <button type="button" className="bt" onClick={() => setCam("environment")} disabled={!!busy}>📷 Back camera</button>
+          <button type="button" className="bt ghost" onClick={() => pick.current?.click()} disabled={!!busy}>🖼 Pick from my phone</button>
+        </div>
+        <input ref={pick} type="file" accept="image/*" hidden aria-label="Pick a picture" onChange={(e) => void process(e.target.files?.[0])} />
+        <p className="muted" style={{ margin: 0, fontSize: ".88rem" }}>Before you snap: face the light, hair off the forehead, both ears, chin and shoulders in view, no cap, look straight into the camera. If one part did not show, snap again with that part showing.</p>
+        {busy && <p role="status" className="muted" style={{ margin: 0 }}>{busy}</p>}{err && <p className="err" role="alert">{err}</p>}
+        {problems.length > 0 && <div role="alert" style={{ background: "#fff4e5", border: "1px solid #e0a040", borderRadius: 8, padding: ".6rem", color: "#5a3a00" }}><b>Please snap again:</b><ul style={{ margin: ".3rem 0 0 1.1rem", padding: 0 }}>{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
+        {photo && <>
+          <div style={{ display: "flex", gap: ".4rem" }} role="group" aria-label="What do you want">
+            <button type="button" className={mode === "one" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "one"} onClick={() => setMode("one")} style={{ margin: 0 }}>One photo</button>
+            <button type="button" className={mode === "sheet" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "sheet"} onClick={() => setMode("sheet")} style={{ margin: 0 }}>Sheet to print and cut</button>
+          </div>
+          <img src={photoUrl} alt="Your passport photo" style={{ width: "100%", maxWidth: 260, justifySelf: "center", border: "1px solid #d6dfdb", borderRadius: 4 }} />
+          <label style={{ margin: 0 }}>Size<select value={sizeId} onChange={(e) => setSizeId(e.target.value)}>{SIZES.map((z) => <option key={z.id} value={z.id}>{z.label}</option>)}</select></label>
+          <div role="group" aria-label="Background colour" style={{ display: "flex", gap: ".4rem", flexWrap: "wrap", alignItems: "center" }}>{BGS.map(([c, n]) => <button key={c} type="button" aria-label={`${n} background`} aria-pressed={bg === c} className={bg === c ? "bt sm" : "bt ghost sm"} onClick={() => setBg(c)} style={{ margin: 0, display: "inline-flex", gap: ".35rem", alignItems: "center" }}><span style={{ width: 16, height: 16, borderRadius: 3, background: c, border: "1px solid #888", display: "inline-block" }} />{n}</button>)}
+            <label style={{ margin: 0, display: "inline-flex", gap: ".3rem", alignItems: "center" }}>Other colour<input type="color" aria-label="Pick another background colour" value={bg} onChange={(e) => setBg(e.target.value)} style={{ width: 40, height: 32, padding: 0 }} /></label></div>
+          <label style={{ margin: 0 }}>Brightness<input type="range" aria-label="Brightness" min={0.8} max={1.3} step={0.02} value={bright} onChange={(e) => setBright(Number(e.target.value))} /></label>
+          <label style={{ margin: 0 }}>Smooth the skin<input type="range" aria-label="Smooth the skin" min={0} max={1} step={0.05} value={smooth} onChange={(e) => setSmooth(Number(e.target.value))} /></label>
+          <label style={{ margin: 0 }}>Bigger or smaller<input type="range" aria-label="Size of me in the frame" min={0.85} max={1.2} step={0.01} value={adj.zoom} onChange={(e) => S("zoom", Number(e.target.value))} /></label>
+          <label style={{ margin: 0 }}>Higher or lower<input type="range" aria-label="Move me up or down" min={-1} max={1} step={0.05} value={adj.up} onChange={(e) => S("up", Number(e.target.value))} /></label>
+          <label style={{ margin: 0 }}>Left or right<input type="range" aria-label="Move me left or right" min={-1} max={1} step={0.05} value={adj.side} onChange={(e) => S("side", Number(e.target.value))} /></label>
+          <label style={{ display: "flex", gap: ".5rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={straight} onChange={(e) => setStraight(e.target.checked)} />Straighten my head if it is tilted</label>
+          {mode === "one" ? <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
+            <button type="button" className="bt" onClick={async () => download(await blobOf(photoUrl), `${base}.jpg`)}>⬇ Download this photo</button>
+            <button type="button" className="bt ghost" onClick={async () => share(await blobOf(photoUrl), `${base}.jpg`, "image/jpeg")}>↗ Share</button>
+            <button type="button" className="bt ghost" onClick={save}>{has ? "Save as my passport photo (replaces the old one)" : "Save as my passport photo"}</button>
+            <button type="button" className="bt ghost" onClick={() => { setShelf((l) => [...l, { id: Date.now(), url: photoUrl }]); setMode("sheet"); }}>＋ Put it on a sheet</button>
+          </div> : <>
+            <p style={{ margin: 0 }}><b>{shown} photos</b> on this sheet <span className="muted">({L.cols} across, {L.rows} down; up to {L.count} fit)</span></p>
+            {sheetUrl && <img src={sheetUrl} alt="The sheet of passport photos to print" style={{ width: "100%", maxWidth: 360, justifySelf: "center", border: "1px solid #d6dfdb" }} />}
+            <label style={{ margin: 0 }}>Paper<select value={paperId} onChange={(e) => setPaperId(e.target.value)}>{PAPERS.map((z) => <option key={z.id} value={z.id}>{z.label}</option>)}</select></label>
+            <label style={{ margin: 0 }}>Spaces<select value={spId} onChange={(e) => setSpId(e.target.value)}>{SPACINGS.map((z) => <option key={z.id} value={z.id}>{z.label}</option>)}</select></label>
+            <label style={{ margin: 0 }}>How many<select value={count} onChange={(e) => setCount(e.target.value)}><option value="all">All that fit</option>{[2, 4, 6, 8, 12, 16, 20].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+            <label style={{ display: "flex", gap: ".5rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={lines} onChange={(e) => setLines(e.target.checked)} />Thin lines to cut along</label>
+            <div><b>Photos on this sheet</b> <span className="muted">(two or more share the sheet: one on the left columns, the next on the right)</span>
+              <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap", marginTop: ".3rem" }}>{shelf.map((s, i) => <span key={s.id} style={{ position: "relative" }}><img src={s.url} alt={`Photo ${i + 1} on the sheet`} style={{ height: 70, border: "1px solid #d6dfdb" }} /><button type="button" aria-label={`Take photo ${i + 1} off the sheet`} onClick={() => setShelf((l) => l.filter((x) => x.id !== s.id))} style={{ position: "absolute", top: -8, right: -8, width: 26, height: 26, borderRadius: "50%", margin: 0, padding: 0 }}>✕</button></span>)}
+                {!shelf.length && <span className="muted">This photo is used for the whole sheet.</span>}</div>
+              <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap", marginTop: ".4rem" }}>
+                <button type="button" className="bt ghost sm" onClick={() => setShelf((l) => [...l, { id: Date.now(), url: photoUrl }])} style={{ margin: 0 }}>＋ Add this photo to the sheet</button>
+                <button type="button" className="bt ghost sm" onClick={() => { setAn(null); setMode("one"); }} style={{ margin: 0 }}>Take another person or look</button></div></div>
+            <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
+              <button type="button" className="bt" onClick={async () => download(await pdf(), `${base}-sheet.pdf`)}>⬇ Download sheet (PDF)</button>
+              <button type="button" className="bt ghost" onClick={async () => { const ims = await Promise.all(sheetPhotos.map(loadImg)); const cs = ims.map((im) => { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d")!.drawImage(im, 0, 0); return c; }); download(await blobOf(sheetPicture(cs, paper, size, sp, count === "all" ? "all" : Number(count), lines).toDataURL("image/jpeg", 0.95)), `${base}-sheet.jpg`); }}>⬇ Download sheet (picture)</button>
+              <button type="button" className="bt ghost" onClick={async () => share(await pdf(), `${base}-sheet.pdf`, "application/pdf")}>↗ Share</button>
+              <button type="button" className="bt ghost" onClick={() => void print()}>🖨 Print</button>
+            </div></>}
+          {msg && <p role="status" style={{ margin: 0 }}>{msg}</p>}
         </>}
+        {!photo && an && !an.face && !busy && <p className="muted" style={{ margin: 0 }}>Snap again and I will try once more.</p>}
       </section>
+      {cam && <CameraSheet batch={false} facing={cam} guide onClose={() => setCam(null)} onDone={(f) => { setCam(null); void process(f[0]); }} />}
     </main>
   );
 }
