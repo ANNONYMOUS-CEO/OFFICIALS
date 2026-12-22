@@ -71,7 +71,7 @@ export async function writePdf(rootIn: HTMLElement | HTMLElement[], o: WriteOpts
     if (cur.length || !lines.length) lines.push(cur);
     let yc = yy;
     lines.forEach((ln, li) => {
-      const pt = Math.max(8, ...ln.map((t) => t.r.pt), ln.length ? 0 : 12); const lineH = pt * PT_MM * b.lh * 1.05;
+      const pt = Math.max(8, ...ln.map((t) => t.r.pt), ln.length ? 0 : 12); const lineH = pt * PT_MM * b.lh;
       if (draw && pageFor) { if (y + lineH > H - MB) pageFor(y); }
       if (draw) {
         const yb = y;

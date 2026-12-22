@@ -39,8 +39,8 @@ export default function Write() {
   const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [designs, setDesigns] = useState<DesignRow[] | null>(null);
   const [lang, setLang] = useState("en-NG"); const [talk, setTalk] = useState(false); const [live, setLive] = useState(""); const stopTalk = useRef<null | Dictation>(null); const [paused, setPaused] = useState(false); const [tools, setTools] = useState(true); const [focusOn, setFocusOn] = useState(false);
   useEffect(() => { document.body.classList.toggle("wfocus", focusOn); return () => document.body.classList.remove("wfocus"); }, [focusOn]);
-  useEffect(() => { if (!focusOn) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") setFocusOn(false); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [focusOn]);
-  const [other, setOther] = useState({ name: "", address: "", phone: "", email: "" }); const [pgPx, setPgPx] = useState(1123); const [bodyH, setBodyH] = useState(0); const [stats, setStats] = useState({ words: 0, saved: "" });
+  useEffect(() => { if (!focusOn) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") closeFocus(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [focusOn]);
+  const [other, setOther] = useState({ name: "", address: "", phone: "", email: "" }); const pgPx = 1123; const PW = 794; const [sc, setSc] = useState(1); const scRef = useRef(1); const [zm, setZm] = useState(1); const zmRef = useRef(1); const wrapRef = useRef<HTMLDivElement>(null); const [paperH, setPaperH] = useState(1123); const [bodyH, setBodyH] = useState(0); const [stats, setStats] = useState({ words: 0, saved: "" });
   const [canTalk, setCanTalk] = useState(false); useEffect(() => setCanTalk(canDictate()), []);
   const phoneFile = useRef<HTMLInputElement>(null); type Kind = "logo" | "signature" | "stamp" | "pic" | "head" | "ocr";
   const [ins, setIns] = useState<"home" | "studio" | "phone" | "details" | "tables">("home"); const [myTables, setMyTables] = useState<SavedTable[]>([]); const [phoneObj, setPhoneObj] = useState<File | null>(null); const [phoneThumb, setPhoneThumb] = useState(""); const [designPick, setDesignPick] = useState<DesignRow | null>(null);
@@ -59,12 +59,13 @@ export default function Write() {
     if (body.current && !body.current.innerHTML.trim()) body.current.innerHTML = "<div><br></div>";
     try { const pic = sessionStorage.getItem("officials_import_picture"); if (pic && body.current) { sessionStorage.removeItem("officials_import_picture"); body.current.innerHTML += `<div><img src="${pic}" data-kind="pic" style="width:420px;max-width:100%" alt="pic"></div><div><br></div>`; setWho("none"); } } catch { /* nothing carried */ }
     document.execCommand("defaultParagraphSeparator", false, "div");
-    const ro = new ResizeObserver(() => { if (paper.current) setPgPx(paper.current.getBoundingClientRect().width * 297 / 210); if (body.current) setBodyH(body.current.scrollHeight); }); if (paper.current) ro.observe(paper.current); if (body.current) ro.observe(body.current);
+    const ro = new ResizeObserver(() => { const w = wrapRef.current?.clientWidth || PW; const k = Math.min(1, w / PW) * zmRef.current; scRef.current = k; setSc(k); if (paper.current) setPaperH(paper.current.offsetHeight); if (body.current) setBodyH(body.current.scrollHeight); }); if (wrapRef.current) ro.observe(wrapRef.current); if (paper.current) ro.observe(paper.current); if (body.current) ro.observe(body.current);
     const sel = () => { const s = window.getSelection(); if (s && s.rangeCount && body.current?.contains(s.anchorNode)) { saved.current = s.getRangeAt(0).cloneRange(); if (!s.isCollapsed) { const r = s.getRangeAt(0).getBoundingClientRect(); const el = (s.anchorNode?.nodeType === 1 ? s.anchorNode : s.anchorNode?.parentElement) as HTMLElement | null; setBubble({ x: r.left + r.width / 2, y: r.bottom, inMv: !!el?.closest(".mv") }); } else setBubble(null); } else setBubble(null); };
     snap();
     document.addEventListener("selectionchange", sel); return () => { ro.disconnect(); document.removeEventListener("selectionchange", sel); };
   }, []);
   // ---- undo / redo: our own history, so moving, deleting and clearing can be undone too ----
+  const pagT = useRef<ReturnType<typeof setTimeout> | null>(null); const paginateRef = useRef<() => void>(() => {});
   const hist = useRef<{ html: string; head: any }[]>([]); const hi = useRef(-1); const headerRef = useRef<any>(null); const snapT = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hs, setHs] = useState({ u: false, r: false }); const imgIds = useRef(new Map<string, string>()); const imgSrc = useRef(new Map<string, string>());
   headerRef.current = header;
@@ -85,7 +86,7 @@ export default function Write() {
   useEffect(() => { const off = (e: PointerEvent) => { if (!(e.target as HTMLElement)?.closest?.("[data-layer],.lay-menu,.lay-panel")) setSelLay(null); }; document.addEventListener("pointerdown", off); return () => document.removeEventListener("pointerdown", off); }, []);
   useEffect(() => { snapSoon(); }, [header]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const save = useCallback(() => { if (snapT.current) clearTimeout(snapT.current); snapT.current = setTimeout(snap, 500); try { if (body.current) { localStorage.setItem(DRAFT, JSON.stringify({ pages: docPages(), cur: curRef.current })); setPages((o) => (o.length === pagesRef.current.length && o.every((h, i) => h === pagesRef.current[i]) ? o : [...pagesRef.current])); const t = (body.current.innerText || "").trim(); setStats({ words: t ? t.split(/\s+/).length : 0, saved: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) }); } } catch { setStats((x) => ({ ...x, saved: "" })); } }, [snap]);
+  const save = useCallback(() => { if (snapT.current) clearTimeout(snapT.current); snapT.current = setTimeout(snap, 500); if (pagT.current) clearTimeout(pagT.current); pagT.current = setTimeout(() => paginateRef.current(), 450); try { if (body.current) { localStorage.setItem(DRAFT, JSON.stringify({ pages: docPages(), cur: curRef.current })); setPages((o) => (o.length === pagesRef.current.length && o.every((h, i) => h === pagesRef.current[i]) ? o : [...pagesRef.current])); const t = (body.current.innerText || "").trim(); setStats({ words: t ? t.split(/\s+/).length : 0, saved: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) }); } } catch { setStats((x) => ({ ...x, saved: "" })); } }, [snap]);
   const saveNow = () => { snap(); save(); };
   useEffect(() => { const t = setInterval(save, 2500); return () => clearInterval(t); }, [save]);
 
@@ -224,12 +225,12 @@ export default function Write() {
       let next = prev.map((x) => (x.id === id ? { ...x, on, ...(on && !x.all ? { pg: curRef.current } : {}) } : x)); const l = next.find((x) => x.id === id)!;
       if (on && !l.placed) {
         if (l.kind === "logo") { const q = spotXY(l, "top-left"); next = next.map((x) => (x.id === id ? { ...x, ...q, placed: true } : x)); }
-        else if (body.current) { const fit = autoFit(next, body.current, mmPx, curRef.current); next = next.map((x) => (fit[x.id] && (x.id === id || !x.placed) ? { ...x, ...fit[x.id], placed: true } : x)); }
+        else if (body.current) { const fit = autoFit(next, body.current, mmPx * scRef.current, curRef.current); next = next.map((x) => (fit[x.id] && (x.id === id || !x.placed) ? { ...x, ...fit[x.id], placed: true } : x)); }
       }
       return next;
     });
   }
-  function fitAuto() { if (!body.current) return; setLayers((prev) => { const fit = autoFit(prev, body.current!, mmPx, curRef.current); return prev.map((x) => (fit[x.id] ? { ...x, ...fit[x.id], placed: true } : x)); }); }
+  function fitAuto() { if (!body.current) return; setLayers((prev) => { const fit = autoFit(prev, body.current!, mmPx * scRef.current, curRef.current); return prev.map((x) => (fit[x.id] ? { ...x, ...fit[x.id], placed: true } : x)); }); }
   function setSpot(id: string, v: string) { if (v === "free") return; setLayers((prev) => prev.map((x) => (x.id === id ? { ...x, ...spotXY(x, v as LogoSpot), placed: true } : x))); }
   async function setShape(id: string, shape: Shape) { const l = layers.find((x) => x.id === id); if (!l) return; try { const r = await shapeImage(l.orig, shape); patch(id, { shape, src: r.src, nw: r.nw, nh: r.nh }); } catch (e) { setErr((e as Error).message); } }
   const drag = useRef<null | { id: string; mode: "move" | "size"; sx: number; sy: number; ox: number; oy: number; ow: number; moved: boolean }>(null); const layPress = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -240,29 +241,33 @@ export default function Write() {
   }
   function layMove(e: React.PointerEvent) {
     const d = drag.current; if (!d) return; const dx = e.clientX - d.sx, dy = e.clientY - d.sy; if (!d.moved && Math.abs(dx) + Math.abs(dy) < 4) return; d.moved = true; if (layPress.current) clearTimeout(layPress.current);
-    if (d.mode === "move") patch(d.id, { x: Math.min(205, Math.max(-5, d.ox + dx / mmPx)), y: Math.max(0, d.oy + dy / mmPx), placed: true });
-    else patch(d.id, { w: Math.min(190, Math.max(8, d.ow + dx / mmPx)), placed: true });
+    if (d.mode === "move") patch(d.id, { x: Math.min(205, Math.max(-5, d.ox + dx / (mmPx * scRef.current))), y: Math.max(0, d.oy + dy / (mmPx * scRef.current)), placed: true });
+    else patch(d.id, { w: Math.min(190, Math.max(8, d.ow + dx / (mmPx * scRef.current))), placed: true });
   }
   function layUp() { drag.current = null; if (layPress.current) clearTimeout(layPress.current); }
   const reserve = topReserve(layers, cur);
 
   // ---- preview and downloads: what you see is exactly what is downloaded ----
   function outItems(): OutItem[] {
-    const kinds = new Set<string>(); docPages().forEach((h) => { for (const m of h.matchAll(/data-kind="(\w+)"/g)) kinds.add(m[1]); }); layers.forEach((l) => l.on && kinds.add(l.kind));
+    const kinds = new Set<string>(); docPages().forEach((h) => { for (const m of h.matchAll(/data-kind="(\w+)"/g)) kinds.add(m[1]); }); layers.forEach((l) => kinds.add(l.kind));
     const L2: [string, string][] = [["logo", "Logo"], ["signature", "Signature"], ["stamp", "Stamp"], ["table", "Table"], ["pic", "Pictures"]];
-    return [...(hdr ? [{ key: "letterhead", label: "Letterhead" }] : []), ...L2.filter(([k]) => kinds.has(k)).map(([k, l]) => ({ key: k, label: l })), { key: "numbers", label: "Page numbers" }];
+    const offK = (k: string) => !layers.some((l) => l.kind === k && l.on) && layers.some((l) => l.kind === k);
+    return [...(header ? [{ key: "letterhead", label: "Letterhead", off: !hdrOn }] : []), ...L2.filter(([k]) => kinds.has(k)).map(([k, l]) => ({ key: k, label: l, off: offK(k) })), { key: "numbers", label: "Page numbers" }];
   }
   // every page is laid out in a hidden copy so the PDF and Word file are made from all the pages, in order
-  async function withOff<T>(off: Set<string>, fn: (h: Header, numbers: boolean, roots: HTMLElement[], tops: number[]) => Promise<T>): Promise<T> {
-    const list = docPages(); const wrap = document.createElement("div"); wrap.className = "paper"; const w = paper.current?.getBoundingClientRect().width || 794;
+  async function withOff<T>(off: Set<string>, fn: (h: Header, numbers: boolean, roots: HTMLElement[], tops: number[], lay: Layer[]) => Promise<T>): Promise<T> {
+    const list = docPages(); const wrap = document.createElement("div"); wrap.className = "paper"; const w = PW;
     wrap.style.cssText = `position:fixed;left:-10000px;top:0;width:${w}px;padding:0;box-shadow:none;background:#fff;visibility:hidden;pointer-events:none;--pg:${pgPx}px`;
-    const lay2 = layers.filter((l) => !off.has(l.kind)); const tops = list.map((_, i) => topReserve(lay2, i));
-    const roots = list.map((h, i) => { const d = document.createElement("div"); d.className = "body"; d.style.cssText = `position:relative;padding:${Math.max(20, hdr ? hdr.top : 0, tops[i]) * mmPx}px 9.52% ${(hdr?.every ? 28 : 20) * mmPx}px`; d.innerHTML = h; d.querySelectorAll<HTMLElement>("[data-kind]").forEach((el) => { if (off.has(el.dataset.kind || "pic")) { const t = (el.closest(".mv") as HTMLElement) || el; t.dataset.off = "1"; t.style.display = "none"; } }); wrap.appendChild(d); return d; });
+    const H = !off.has("letterhead") && header ? header : null; let lay2: Layer[] = layers.filter((l) => !off.has(l.kind)).map((l) => { const e = { ...l, on: true }; if (!e.placed) { e.pg = e.kind === "logo" ? 0 : Math.max(0, list.length - 1); if (e.kind === "logo") Object.assign(e, spotXY(e, "top-left")); } return e; }); const tops = list.map((_, i) => topReserve(lay2, i));
+    const roots = list.map((h, i) => { const d = document.createElement("div"); d.className = "body"; d.style.cssText = `position:relative;padding:${Math.max(20, H ? H.top : 0, tops[i]) * mmPx}px 9.52% ${(H?.every ? 28 : 20) * mmPx}px`; d.innerHTML = h; d.querySelectorAll<HTMLElement>("[data-kind]").forEach((el) => { if (off.has(el.dataset.kind || "pic")) { const t = (el.closest(".mv") as HTMLElement) || el; t.dataset.off = "1"; t.style.display = "none"; } }); wrap.appendChild(d); return d; });
     document.body.appendChild(wrap);
-    try { return await fn(off.has("letterhead") ? null : hdr, !off.has("numbers"), roots, tops); } finally { wrap.remove(); }
+    try {
+      const todo = lay2.filter((l) => !l.placed); if (todo.length) { const fits: Record<string, { x: number; y: number }> = {}; for (const pg of new Set(todo.map((l) => l.pg))) { const r = roots[Math.min(pg, roots.length - 1)]; if (r) Object.assign(fits, autoFit(lay2, r, mmPx, pg)); } lay2 = lay2.map((l) => (fits[l.id] && !l.placed ? { ...l, ...fits[l.id], placed: true } : l)); }
+      return await fn(H, !off.has("numbers"), roots, tops, lay2);
+    } finally { wrap.remove(); }
   }
-  const makePdf = useCallback((off: Set<string>) => withOff(off, (h, n, roots, tops) => writePdf(roots, { header: h, numbers: n, title, layers: layers.filter((l) => !off.has(l.kind)), tops })), [hdr, title, layers, pgPx]); // eslint-disable-line react-hooks/exhaustive-deps
-  const makeWord = useCallback((off: Set<string>) => withOff(off, async (h, n, roots, tops) => (await import("../../../lib/writedocx")).writeDocx(roots, { header: h, numbers: n, title, layers: layers.filter((l) => !off.has(l.kind)), tops })), [hdr, title, layers, pgPx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const makePdf = useCallback((off: Set<string>) => withOff(off, (h, n, roots, tops, lay) => writePdf(roots, { header: h, numbers: n, title, layers: lay, tops })), [header, title, layers, pgPx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const makeWord = useCallback((off: Set<string>) => withOff(off, async (h, n, roots, tops, lay) => (await import("../../../lib/writedocx")).writeDocx(roots, { header: h, numbers: n, title, layers: lay, tops })), [header, title, layers, pgPx]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Restructure: the person's rough words, set out properly by the helper (never adds facts) ----
   function textOfPage(): string {
@@ -291,11 +296,15 @@ export default function Write() {
   // ---- templates ----
   const fill = (t: Tpl, v: Record<string, string>) => t.build({ ...Object.fromEntries(t.fields.map((f) => [f.k, ""])), ...v });
   function flowLayout() { if (!flow) return; insertHtml(fill(flow.tpl, {})); setFlow(null); }
+  async function flowWrite(part: string, rough: string, doc: string): Promise<string> {
+    const r = await restructure(rough, "other", `This is one part, "${part}", of a ${doc}. Write only this part, in clear polite English, in the first person where it fits. Use only the facts given. Do not add dates, names or facts that are not given. Do not add a greeting or a sign-off.`);
+    return r.text.trim();
+  }
   async function flowFinish(v: Record<string, string>, how: "build" | "ai") {
     if (!flow) return; const t = flow.tpl;
-    if (how === "build") { insertHtml(fill(t, v)); setFlow(null); setPrev(true); return; }
+    if (how === "build") { insertHtml(fill(t, v)); setFlow(null); void openPreview(); return; }
     setBusy("Writing your document… this can take a few seconds"); setErr("");
-    try { const res = await restructure(answersText(t, v), "other", `Document: ${t.label}. Use only these details, in this order. Where a detail says (not given), leave a [bracket] placeholder.`); insertHtml(markToHtml(res.text)); setFlow(null); setPrev(true); }
+    try { const res = await restructure(answersText(t, v), "other", `Document: ${t.label}. Use only these details, in this order. Where a detail says (not given), leave a [bracket] placeholder.`); insertHtml(markToHtml(res.text)); setFlow(null); void openPreview(); }
     catch (e) { setErr((e as Error).message || "The helper could not write it just now"); insertHtml(fill(t, v)); setFlow(null); setLive("The helper was not available, so I put your details in under their headings instead. You can edit them, or try Restructure later."); }
     finally { setBusy(""); }
   }
@@ -322,14 +331,14 @@ export default function Write() {
   const onCtx = (e: React.MouseEvent) => { if (openMenuAt(e.clientX, e.clientY, e.target as HTMLElement)) e.preventDefault(); };
 
   function startDrag(e: React.PointerEvent, mv: HTMLElement) {
-    e.preventDefault(); const pr = body.current!.getBoundingClientRect(); const sx = e.clientX, sy = e.clientY, ox = mv.offsetLeft, oy = mv.offsetTop; const el = e.target as HTMLElement; try { el.setPointerCapture?.(e.pointerId); } catch { /* fine */ }
-    const move = (m: PointerEvent) => { mv.style.left = Math.max(0, Math.min(pr.width - 40, ox + m.clientX - sx)) + "px"; mv.style.top = Math.max(0, oy + m.clientY - sy) + "px"; };
+    e.preventDefault(); const S = scRef.current; const pr = body.current!.getBoundingClientRect(); const sx = e.clientX, sy = e.clientY, ox = mv.offsetLeft, oy = mv.offsetTop; const el = e.target as HTMLElement; try { el.setPointerCapture?.(e.pointerId); } catch { /* fine */ }
+    const move = (m: PointerEvent) => { mv.style.left = Math.max(0, Math.min(pr.width / S - 40, ox + (m.clientX - sx) / S)) + "px"; mv.style.top = Math.max(0, oy + (m.clientY - sy) / S) + "px"; };
     const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); saveNow(); }; window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
   }
   function startResize(e: React.PointerEvent, mv: HTMLElement) {
-    e.preventDefault(); e.stopPropagation(); const sx = e.clientX, ow = mv.getBoundingClientRect().width; const el = e.target as HTMLElement; try { el.setPointerCapture?.(e.pointerId); } catch { /* fine */ }
-    const maxW = body.current!.getBoundingClientRect().width - mv.offsetLeft;
-    const move = (m: PointerEvent) => { mv.style.width = Math.max(60, Math.min(maxW, ow + m.clientX - sx)) + "px"; };
+    e.preventDefault(); e.stopPropagation(); const S = scRef.current; const sx = e.clientX, ow = mv.getBoundingClientRect().width / S; const el = e.target as HTMLElement; try { el.setPointerCapture?.(e.pointerId); } catch { /* fine */ }
+    const maxW = body.current!.getBoundingClientRect().width / S - mv.offsetLeft;
+    const move = (m: PointerEvent) => { mv.style.width = Math.max(60, Math.min(maxW, ow + (m.clientX - sx) / S)) + "px"; };
     const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); saveNow(); }; window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
   }
   function mvStrip(isImg: boolean) { // just a small handle to move it by; the edge of the box also moves it, the corner dot makes it bigger or smaller
@@ -338,7 +347,7 @@ export default function Write() {
   }
   function mvGrip() { const g = document.createElement("span"); g.className = "mvh mvg"; g.contentEditable = "false"; g.title = "Drag to make bigger or smaller"; return g; }
   function scaleMv(mv: HTMLElement, f: number) {
-    const w = mv.getBoundingClientRect().width; mv.style.width = Math.max(70, Math.round(w * f)) + "px";
+    const w = mv.getBoundingClientRect().width / scRef.current; mv.style.width = Math.max(70, Math.round(w * f)) + "px";
     if (!mv.querySelector("img")) { const inner = mv.querySelector(":scope > div:not(.mvh)") as HTMLElement | null; if (inner) [inner, ...Array.from(inner.querySelectorAll<HTMLElement>("*"))].forEach((e) => { const px = parseFloat(getComputedStyle(e).fontSize) || 16; e.style.fontSize = Math.max(6, Math.round(px * f * 10) / 10) + "px"; }); }
     saveNow();
   }
@@ -349,24 +358,44 @@ export default function Write() {
   };
   function makeMovable(el?: HTMLElement) {
     const b = body.current!; const br = b.getBoundingClientRect(); const id = uid(); const mv = document.createElement("div"); mv.className = "mv"; mv.dataset.id = id;
-    const place = (r: DOMRect) => { mv.style.left = Math.max(0, r.left - br.left) + "px"; mv.style.top = Math.max(0, r.top - br.top) + "px"; };
+    const S = scRef.current; const place = (r: DOMRect) => { mv.style.left = Math.max(0, (r.left - br.left) / S) + "px"; mv.style.top = Math.max(0, (r.top - br.top) / S) + "px"; };
     const ph = document.createElement("span"); ph.className = "ph"; ph.dataset.for = id; ph.contentEditable = "false";
-    if (el && el.tagName === "IMG") { const r = el.getBoundingClientRect(); place(r); mv.style.width = r.width + "px"; el.replaceWith(ph); const im = el as HTMLImageElement; im.style.width = "100%"; mv.appendChild(mvStrip(true)); mv.appendChild(im); mv.appendChild(mvGrip()); }
-    else { const s = window.getSelection(); if (!s || s.isCollapsed || !s.rangeCount) return; const rg = s.getRangeAt(0); const r = rg.getBoundingClientRect(); place(r); mv.style.width = Math.max(160, r.width + 24) + "px"; const frag = rg.extractContents(); mv.appendChild(mvStrip(false)); const inner = document.createElement("div"); inner.appendChild(frag); mv.appendChild(inner); mv.appendChild(mvGrip()); rg.insertNode(ph); s.removeAllRanges(); }
+    if (el && el.tagName === "IMG") { const r = el.getBoundingClientRect(); place(r); mv.style.width = r.width / S + "px"; el.replaceWith(ph); const im = el as HTMLImageElement; im.style.width = "100%"; mv.appendChild(mvStrip(true)); mv.appendChild(im); mv.appendChild(mvGrip()); }
+    else { const s = window.getSelection(); if (!s || s.isCollapsed || !s.rangeCount) return; const rg = s.getRangeAt(0); const r = rg.getBoundingClientRect(); place(r); mv.style.width = Math.max(160, r.width / S + 24) + "px"; const frag = rg.extractContents(); mv.appendChild(mvStrip(false)); const inner = document.createElement("div"); inner.appendChild(frag); mv.appendChild(inner); mv.appendChild(mvGrip()); rg.insertNode(ph); s.removeAllRanges(); }
     b.appendChild(mv); setMenu(null); saveNow();
   }
   function keepInText(mv: HTMLElement) {
     const ph = body.current!.querySelector(`.ph[data-for="${mv.dataset.id}"]`); const img = mv.querySelector("img"); const frag = document.createDocumentFragment();
-    if (img) { (img as HTMLElement).style.width = Math.round(mv.getBoundingClientRect().width) + "px"; frag.appendChild(img); } else { mv.querySelectorAll(".mvh").forEach((x) => x.remove()); mv.firstElementChild?.childNodes.forEach((n) => frag.appendChild(n.cloneNode(true))); }
+    if (img) { (img as HTMLElement).style.width = Math.round(mv.getBoundingClientRect().width / scRef.current) + "px"; frag.appendChild(img); } else { mv.querySelectorAll(".mvh").forEach((x) => x.remove()); mv.firstElementChild?.childNodes.forEach((n) => frag.appendChild(n.cloneNode(true))); }
     if (ph) { ph.replaceWith(frag); } else { body.current!.appendChild(frag); } mv.remove(); setMenu(null); saveNow();
   }
   function imgAct(el: HTMLElement, a: "bigger" | "smaller" | "left" | "center" | "right" | "remove") {
-    const w = el.getBoundingClientRect().width;
+    const w = el.getBoundingClientRect().width / scRef.current;
     if (a === "bigger") el.style.width = Math.round(w * 1.2) + "px"; else if (a === "smaller") el.style.width = Math.max(30, Math.round(w / 1.2)) + "px";
     else if (a === "remove") { const mv = el.closest(".mv"); (mv || el).remove(); } else { let p = el.parentElement as HTMLElement; if (p === body.current) { const d = document.createElement("div"); el.replaceWith(d); d.appendChild(el); p = d; } p.style.textAlign = a; }
     setMenu(null); saveNow();
   }
 
+
+  // ---- preview: my saved things are offered there, placed for me; and I can rearrange on the page and come back ----
+  const returnPrev = useRef(false);
+  async function openPreview() {
+    saveNow(); const k = readKeepers();
+    try {
+      if (k.letterhead && !header) { const img = await loadImg(k.letterhead.src); setHeader({ src: k.letterhead.src, w: k.letterhead.w || img.naturalWidth, h: k.letterhead.h || img.naturalHeight, every: false, top: 40, name: `${SAVED} letterhead` }); setHdrOn(false); }
+      for (const kind of ["logo", "signature", "stamp"] as const) { const it = kept[kind] || k[kind]; if (it && !layers.some((l) => l.kind === kind)) { const l = await makeLayer(kind, it.src, `${SAVED} ${KEEP_NAME[kind]}`); setLayers((s) => (s.some((x) => x.kind === kind) ? s : [...s, l])); } }
+    } catch { /* the preview still opens */ }
+    setPrev(true);
+  }
+  async function arrange(off: Set<string>) {
+    try {
+      const lay = await withOff(off, async (_h, _n, _r, _t, l) => l);
+      setLayers((prev) => prev.map((x) => { const e = lay.find((y) => y.id === x.id); return e ? { ...x, ...e } : { ...x, on: false }; }));
+      setHdrOn(!off.has("letterhead") && !!header); const first = lay.find((l) => l.kind === "signature") || lay[0]; if (first && first.pg !== curRef.current) gotoPage(Math.min(first.pg, pagesRef.current.length - 1));
+    } catch { /* still open the page */ }
+    returnPrev.current = true; setPrev(false); setFocusOn(true);
+  }
+  function closeFocus() { setFocusOn(false); if (returnPrev.current) { returnPrev.current = false; void openPreview(); } }
   async function download_() {
     if (!body.current) return; setErr(""); setBusy("Making your PDF…");
     try { const b = await makePdf(new Set()); download(b, `${(title || "document").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "document"}.pdf`); }
@@ -379,21 +408,59 @@ export default function Write() {
   const tb = (label: string, onClick: () => void, extra?: string) => <button type="button" className="bt ghost sm" aria-label={extra || label} onMouseDown={(e) => e.preventDefault()} onClick={onClick} style={{ margin: 0 }}>{label}</button>;
   const mmPx = pgPx / 297;
 
+  function recalc() { const w = wrapRef.current?.clientWidth || PW; const k = Math.min(1, w / PW) * zmRef.current; scRef.current = k; setSc(k); }
+  // ---- a full page continues on the next one by itself ----
+  const latest = useRef({ hdr: null as null | Header, reserve: 0 }); latest.current = { hdr, reserve };
+  function splitTail(el: HTMLElement, capY: number): HTMLElement | null {
+    const tn: Text[] = []; const wk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n: Node | null; while ((n = wk.nextNode())) { if ((n as Text).length) tn.push(n as Text); }
+    if (!tn.length) return null; const r = document.createRange();
+    const fits = (t: Text, o: number) => { r.setStart(t, o - 1); r.setEnd(t, o); const rc = r.getBoundingClientRect(); return rc.height === 0 || rc.bottom <= capY + 0.5; };
+    let ti = -1; for (let i = 0; i < tn.length; i++) { if (fits(tn[i], 1)) ti = i; else break; } if (ti < 0) return null;
+    const t = tn[ti]; let lo = 1, hi = t.length; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (fits(t, mid)) lo = mid; else hi = mid - 1; }
+    let off = lo; if (off < t.length) { let w = off; while (w > 0 && !/\s/.test(t.data[w - 1])) w--; if (w > 0) off = w; }
+    if (off >= t.length && ti === tn.length - 1) return null;
+    const rg = document.createRange(); rg.setStart(t, off); rg.setEnd(el, el.childNodes.length); const frag = rg.extractContents(); const tail = el.cloneNode(false) as HTMLElement; tail.appendChild(frag);
+    return (tail.textContent || "").trim() || tail.querySelector("img") ? tail : null;
+  }
+  function paginate() {
+    const b = body.current; if (!b || stopTalk.current || b.offsetParent === null) return; const { hdr: h, reserve: rv } = latest.current; const S = scRef.current || 1;
+    const padB = (h?.every ? 28 : 20) * mmPx, padT = Math.max(20, h ? h.top : 0, rv) * mmPx; const cap = pgPx - padB - (pgPx - padT - padB) * 0.04; const bTop = b.getBoundingClientRect().top;
+    const kids = Array.from(b.childNodes).filter((x) => !(x.nodeType === 1 && (x as HTMLElement).classList.contains("mv"))) as ChildNode[];
+    const bottom = (x: ChildNode) => { if (x.nodeType === 1) { const e = x as HTMLElement; return e.offsetTop + e.offsetHeight; } const r = document.createRange(); r.selectNode(x); return (r.getBoundingClientRect().bottom - bTop) / S; };
+    const k = kids.findIndex((x) => bottom(x) > cap); if (k < 0) return;
+    const moved: ChildNode[] = []; const first = kids[k];
+    if (first.nodeType === 1 && (first as HTMLElement).offsetTop < cap - 12) { const tail = splitTail(first as HTMLElement, bTop + cap * S); if (tail) moved.push(tail); else if (k > 0) moved.push(first); } else if (k > 0) moved.push(first);
+    else return;
+    if (!moved.length && k === 0) return; moved.push(...kids.slice(k + 1));
+    const sel = window.getSelection(); const caretIn = !!(sel && sel.anchorNode && b.contains(sel.anchorNode) && (moved.some((m) => m.contains(sel.anchorNode)) || (sel.anchorNode === b && true)));
+    const html = moved.map((m) => (m.nodeType === 1 ? (m as HTMLElement).outerHTML : `<div>${esc(m.textContent || "")}</div>`)).join("");
+    moved.forEach((m) => { if (m.parentNode === b) m.remove(); }); if (!b.firstChild) b.innerHTML = BLANK;
+    docPages(); const at = curRef.current + 1; const arr = pagesRef.current; const nx = arr[at];
+    if (nx === undefined) arr.push(html); else if (!nx.replace(/<[^>]*>|&nbsp;|\s/g, "")) arr[at] = html; else arr[at] = html + nx;
+    setPages([...arr]); setLive(`Page ${at} was full, so the rest went on to page ${at + 1}.`);
+    if (caretIn) { gotoPage(at); setTimeout(() => { const bb = body.current; if (!bb) return; bb.focus(); const r2 = document.createRange(); r2.selectNodeContents(bb); r2.collapse(false); const s2 = window.getSelection(); s2?.removeAllRanges(); s2?.addRange(r2); }, 40); } else { snap(); save(); }
+  }
+  paginateRef.current = paginate; useEffect(() => { if (pagT.current) clearTimeout(pagT.current); pagT.current = setTimeout(() => paginateRef.current(), 500); }, [bodyH]);
+  function startFresh() {
+    docPages(); if (pagesRef.current.some((h) => h.replace(/<[^>]*>|&nbsp;|\s/g, ""))) { try { localStorage.setItem("officials_write_prev", JSON.stringify({ pages: pagesRef.current, t: Date.now() })); } catch { /* too big */ } }
+    snap(); pagesRef.current = [BLANK]; curRef.current = 0; setCur(0); setPages([BLANK]); if (body.current) body.current.innerHTML = BLANK; setBubble(null); setMenu(null); setLayers((l) => l.map((x) => ({ ...x, on: false }))); setHdrOn(false); snap(); saveNow();
+  }
+
   return (
     <main className="wrap" style={{ maxWidth: 900, paddingBottom: "6rem" }}>
-      {view === "choose" && <DocLibrary hasDraft={hasDraft} onBack={stats.words > 0 ? () => setView("edit") : undefined} onBlank={() => setView("edit")} onContinue={() => setView("edit")} onPick={(tpl, ai) => { setWho("none"); setView("edit"); setFlow({ tpl, ai }); }} />}
+      {view === "choose" && <DocLibrary hasDraft={hasDraft} onBack={stats.words > 0 ? () => setView("edit") : undefined} onBlank={() => { startFresh(); setView("edit"); }} onContinue={() => setView("edit")} onPick={(tpl, ai) => { startFresh(); setWho("none"); setView("edit"); setFlow({ tpl, ai }); }} />}
       <div style={{ display: view === "edit" ? undefined : "none" }}>
       {focusOn && <div className="wfx" role="toolbar" aria-label="Focus controls">
         {canTalk && <button type="button" className={talk ? "bt sm" : "bt ghost sm"} onMouseDown={(e) => e.preventDefault()} onClick={speak} style={{ margin: 0 }}>{talk ? "■ Stop" : "🎤"}</button>}
-        <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => setFocusOn(false)} style={{ margin: 0 }}>✕ Show everything</button></div>}
+        <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={closeFocus} style={{ margin: 0 }}>{returnPrev.current ? "✓ Done, back to preview" : "✕ Show everything"}</button></div>}
       <style>{`.wfx{position:fixed;right:.6rem;bottom:.8rem;z-index:60;display:flex;gap:.4rem;background:rgba(255,255,255,.95);padding:.35rem;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.25)}
 body.wfocus .hdr,body.wfocus .bnav{display:none !important}
 body.wfocus main.wrap{padding-top:.3rem !important;max-width:none !important}
-body.wfocus main.wrap>div>*:not(.paper):not(style):not(.wfx){display:none !important}
-body.wfocus .paper{margin:0 auto;max-width:100%}
+body.wfocus main.wrap>div>*:not(.pwrap):not(style):not(.wfx){display:none !important}
+body.wfocus .pwrap{margin:0}
 `}</style>
-      <style>{`.paper{position:relative;background-color:#fff !important;color:#1b2b26 !important;border:1px solid #d6dfdb;box-shadow:0 2px 12px rgba(0,0,0,.08);margin:.6rem auto;max-width:794px}
-.paper .body{box-sizing:border-box;outline:0;color:#1b2b26 !important;min-height:var(--pg);font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.4;color:#1b2b26;position:relative;word-wrap:break-word}
+      <style>{`.paper{position:relative;background-color:#fff !important;color:#1b2b26 !important;border:1px solid #d6dfdb;box-shadow:0 2px 12px rgba(0,0,0,.08);margin:0;box-sizing:border-box}.zrow{display:flex;gap:.35rem;align-items:center;flex-wrap:wrap;margin:.4rem 0}.pwrap{margin:.2rem 0}
+.paper .body{box-sizing:border-box;width:100%;outline:0;color:#1b2b26 !important;min-height:var(--pg);font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.4;color:#1b2b26;position:relative;word-wrap:break-word}
 .paper .body img{max-width:100%;cursor:pointer}.paper .body img:active{outline:2px solid var(--seal)}
 .mv{position:absolute;border:1.5px dashed var(--seal);background:rgba(255,255,255,.92);padding:.55rem;min-width:60px;overflow:visible;z-index:3;cursor:move}.mv>div:not(.mvh){cursor:text}
 .mv .mvh{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center;font-size:.8rem;color:#0b4a3a;user-select:none;margin-bottom:.25rem;font-family:Arial,sans-serif;line-height:1}.mvh .mvd{cursor:grab;touch-action:none;padding:.5rem .55rem;border:1px dashed #0f6b56;border-radius:8px;background:#e6f3ee}.mvh.mvg{position:absolute;right:-10px;bottom:-10px;width:22px;height:22px;margin:0;padding:0;border-radius:50%;background:var(--seal,#0f6b56);border:2px solid #fff;touch-action:none;cursor:nwse-resize;display:block}.mvh button{min-width:36px;min-height:36px;border:1px solid #0f6b56;background:#fff;color:#0b4a3a;border-radius:8px;font-size:.85rem;padding:0 .45rem}.mvh button[data-act=del]{border-color:#b3261e;color:#b3261e}.wbubble{position:fixed;z-index:95;display:flex;gap:.3rem;background:#fff;border:1px solid #d6dfdb;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:.3rem}.wbubble button{min-height:40px;padding:0 .7rem;border:1px solid #0f6b56;background:#fff;color:#0b4a3a;border-radius:8px;font-size:.9rem}.wbubble button.del{border-color:#b3261e;color:#b3261e}
@@ -420,7 +487,7 @@ body.wfocus .paper{margin:0 auto;max-width:100%}
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setView("choose"); }} style={{ margin: 0 }}>▤ Templates</button>
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={openRestructure} style={{ margin: 0 }}>✨ Restructure</button>
         <button type="button" className="bt ghost sm" aria-label="Focus on the page" onMouseDown={(e) => e.preventDefault()} onClick={() => setFocusOn(true)} style={{ margin: "0 0 0 auto" }}>⛶ Focus</button>
-        <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); setPrev(true); }} style={{ margin: 0 }}>👁 Preview</button>
+        <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); void openPreview(); }} style={{ margin: 0 }}>👁 Preview</button>
       </div>
       <div className="wtray" style={{ maxHeight: tools ? "32vh" : 0, opacity: tools ? 1 : 0 }}><div className="wtool" role="toolbar" aria-label="Formatting">
         
@@ -448,8 +515,9 @@ body.wfocus .paper{margin:0 auto;max-width:100%}
       {busy && <p role="status" className="muted">{busy}</p>}
       {err && <p className="err" role="alert">{err}</p>}
 
-      <div className="paper" ref={paper} onPointerDown={swDown} onPointerUp={swUp} data-letterhead={hdr ? "yes" : "no"} style={{ position: "relative", ["--pg" as any]: pgPx + "px", ...(hdr ? { backgroundImage: `url(${hdr.src})`, backgroundSize: "100% var(--pg)", backgroundRepeat: hdr.every ? "repeat-y" : "no-repeat" } : {}) }}>
-        {Array.from({ length: Math.max(1, Math.ceil((bodyH - 3) / pgPx)) - 0 }, (_, i) => i + 2).filter((n) => (n - 1) * pgPx < bodyH - 3).map((n) => <span key={n} className="pgl" style={{ top: pgPx * (n - 1) }}>page {n} starts</span>)}
+      <div className="zrow" aria-label="Zoom the page"><button type="button" className="bt ghost sm" aria-label="Zoom out" onClick={() => { zmRef.current = Math.max(1, zmRef.current / 1.25); setZm(zmRef.current); recalc(); }}>−</button><span aria-live="polite" style={{ minWidth: 48, textAlign: "center" }}>{Math.round(sc * 100)}%</span><button type="button" className="bt ghost sm" aria-label="Zoom in" onClick={() => { zmRef.current = Math.min(3, zmRef.current * 1.25); setZm(zmRef.current); recalc(); }}>＋</button><button type="button" className="bt ghost sm" onClick={() => { zmRef.current = 1; setZm(1); recalc(); }}>Fit the page</button><span className="muted" style={{ fontSize: ".8rem" }}>The page is shown as it prints. Zoom in to type comfortably.</span></div>
+      <div ref={wrapRef} className="pwrap" style={{ width: "100%", overflowX: zm > 1 ? "auto" : "hidden" }}><div style={{ width: PW * sc, height: paperH * sc }}>
+      <div className="paper" ref={paper} onPointerDown={swDown} onPointerUp={swUp} data-letterhead={hdr ? "yes" : "no"} style={{ position: "relative", width: PW, transform: `scale(${sc})`, transformOrigin: "0 0", ["--pg" as any]: pgPx + "px", ...(hdr && (hdr.every || cur === 0) ? { backgroundImage: `url(${hdr.src})`, backgroundSize: "100% var(--pg)", backgroundRepeat: hdr.every ? "repeat-y" : "no-repeat" } : {}) }}>
         {layers.filter((l) => l.on && (l.all || l.pg === cur)).map((l) => <div key={l.id} className={"lay" + (selLay === l.id ? " sel" : "")} data-layer={l.id} data-kind={l.kind} data-z={l.z} style={{ left: l.x * mmPx, top: l.y * mmPx, width: l.w * mmPx, zIndex: l.z === "back" ? 0 : 3, pointerEvents: l.z === "front" || selLay === l.id ? "auto" : "none" }}
           onPointerDown={(e) => layDown(e, l, "move")} onPointerMove={layMove} onPointerUp={layUp} onPointerCancel={layUp} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setLayMenu({ x: e.clientX, y: e.clientY, id: l.id, t: Date.now() }); }}>
           <img src={l.src} alt={KIND_NAME[l.kind]} draggable={false} style={{ width: "100%", display: "block", pointerEvents: "none" }} />
@@ -458,8 +526,8 @@ body.wfocus .paper{margin:0 auto;max-width:100%}
         <div ref={body} className="body" contentEditable suppressContentEditableWarning spellCheck
           style={{ position: "relative", zIndex: 1, padding: `${Math.max(20, hdr ? hdr.top : 0, reserve) * mmPx}px 9.52% ${(hdr?.every ? 28 : 20) * mmPx}px` }}
           onInput={save} onClick={onBodyClick} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) { e.preventDefault(); goHist(e.key.toLowerCase() === "y" || e.shiftKey ? 1 : -1); } }} onPointerDown={onDown} onPointerUp={cancelPress} onPointerMove={() => { /* a small wobble is fine */ }} onPointerCancel={cancelPress} onContextMenu={onCtx} />
-      </div>
-      <p className="muted" style={{ marginTop: ".2rem" }}>{stats.words} words on this page · page {cur + 1} of {pages.length}{Math.ceil((bodyH - 3) / pgPx) > 1 ? " (this page is longer than one sheet, so it runs onto the next sheet when you download)" : ""}{stats.saved ? ` · saved on this phone at ${stats.saved}` : ""}. Gold marks at the edge show about where a page starts; long text moves to the next page by itself when you download.</p>
+      </div></div></div>
+      <p className="muted" style={{ marginTop: ".2rem" }}>{stats.words} words on this page · page {cur + 1} of {pages.length}{stats.saved ? ` · saved on this phone at ${stats.saved}` : ""}. When a page is full, the rest goes onto the next page by itself.</p>
 
       <section className="card" style={{ marginTop: ".6rem" }}>
         <label>File name<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} /></label>
@@ -499,7 +567,7 @@ body.wfocus .paper{margin:0 auto;max-width:100%}
             </div>}
           </div>)}
         </div>}
-        <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap", marginTop: ".4rem" }}><button type="button" className="bt" onClick={() => { saveNow(); setPrev(true); }} disabled={!!busy}>Preview and download</button><button type="button" className="bt ghost" onClick={download_} disabled={!!busy}>Download PDF</button></div>
+        <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap", marginTop: ".4rem" }}><button type="button" className="bt" onClick={() => { saveNow(); void openPreview(); }} disabled={!!busy}>Preview and download</button><button type="button" className="bt ghost" onClick={download_} disabled={!!busy}>Download PDF</button></div>
         <p className="muted" style={{ margin: ".4rem 0 0" }}>In the preview you can zoom, choose what goes in (letterhead, signature, stamp…) and save as PDF, Word, picture or print.</p>
       </section>
 
@@ -519,8 +587,8 @@ body.wfocus .paper{margin:0 auto;max-width:100%}
           <button type="button" role="menuitem" onClick={() => imgAct(menu.el!, "remove")}>Remove</button></>}
         {(menu.kind === "mv" || menu.kind === "mvimg") && menu.el && <>
           <button type="button" role="menuitem" onClick={() => keepInText(menu.el!)}>Keep in the text</button>
-          {menu.kind === "mvimg" && <><button type="button" role="menuitem" onClick={() => { const i = menu.el!.querySelector("img") as HTMLElement; menu.el!.style.width = Math.round(menu.el!.getBoundingClientRect().width * 1.2) + "px"; void i; setMenu(null); saveNow(); }}>Bigger</button>
-            <button type="button" role="menuitem" onClick={() => { menu.el!.style.width = Math.max(30, Math.round(menu.el!.getBoundingClientRect().width / 1.2)) + "px"; setMenu(null); saveNow(); }}>Smaller</button></>}
+          {menu.kind === "mvimg" && <><button type="button" role="menuitem" onClick={() => { const i = menu.el!.querySelector("img") as HTMLElement; menu.el!.style.width = Math.round(menu.el!.getBoundingClientRect().width / scRef.current * 1.2) + "px"; void i; setMenu(null); saveNow(); }}>Bigger</button>
+            <button type="button" role="menuitem" onClick={() => { menu.el!.style.width = Math.max(30, Math.round(menu.el!.getBoundingClientRect().width / scRef.current / 1.2)) + "px"; setMenu(null); saveNow(); }}>Smaller</button></>}
           <button type="button" role="menuitem" onClick={() => deleteMv(menu.el!)}>Delete</button></>}
         <button type="button" role="menuitem" onClick={() => setMenu(null)}>Close</button>
       </div>}
@@ -599,7 +667,7 @@ body.wfocus .paper{margin:0 auto;max-width:100%}
         </div>
       </div>}
 
-      {flow && <TemplateFlow tpl={flow.tpl} lang={lang} aiFinish={flow.ai} onLayout={flowLayout} onFinish={flowFinish} onClose={() => setFlow(null)} />}
+      {flow && <TemplateFlow tpl={flow.tpl} lang={lang} aiFinish={flow.ai} onLayout={flowLayout} onFinish={flowFinish} onWrite={flowWrite} onClose={() => setFlow(null)} />}
 
       {layMenu && (() => { const l = layers.find((x) => x.id === layMenu.id); if (!l) return null; const close = () => setLayMenu(null); const act = (fn: () => void) => () => { fn(); close(); };
         return <><div className="lay-bd" onClick={() => { if (Date.now() - layMenu.t > 450) close(); }} onContextMenu={(e) => { e.preventDefault(); close(); }} />
@@ -610,7 +678,7 @@ body.wfocus .paper{margin:0 auto;max-width:100%}
             {l.kind !== "logo" && <button type="button" role="menuitem" onClick={act(fitAuto)}>Fit automatically</button>}
             <button type="button" role="menuitem" onClick={act(() => tick(l.id, false))}>Take it off the page</button>
           </div></>; })()}
-      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onRestructure={() => { setPrev(false); setTimeout(openRestructure, 50); }} onClose={() => setPrev(false)} />}
+      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onRestructure={() => { setPrev(false); setTimeout(openRestructure, 50); }} onArrange={(o) => void arrange(o)} onClose={() => setPrev(false)} />}
 
       {who === "ask" && view === "edit" && <div className="sheet" role="dialog" aria-modal="true" aria-label="Who is this for">
         <div className="sheet-in">

@@ -36,7 +36,7 @@ with sync_playwright() as p:
     pg.get_by_role("button",name="Preview",exact=False).first.click(); pg.wait_for_selector("img[alt='Page 1']",timeout=60000)
     dlg=pg.get_by_role("dialog",name="Preview"); ck("preview shows page 1 as a picture", True)
     ck("tick boxes for stamp and page numbers", dlg.get_by_label("Stamp").count()==1 and dlg.get_by_label("Page numbers").count()==1)
-    z0=pg.locator("[aria-live=polite]").filter(has_text="%").first.inner_text(); dlg.get_by_role("button",name="Zoom in").click(); z1=pg.locator("[aria-live=polite]").filter(has_text="%").first.inner_text(); ck(f"zoom in changes size ({z0}->{z1})", z0!=z1)
+    z0=dlg.locator("[aria-live=polite]").filter(has_text="%").first.inner_text(); dlg.get_by_role("button",name="Zoom in").click(); z1=dlg.locator("[aria-live=polite]").filter(has_text="%").first.inner_text(); ck(f"zoom in changes size ({z0}->{z1})", z0!=z1)
     dlg.get_by_role("button",name="Whole page").click(); dlg.get_by_role("button",name="Real size").click(); dlg.get_by_role("button",name="Fit width").click()
     # PDF with stamp, then without
     with pg.expect_download(timeout=60000) as d: dlg.get_by_role("button",name="Download PDF").click()
@@ -58,7 +58,7 @@ with sync_playwright() as p:
     ck("picture can be PNG", d.value.suggested_filename.endswith(".png"))
     dlg.get_by_role("button",name="Print").click(); pg.wait_for_timeout(1200); ck("print starts", pg.get_by_text("Choose your printer").count()==1 or pg.get_by_role("alert").filter(has_text="printer").count()==1)
     ck("no Excel button on a typed document", dlg.get_by_role("button",name="Download Excel").count()==0)
-    pg.screenshot(path="/tmp/out1.png"); dlg.get_by_role("button",name="Close",exact=True).click()
+    pg.screenshot(path="/tmp/out1.png"); dlg.get_by_role("button",name="Close preview").click()
     # --- templates: type answers
     pg.get_by_role("button",name="Templates").click(); pg.get_by_role("button",name=re.compile(r"^▤ Formal letter")).click()
     pg.get_by_role("button",name="Ask me, one part at a time").click()
@@ -70,7 +70,7 @@ with sync_playwright() as p:
     pg.get_by_label("What do you want to say?").fill("Please send a quote.\nThank you."); pg.get_by_role("button",name="Next →").click()
     pg.get_by_label("Your name").fill("Ada Obi"); pg.get_by_role("button",name="Finish and preview").click()
     pg.wait_for_selector("img[alt='Page 1']",timeout=60000)
-    pg.get_by_role("dialog",name="Preview").get_by_role("button",name="Close",exact=True).click(); t=body.inner_text()
+    pg.get_by_role("dialog",name="Preview").get_by_role("button",name="Close preview").click(); t=body.inner_text()
     ck("template filled from the answers", "12 Aso Road" in t and "REQUEST FOR SUPPLY" in t and "Please send a quote." in t and "Ada Obi" in t and "[" not in t.split("Dear Sir, this")[0])
     # --- templates: speak, 'next section' moves on by itself
     pg.add_init_script(FAKE)

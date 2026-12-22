@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { renderPdf } from "../lib/pdfpreview";
 import { download, makeZip } from "../lib/scan";
 
-export type OutItem = { key: string; label: string };
+export type OutItem = { key: string; label: string; off?: boolean };
 type Props = {
   name: string;                                   // file name without extension
   items?: OutItem[];                              // things that can be left out (letterhead, signature, stamp…)
@@ -11,15 +11,16 @@ type Props = {
   word?: (off: Set<string>) => Promise<Blob>;
   excel?: () => Promise<Blob>;
   onClose: () => void;
+  onArrange?: (off: Set<string>) => void;         // closes the preview so things can be moved on the page itself, then comes back
   onRestructure?: () => void;                     // sends the words to the helper to be set out properly (typing page only)
   defaultMode?: "scroll" | "swipe";               // swipe = one page at a time, slide sideways; scroll = rolled out like a PDF
 };
 const slug = (s: string) => (s || "document").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "document";
 const toBlob = (c: HTMLCanvasElement, type: string, q = 0.92) => new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not save the picture"))), type, q));
 
-export default function OutputSheet({ name, items = [], make, word, excel, onClose, onRestructure, defaultMode = "scroll" }: Props) {
+export default function OutputSheet({ name, items = [], make, word, excel, onClose, onRestructure, onArrange, defaultMode = "scroll" }: Props) {
   const [mode, setMode] = useState<"scroll" | "swipe">(defaultMode); const [idx, setIdx] = useState(0); const sw = useRef<HTMLDivElement>(null);
-  const [off, setOff] = useState<Set<string>>(new Set()); const [pages, setPages] = useState<HTMLCanvasElement[]>([]); const [srcs, setSrcs] = useState<string[]>([]);
+  const [off, setOff] = useState<Set<string>>(() => new Set(items.filter((i) => i.off).map((i) => i.key))); const [pages, setPages] = useState<HTMLCanvasElement[]>([]); const [srcs, setSrcs] = useState<string[]>([]);
   const [busy, setBusy] = useState("Making your preview…"); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   const [z, setZ] = useState(1); const box = useRef<HTMLDivElement>(null); const [fmt, setFmt] = useState<"jpg" | "png">("jpg"); const seq = useRef(0);
 
@@ -31,6 +32,14 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
   }, [make]);
   useEffect(() => { const t = setTimeout(() => run(off), 120); return () => clearTimeout(t); }, [off, run]);
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
+  // the phone's own Back button closes the preview and returns to the document, not to the list of templates
+  const pushed = useRef(false);
+  useEffect(() => {
+    try { history.pushState({ officialsPreview: 1 }, ""); pushed.current = true; } catch { /* fine */ }
+    const pop = () => { pushed.current = false; onCloseRef.current(); }; window.addEventListener("popstate", pop);
+    return () => { window.removeEventListener("popstate", pop); if (pushed.current) { pushed.current = false; try { history.back(); } catch { /* fine */ } } };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const onCloseRef = useRef(onClose); onCloseRef.current = onClose;
 
   const goTo = (i: number) => { setIdx(i); if (mode === "swipe") { const el = sw.current; if (el) el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" }); } else box.current?.querySelector(`[data-pg="${i}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const toggle = (k: string) => setOff((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
@@ -64,16 +73,15 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
   const G = (label: string, onClick: () => void, aria?: string) => <button type="button" className="bt ghost sm" aria-label={aria || label} onClick={onClick} style={{ margin: 0, minHeight: 40 }}>{label}</button>;
 
   return (
-    <div className="osheet" role="dialog" aria-modal="true" aria-label="Preview" style={{ position: "fixed", inset: 0, zIndex: 120, background: "#1c2420", display: "flex", flexDirection: "column", color: "#e7efec" }}>
+    <div className="osheet" role="dialog" aria-modal="true" aria-label="Preview" style={{ position: "fixed", inset: 0, zIndex: 120, background: "#1c2420", display: "flex", flexDirection: "column", color: "#e7efec", overflow: "hidden", width: "100%", maxWidth: "100vw", boxSizing: "border-box" }}>
       <style>{`.osheet .bt.ghost{color:#e7efec !important;border-color:#5b6f67 !important;background:transparent !important}.osheet .bt.ghost:disabled{opacity:.5}.osheet label{color:#e7efec !important;text-transform:none !important;letter-spacing:0 !important}.osheet select{background:#fff;color:#10231e}`}</style>
       <div style={{ display: "flex", alignItems: "center", gap: ".4rem", padding: ".5rem .6rem", borderBottom: "1px solid #33423c", flexWrap: "wrap", maxWidth: "100vw", boxSizing: "border-box" }}>
-        <b style={{ flex: 1, minWidth: 90 }}>Preview</b>
+        <button type="button" className="bt sm" onClick={onClose} style={{ margin: 0, minHeight: 40, flex: "1 1 100%" }}>← Close preview, back to my document</button>
         <span style={{ display: "flex", gap: ".25rem", alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>{G("−", () => zoom(1 / 1.25), "Zoom out")}<span aria-live="polite" style={{ minWidth: 44, textAlign: "center", fontSize: ".85rem" }}>{Math.round(z * 100)}%</span>{G("+", () => zoom(1.25), "Zoom in")}{G("Fit width", () => setZ(1))}{G("Whole page", fitPage)}{G("Real size", actual)}</span>
-        <button type="button" className="bt ghost sm" onClick={onClose} style={{ margin: 0, minHeight: 40 }}>Close</button>
-        <span style={{ display: "flex", gap: ".25rem", width: "100%", flexWrap: "wrap" }}>{onRestructure && <button type="button" className="bt ghost sm" onClick={onRestructure} style={{ margin: 0, minHeight: 38 }}>✨ Restructure</button>}<button type="button" className={mode === "swipe" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "swipe"} onClick={() => setMode("swipe")} style={{ margin: 0, minHeight: 38 }}>Swipe pages</button><button type="button" className={mode === "scroll" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "scroll"} onClick={() => setMode("scroll")} style={{ margin: 0, minHeight: 38 }}>Scroll like a PDF</button></span>
+        <span style={{ display: "flex", gap: ".25rem", width: "100%", flexWrap: "wrap" }}>{onArrange && <button type="button" className="bt ghost sm" onClick={() => onArrange(off)} style={{ margin: 0, minHeight: 38 }}>✥ Rearrange on the page</button>}{onRestructure && <button type="button" className="bt ghost sm" onClick={onRestructure} style={{ margin: 0, minHeight: 38 }}>✨ Restructure</button>}<button type="button" className={mode === "swipe" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "swipe"} onClick={() => setMode("swipe")} style={{ margin: 0, minHeight: 38 }}>Swipe pages</button><button type="button" className={mode === "scroll" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "scroll"} onClick={() => setMode("scroll")} style={{ margin: 0, minHeight: 38 }}>Scroll like a PDF</button></span>
       </div>
       {items.length > 0 && <div style={{ padding: ".4rem .6rem", borderBottom: "1px solid #33423c", display: "flex", gap: ".4rem 1rem", flexWrap: "wrap", alignItems: "center" }}>
-        <span style={{ fontSize: ".85rem", opacity: .8 }}>Put in this document:</span>
+        <span style={{ fontSize: ".85rem", opacity: .8 }}>Tick what you want on it. I place it for you:</span>
         {items.map((it) => <label key={it.key} style={{ display: "flex", gap: ".35rem", alignItems: "center", margin: 0, fontSize: ".95rem", minHeight: 36 }}><input type="checkbox" style={{ width: 20, height: 20 }} checked={!off.has(it.key)} onChange={() => toggle(it.key)} />{it.label}</label>)}
       </div>}
       <div ref={box} aria-label="Pages" style={{ flex: 1, overflow: mode === "swipe" ? "hidden" : "auto", padding: mode === "swipe" ? 0 : 12, background: "#2a3430", WebkitOverflowScrolling: "touch", minHeight: 0 }}>
