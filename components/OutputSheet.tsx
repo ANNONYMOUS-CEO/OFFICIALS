@@ -82,6 +82,22 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
     const files = []; for (let i = 0; i < pages.length; i++) files.push({ name: `${slug(name)}-page-${i + 1}.${ext}`, data: new Uint8Array(await (await toBlob(pages[i], mime)).arrayBuffer()) });
     download(makeZip(files), `${slug(name)}-pictures.zip`); setMsg(`${pages.length} pictures saved in one zip.`);
   });
+  const [shareOpen, setShareOpen] = useState(false);
+  /** Opens the phone's own share window (WhatsApp, email, Bluetooth, Drive...) with the file attached. */
+  const shareAs = (kind: "pdf" | "pic" | "word") => act("Getting it ready to share…", async () => {
+    let blob: Blob, fname: string;
+    if (kind === "pdf") { blob = await getPdf(); fname = `${slug(name)}.pdf`; }
+    else if (kind === "word" && word) { blob = await word(off); fname = `${slug(name)}.docx`; }
+    else { blob = await toBlob(pages[idx], "image/jpeg"); fname = `${slug(name)}-page-${idx + 1}.jpg`; }
+    const file = new File([blob], fname, { type: blob.type || "application/octet-stream" });
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    if (nav.share && nav.canShare && nav.canShare({ files: [file] })) {
+      try { await nav.share({ files: [file], title: name }); setMsg("Shared."); setShareOpen(false); }
+      catch (e) { if ((e as Error).name !== "AbortError") throw new Error("Could not open the share window. The file is saved instead."); }
+      return;
+    }
+    download(blob, fname); setMsg("This screen cannot open the share window, so the file was saved. Attach it in WhatsApp, email or Bluetooth from your files.");
+  });
   const print = () => act("Getting it ready to print…", async () => {
     const land = ratio < 1; const imgs = srcs.map((s) => `<img src="${s}">`).join("");
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${slug(name)}</title><style>@page{size:A4 ${land ? "landscape" : "portrait"};margin:0}html,body{margin:0;background:#fff}img{display:block;width:100%;page-break-after:always;break-after:page}img:last-child{page-break-after:auto;break-after:auto}</style></head><body>${imgs}</body></html>`;
@@ -137,6 +153,8 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
           <span style={{ display: "flex", gap: ".25rem", alignItems: "center" }}>{B("Download picture", dlPic)}<select aria-label="Picture type" value={fmt} onChange={(e) => setFmt(e.target.value as "jpg" | "png")} style={{ margin: 0, width: "auto", minHeight: 42 }}><option value="jpg">JPG</option><option value="png">PNG</option></select></span>
           {onCopy && B("📋 Copy this page as a picture", async () => { try { await onCopy(srcs[idx], idx); setMsg("Copied. Paste it from Insert, then My copied pictures, or in Studio."); } catch (e) { setErr((e as Error).message || "Could not copy"); } })}
           {B("Print", print)}
+          {B("↗ Share", () => setShareOpen((v) => !v), { "aria-expanded": shareOpen, "aria-label": "Share" })}
+          {shareOpen && <span role="group" aria-label="Share as" style={{ display: "flex", gap: ".3rem", flexWrap: "wrap", width: "100%", alignItems: "center" }}><span className="muted" style={{ fontSize: ".85rem" }}>Send by WhatsApp, email, Bluetooth and more as:</span>{B("PDF", () => shareAs("pdf"), { "aria-label": "Share as PDF" })}{B("Picture", () => shareAs("pic"), { "aria-label": "Share as a picture" })}{word && B("Word", () => shareAs("word"), { "aria-label": "Share as Word" })}</span>}
         </div></>}
       </div>
       {penOn && <PenPad page={srcs[idx]} onCancel={() => setPenOn(false)} onDone={(r) => { setPenOn(false); onPen?.(r, idx); }} />}
