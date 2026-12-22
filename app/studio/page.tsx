@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
+import StudioAssets from "../../components/StudioAssets";
 import { CARD_TEMPLATES, FLYER_TEMPLATES, THEMES, cardSheet, drawCard, drawFlyer, drawLogo, initials, type Info, type LogoOpts, type Theme } from "../../lib/studio";
 
 const blank: Info = { name: "Your name", subtitle: "", phone: "", email: "", website: "", address: "", url: "", logo: null, headline: "Our services", details: "" };
@@ -113,6 +114,7 @@ export default function Studio() {
     <>
       <h1>Studio</h1>
       {guest && <p className="safety" role="note"><b>You are trying Studio as a visitor.</b> Make cards, flyers and logos and download them free. <a href="/register?next=/studio">Create a free account</a> to fill them in from your profile and save your work.</p>}
+      {!guest && <StudioAssets />}
       <nav><a href="/studio/designs">Design editor (letters, invoices, ID cards)</a><a href="/profile">Profile</a><a href="/business">My business pages</a></nav>
       <label>Make it for
         <select value={source} onChange={(e) => pick(e.target.value)}>{sources.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select>
