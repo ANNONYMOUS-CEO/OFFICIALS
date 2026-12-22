@@ -22,7 +22,7 @@ with sync_playwright() as p:
     ck("visitor can type and download", pg.get_by_role("button", name="Download card (PNG)").count() == 1)
     pg.goto("http://localhost:3100/studio/designs"); pg.wait_for_selector(".tl", timeout=8000)
     ck("Documentation templates open for a visitor", pg.url.endswith("/studio/designs") and pg.locator(".tl").count() > 3)
-    pg.locator(".tl").first.click(); pg.wait_for_selector("canvas", timeout=15000)
+    pg.locator(".tl", has_text="Letterhead").first.click(); pg.wait_for_selector("canvas", timeout=15000)
     ck("editor opens for a visitor, not sent to login", "/studio/editor" in pg.url and pg.get_by_text("Visitor mode").count() == 1)
     pg.goto("http://localhost:3100/b/ada-shop"); pg.get_by_role("button", name="Message this business").click()
     pg.fill("input[autocomplete=name]", "Visitor Vee"); pg.fill("input[autocomplete=tel]", "08031234567"); pg.fill("textarea", "Price for 100 flyers?")
