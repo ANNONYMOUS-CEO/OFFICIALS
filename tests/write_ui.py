@@ -29,15 +29,15 @@ with sync_playwright() as p:
     pg.get_by_label("Font").select_option("Times New Roman")
     pg.keyboard.press("ArrowUp"); pg.get_by_role("button",name="Justify").click()
     # insert details of someone else
-    pg.get_by_role("button",name="Insert").click(); pg.wait_for_selector("text=Acme letterhead")
+    pg.get_by_role("button",name="Insert").click(); pg.get_by_role("button",name="Details").click()
     pg.get_by_label("Their name").fill("Mr Bello"); pg.get_by_label("Their phone").fill("0801 111 2222"); pg.get_by_role("button",name="Put these details in").click()
     ck("details of someone else typed in on request", "Mr Bello" in body.inner_text() and "0801 111 2222" in body.inner_text())
     # letterhead from studio
-    pg.get_by_role("button",name="Insert").click(); pg.get_by_role("button",name="Acme letterhead").click(); pg.wait_for_selector(".paper[data-letterhead=yes]",timeout=15000); ck("studio design used as letterhead", True)
+    pg.get_by_role("button",name="Insert").click(); pg.get_by_role("button",name="From Studio").click(); pg.get_by_role("button",name="Acme letterhead").click(); pg.get_by_role("button",name="Letterhead (the page top)").click(); pg.wait_for_selector(".paper[data-letterhead=yes]",timeout=15000); ck("studio design used as letterhead", True)
     # picture from phone
     pg.get_by_role("button",name="Insert").click()
-    with pg.expect_file_chooser() as fc: pg.get_by_role("button",name="A picture").click()
-    fc.value.set_files("/tmp/scan1.jpg"); pg.wait_for_selector(".paper .body img[data-kind=pic]",timeout=15000); ck("picture from phone inserted in the text", True)
+    with pg.expect_file_chooser() as fc: pg.get_by_role("button",name="From my phone").click()
+    fc.value.set_files("/tmp/scan1.jpg"); pg.get_by_role("button",name="Just use it as a picture").click(); pg.wait_for_selector(".paper .body img[data-kind=pic]",timeout=15000); ck("picture from phone inserted in the text", True)
     # long press on picture -> menu -> movable
     box=pg.locator(".paper .body img[data-kind=pic]").bounding_box(); pg.mouse.move(box["x"]+20,box["y"]+20); pg.mouse.down(); pg.wait_for_timeout(800); pg.mouse.up()
     pg.get_by_role("menuitem",name="Make movable").click(); ck("picture becomes movable on long press", pg.locator(".mv img").count()==1 and pg.locator(".paper .body > div:not(.mv) img, .paper .body > img").count()==0)

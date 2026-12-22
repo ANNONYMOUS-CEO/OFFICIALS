@@ -1,0 +1,48 @@
+/** Word (.docx) from the typed page, using the same reader as the PDF so both match. */
+import { AlignmentType, Document, Footer, Header as DHeader, HorizontalPositionRelativeFrom, ImageRun, Packer, PageNumber, Paragraph, TextRun, TextWrappingType, VerticalPositionRelativeFrom } from "docx";
+import { dataUrlBytes } from "./scan";
+import { readBlocks, type WriteOpts } from "./writepdf";
+
+const MM = 56.7; // twips per mm
+const px = (mm: number) => Math.max(8, Math.round((mm / 25.4) * 96));
+const FONT = { helvetica: "Arial", times: "Times New Roman", courier: "Courier New" } as const;
+const hex = (c: [number, number, number]) => c.map((n) => n.toString(16).padStart(2, "0")).join("");
+
+async function imgData(src: string): Promise<{ data: Uint8Array; type: "png" | "jpg" } | null> {
+  try {
+    const m = /^data:image\/(png|jpeg|jpg);base64,/i.exec(src);
+    if (m) return { data: dataUrlBytes(src), type: /png/i.test(m[1]) ? "png" : "jpg" };
+    const im = new Image(); im.crossOrigin = "anonymous"; await new Promise<void>((res, rej) => { im.onload = () => res(); im.onerror = () => rej(new Error("x")); im.src = src; });
+    const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d")!.drawImage(im, 0, 0);
+    return { data: dataUrlBytes(c.toDataURL("image/png")), type: "png" };
+  } catch { return null; }
+}
+
+export async function writeDocx(root: HTMLElement, o: WriteOpts): Promise<Blob> {
+  const pxPerMm = root.getBoundingClientRect().width / 210; const blocks = readBlocks(root, pxPerMm); const kids: Paragraph[] = [];
+  const AL = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED } as const;
+  const add = async (list: ReturnType<typeof readBlocks>) => {
+    for (const b of list) {
+      if (b.k === "img") { const d = await imgData(b.src); if (!d) continue; kids.push(new Paragraph({ alignment: (AL as any)[b.align] || AlignmentType.LEFT, children: [new ImageRun({ type: d.type, data: d.data, transformation: { width: px(b.wmm), height: px(b.hmm) } } as any)] })); continue; }
+      const runs: TextRun[] = []; if (b.mark) runs.push(new TextRun({ text: b.mark + "  ", font: "Arial" }));
+      for (const r of b.runs) { if (r.t === "\n") { runs.push(new TextRun({ break: 1 })); continue; } runs.push(new TextRun({ text: r.t, bold: r.b, italics: r.i, underline: r.u ? {} : undefined, size: Math.round(r.pt * 2), font: FONT[r.f], color: hex(r.color) })); }
+      kids.push(new Paragraph({ alignment: AL[b.align], children: runs, spacing: { line: Math.round(b.lh * 240), after: Math.round(b.after * MM) }, indent: b.mark ? { left: Math.round((b.indent + 8) * MM), hanging: Math.round(6 * MM) } : b.indent ? { left: Math.round(b.indent * MM) } : undefined }));
+    }
+  };
+  await add(blocks);
+  // movable boxes and pictures have no fixed place in Word: they follow the text, in the order they sit on the page
+  const movers = Array.from(root.querySelectorAll<HTMLElement>(".mv:not([data-off])")).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+  for (const m of movers) await add(m.querySelector("img") ? [{ k: "img", src: (m.querySelector("img") as HTMLImageElement).src, wmm: m.getBoundingClientRect().width / pxPerMm, hmm: (m.getBoundingClientRect().width / pxPerMm) * (((m.querySelector("img") as HTMLImageElement).naturalHeight || 1) / ((m.querySelector("img") as HTMLImageElement).naturalWidth || 1)), align: "left" } as any] : readBlocks(m, pxPerMm));
+  if (!kids.length) kids.push(new Paragraph({ children: [new TextRun("")] }));
+
+  let headers: any; let top = 20;
+  if (o.header) {
+    const d = await imgData(o.header.src);
+    if (d) { const mk = () => new DHeader({ children: [new Paragraph({ children: [new ImageRun({ type: d.type, data: d.data, transformation: { width: 794, height: 1123 }, floating: { horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: 0 }, verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, offset: 0 }, behindDocument: true, allowOverlap: true, wrap: { type: TextWrappingType.NONE } } } as any)] })] });
+      headers = o.header.every ? { default: mk() } : { first: mk(), default: new DHeader({ children: [new Paragraph("")] }) }; top = Math.max(20, o.header.top); }
+  }
+  const num = () => new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES], size: 18, color: "788480" })] })] });
+  const footers = o.numbers ? { default: num(), first: num() } : undefined;
+  const doc = new Document({ title: o.title, creator: "Officials", sections: [{ properties: { titlePage: !!o.header && !o.header.every, page: { size: { width: 11906, height: 16838 }, margin: { top: Math.round(top * MM), bottom: Math.round((o.header?.every ? 28 : 20) * MM), left: Math.round(20 * MM), right: Math.round(20 * MM), header: 0, footer: Math.round(8 * MM) } } }, headers, footers, children: kids }] });
+  return Packer.toBlob(doc);
+}

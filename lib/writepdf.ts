@@ -24,7 +24,7 @@ const BLOCKS = new Set(["DIV", "P", "H1", "H2", "H3", "LI", "BLOCKQUOTE", "UL", 
 export function readBlocks(root: HTMLElement, pxPerMm: number): Block[] {
   const blocks: Block[] = []; const flowW = 210 - 40;
   const push = (e: HTMLElement, mark?: string, indent = 0) => {
-    const imgs = e.querySelectorAll(":scope > img, :scope > span > img"); const runs: Run[] = []; runsOf(e, runs); e.childNodes.forEach(() => {});
+    const imgs = Array.from(e.querySelectorAll(":scope > img, :scope > span > img")).filter((q) => !q.closest("[data-off]")); const runs: Run[] = []; runsOf(e, runs); e.childNodes.forEach(() => {});
     const cs = getComputedStyle(e); const ta = cs.textAlign as string; const align = ta === "center" ? "center" : ta === "right" || ta === "end" ? "right" : ta === "justify" ? "justify" : "left";
     const hasText = runs.some((r) => r.t.trim() || r.t === "\n");
     if (hasText || mark) { const px = parseFloat(cs.fontSize) || 16; let lh = parseFloat(cs.lineHeight); lh = Number.isFinite(lh) ? lh / px : 1.35; blocks.push({ k: "p", align, runs, lh: Math.max(1.05, Math.min(3, lh)), mark, indent, after: e.tagName.startsWith("H") ? 3 : 1.8 }); }
@@ -36,7 +36,7 @@ export function readBlocks(root: HTMLElement, pxPerMm: number): Block[] {
     const flush = () => { if (loose) { const l = loose as HTMLElement; parent.appendChild(l); try { push(l); } finally { l.remove(); } loose = null; } };
     parent.childNodes.forEach((n) => {
       if (n.nodeType === 1) {
-        const e = n as HTMLElement; if (e.classList.contains("mv") || e.classList.contains("mvh") || e.classList.contains("ph")) return;
+        const e = n as HTMLElement; if (e.classList.contains("mv") || e.classList.contains("mvh") || e.classList.contains("ph") || e.dataset.off) return;
         if (e.tagName === "UL" || e.tagName === "OL") { flush(); walk(e, { n: 0, ordered: e.tagName === "OL" }, depth + 1); return; }
         if (e.tagName === "LI") { flush(); listMark && listMark.n++; push(e, listMark ? (listMark.ordered ? `${listMark.n}.` : "•") : "•", 6 * depth); return; }
         if (BLOCKS.has(e.tagName)) { flush(); if (e.querySelector(":scope > div, :scope > p, :scope > ul, :scope > ol")) walk(e, null, depth); else push(e); return; }
@@ -89,7 +89,7 @@ export async function writePdf(root: HTMLElement, o: WriteOpts): Promise<Blob> {
 
   // movable items: boxes and pictures sit where they were dropped (page = how far down the paper they are)
   const paper = root.getBoundingClientRect();
-  root.querySelectorAll<HTMLElement>(".mv").forEach((m) => {
+  root.querySelectorAll<HTMLElement>(".mv:not([data-off])").forEach((m) => {
     const r = m.getBoundingClientRect(); const xmm = (r.left - paper.left) / pxPerMm, ymm = (r.top - paper.top) / pxPerMm; const pg = Math.max(1, Math.floor(ymm / H) + 1); while (doc.getNumberOfPages() < pg) { doc.addPage(); }
     doc.setPage(pg); const py = ymm - (pg - 1) * H; const img = m.querySelector("img");
     if (img) { const w = r.width / pxPerMm; const h = w * ((img as HTMLImageElement).naturalHeight / ((img as HTMLImageElement).naturalWidth || 1)); doc.addImage((img as HTMLImageElement).src, /png/i.test((img as HTMLImageElement).src.slice(0, 20)) ? "PNG" : "JPEG", xmm, py, w, h, undefined, "FAST"); return; }

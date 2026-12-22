@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { loadMine } from "../../../lib/mydetails";
 import { download } from "../../../lib/scan";
+import OutputSheet from "../../../components/OutputSheet";
+import { tableXlsx } from "../../../lib/xlsx";
 import { colTotal, fmt, num, tableCsv, tablePdf, type Col, type ColType, type TableDoc } from "../../../lib/tablepdf";
 
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -15,7 +17,7 @@ const PRESETS: Record<string, { label: string; title: string; cols: [string, Col
 const mk = (k: string): TableDoc => { const p = PRESETS[k]; return { title: p.title, note: "", cols: p.cols.map(([name, type]) => ({ id: uid(), name, type, sum: name !== "Unit price" })), rows: [p.cols.map(() => "")], totals: true, accent: "#0f6b56", landscape: false, currency: "₦" }; };
 
 export default function TablePage() {
-  const [d, setD] = useState<TableDoc>(mk("invoice")); const [msg, setMsg] = useState("");
+  const [d, setD] = useState<TableDoc>(mk("invoice")); const [msg, setMsg] = useState(""); const [prev, setPrev] = useState(false);
   const set = (p: Partial<TableDoc>) => setD((x) => ({ ...x, ...p }));
   const isInvoice = d.cols.length === 4 && d.cols[1].name === "Quantity" && d.cols[2].name === "Unit price" && d.cols[3].name === "Amount";
   function cell(r: number, c: number, v: string) {
@@ -67,11 +69,14 @@ export default function TablePage() {
           <label style={{ margin: 0 }}>Money sign <select value={d.currency} onChange={(e) => set({ currency: e.target.value })}><option value="₦">₦ Naira</option><option value="$">$ Dollar</option><option value="£">£ Pound</option><option value="">None</option></select></label>
         </div>
         <div style={{ display: "flex", gap: ".5rem", marginTop: ".7rem", flexWrap: "wrap" }}>
-          <button type="button" className="bt" onClick={pdf}>Download PDF</button>
+          <button type="button" className="bt" onClick={() => setPrev(true)}>Preview and download</button>
+          <button type="button" className="bt ghost" onClick={pdf}>Download PDF</button>
           <button type="button" className="bt ghost" onClick={csv}>Download for Excel</button>
         </div>
         {msg && <p role="status" style={{ marginTop: ".5rem" }}>{msg}</p>}
+        <p className="muted" style={{ margin: ".4rem 0 0" }}>The preview shows exactly what you will get. Save it as PDF, Word, Excel or a picture, or print.</p>
       </section>
+      {prev && <OutputSheet name={d.title} make={() => tablePdf(d)} word={async () => (await import("../../../lib/tabledocx")).tableDocx(d)} excel={async () => tableXlsx(d)} onClose={() => setPrev(false)} />}
     </main>
   );
 }

@@ -3,11 +3,12 @@ import { useState } from "react";
 import { loadMine } from "../../../lib/mydetails";
 import { download, loadScaled } from "../../../lib/scan";
 import { projectPdf, type Photo, type Project } from "../../../lib/projectpdf";
+import OutputSheet from "../../../components/OutputSheet";
 const uid = () => Math.random().toString(36).slice(2, 8);
 const EMPTY: Project = { name: "", client: "", place: "", start: "", end: "", value: "", status: "Completed", summary: "", scope: "", result: "", prepared: "", signer: "", role: "", accent: "#0f6b56", photos: [] };
 
 export default function ProjectDoc() {
-  const [p, setP] = useState<Project>(EMPTY); const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [stage, setStage] = useState<Photo["stage"]>("after");
+  const [p, setP] = useState<Project>(EMPTY); const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [prev, setPrev] = useState(false); const [stage, setStage] = useState<Photo["stage"]>("after");
   const set = (x: Partial<Project>) => setP((o) => ({ ...o, ...x }));
   async function add(list: FileList | null) {
     const files = list ? Array.from(list) : []; if (!files.length) return; setErr(""); const made: Photo[] = [];
@@ -55,9 +56,10 @@ export default function ProjectDoc() {
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: ".6rem" }}>{T("signer", "Sign-off by (optional)", "Client's representative")}{T("role", "Their position", "Project manager")}</div>
         <label>Colour<input type="color" value={p.accent} onChange={(e) => set({ accent: e.target.value })} style={{ height: 42, padding: 2 }} /></label>
         {err && <p className="err" role="alert">{err}</p>}
-        <button type="button" className="bt" onClick={make}>Download PDF</button>{msg && <span role="status"> {msg}</span>}
+        <button type="button" className="bt" onClick={() => { if (!p.name.trim()) { setErr("Give the project a name first."); return; } setErr(""); setPrev(true); }}>Preview and download</button> <button type="button" className="bt ghost" onClick={make}>Download PDF</button>{msg && <span role="status"> {msg}</span>}
         <p className="safety" role="note" style={{ marginTop: ".6rem" }}>Only show a client's name and site photos with their permission. Keep ID numbers and bank details out of reports you share.</p>
       </section>
+      {prev && <OutputSheet name={p.name} make={() => projectPdf(p)} onClose={() => setPrev(false)} />}
     </main>
   );
 }
