@@ -18,6 +18,7 @@ type Props = {
   nudges?: { key: string; label: string }[];      // whole things moved with small arrows: the letter text, the letterhead
   onNudge?: (key: string, dx: number, dy: number) => void; onNudgeReset?: () => void;
   onCopy?: (src: string, page: number) => Promise<void>; // keeps this page as a picture in My files, to paste somewhere else
+  startWithPen?: boolean;                         // opens the pen as soon as the first page is ready
   onPen?: (r: PenResult, page: number) => void;     // handwriting done on the page: placed where it was written
   onResizeBox?: (id: string, factor: number, off: Set<string>) => void;
   onArrange?: (off: Set<string>) => void;         // closes the preview so things can be moved on the page itself, then comes back
@@ -27,7 +28,7 @@ type Props = {
 const slug = (s: string) => (s || "document").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "document";
 const toBlob = (c: HTMLCanvasElement, type: string, q = 0.92) => new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not save the picture"))), type, q));
 
-export default function OutputSheet({ name, items = [], make, word, excel, onClose, onRestructure, onArrange, onPen, onResizeBox, onCopy, boxes, onMoveBox, nudges = [], onNudge, onNudgeReset, defaultMode = "scroll" }: Props) {
+export default function OutputSheet({ name, items = [], make, word, excel, onClose, onRestructure, onArrange, onPen, startWithPen, onResizeBox, onCopy, boxes, onMoveBox, nudges = [], onNudge, onNudgeReset, defaultMode = "scroll" }: Props) {
   const [mode, setMode] = useState<"scroll" | "swipe">(defaultMode); const [idx, setIdx] = useState(0); const sw = useRef<HTMLDivElement>(null);
   const [off, setOff] = useState<Set<string>>(() => new Set(items.filter((i) => i.off).map((i) => i.key))); const [pages, setPages] = useState<HTMLCanvasElement[]>([]); const [srcs, setSrcs] = useState<string[]>([]);
   const [busy, setBusy] = useState("Making your preview…"); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
@@ -50,7 +51,8 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const onCloseRef = useRef(onClose); onCloseRef.current = onClose;
 
-  const [penOn, setPenOn] = useState(false); const [adj, setAdj] = useState(false); const [drag, setDrag] = useState<null | { id: string; dx: number; dy: number }>(null);
+  const [penOn, setPenOn] = useState(false); const penAuto = useRef(false);
+  useEffect(() => { if (startWithPen && !penAuto.current && srcs.length > 0) { penAuto.current = true; setPenOn(true); } }, [startWithPen, srcs.length]); const [adj, setAdj] = useState(false); const [drag, setDrag] = useState<null | { id: string; dx: number; dy: number }>(null);
   const boxNow = boxes ? boxes() : [];
   const Over = (i: number) => boxNow.filter((b) => b.pg === i || b.all).map((b) => { const d = drag?.id === b.id ? drag : { dx: 0, dy: 0 };
     return <div key={b.id} role="button" aria-label={`Move the ${b.label}`} title={`Drag the ${b.label}`} data-box={b.id}

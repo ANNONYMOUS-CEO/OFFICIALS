@@ -410,7 +410,9 @@ export default function Write() {
   }
   function nudge(key: string, dx: number, dy: number) { if (key === "text") setShift((s0) => ({ x: Math.max(-15, Math.min(60, s0.x + dx)), y: Math.max(-15, Math.min(120, s0.y + dy)) })); else setHeader((h0) => (h0 ? { ...h0, dx: (h0.dx || 0) + dx, dy: (h0.dy || 0) + dy } : h0)); }
   function nudgeReset() { setShift({ x: 0, y: 0 }); setHeader((h0) => (h0 ? { ...h0, dx: 0, dy: 0 } : h0)); }
-  async function openPreview() {
+  const penFirst = useRef(false);
+  async function openPreview(withPen = false) {
+    penFirst.current = withPen;
     saveNow(); const k = readKeepers();
     try {
       if (k.letterhead && !header) { const img = await loadImg(k.letterhead.src); setHeader(await makeHeader(k.letterhead.src, k.letterhead.w || img.naturalWidth, k.letterhead.h || img.naturalHeight, `${SAVED} letterhead`)); setHdrOn(false); }
@@ -545,6 +547,7 @@ body.wfocus .pwrap{margin:0}
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setView("choose"); }} style={{ margin: 0 }}>▤ Templates</button>
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={openRestructure} style={{ margin: 0 }}>✨ Restructure</button>
         <button type="button" className="bt ghost sm" aria-expanded={pagesOpen} aria-label={pagesOpen ? "Hide the page strip" : "Show the page strip"} onMouseDown={(e) => e.preventDefault()} onClick={() => { const v = !pagesOpen; setPagesOpen(v); try { localStorage.setItem("officials_pages_open", v ? "1" : "0"); } catch { /* fine */ } }} style={{ margin: 0 }}>{pagesOpen ? "▤ Hide pages" : "▤ Pages"}</button>
+        <button type="button" className="bt ghost sm" aria-label="Write with a pen on the page" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); void openPreview(true); }} style={{ margin: 0 }}>✍ Pen</button>
         <button type="button" className="bt ghost sm" aria-label="Focus on the page" onMouseDown={(e) => e.preventDefault()} onClick={() => setFocusOn(true)} style={{ margin: "0 0 0 auto" }}>⛶ Focus</button>
         <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); void openPreview(); }} style={{ margin: 0 }}>👁 Preview</button>
       </div>
@@ -747,7 +750,7 @@ body.wfocus .pwrap{margin:0}
             {l.kind !== "logo" && <button type="button" role="menuitem" onClick={act(fitAuto)}>Fit automatically</button>}
             <button type="button" role="menuitem" onClick={act(() => tick(l.id, false))}>Take it off the page</button>
           </div></>; })()}
-      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onRestructure={() => { setPrev(false); setTimeout(openRestructure, 50); }} onArrange={(o) => void arrange(o)} onPen={(r, pg) => void penDone(r, pg)} onResizeBox={resizeFromPreview} boxes={previewBoxes} onMoveBox={moveFromPreview} nudges={[{ key: "text", label: "Letter text" }, ...(header ? [{ key: "letterhead", label: "Letterhead" }] : [])]} onNudge={nudge} onNudgeReset={nudgeReset} onCopy={copyPage} onClose={() => setPrev(false)} />}
+      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onRestructure={() => { setPrev(false); setTimeout(openRestructure, 50); }} onArrange={(o) => void arrange(o)} startWithPen={penFirst.current} onPen={(r, pg) => void penDone(r, pg)} onResizeBox={resizeFromPreview} boxes={previewBoxes} onMoveBox={moveFromPreview} nudges={[{ key: "text", label: "Letter text" }, ...(header ? [{ key: "letterhead", label: "Letterhead" }] : [])]} onNudge={nudge} onNudgeReset={nudgeReset} onCopy={copyPage} onClose={() => setPrev(false)} />}
 
       {who === "ask" && view === "edit" && <div className="sheet" role="dialog" aria-modal="true" aria-label="Who is this for">
         <div className="sheet-in">
