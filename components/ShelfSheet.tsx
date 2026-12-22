@@ -47,7 +47,7 @@ export default function ShelfSheet({ kind, name, main, onOnce, onMain, onClose }
       {online && <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={toCloud} onChange={(e) => setToCloud(e.target.checked)} />Keep a copy in my cloud too</label>}
       <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
         <button type="button" className="bt" onClick={() => file.current?.click()}>📱 From my phone files or gallery</button>
-        <a className="bt ghost" href={`/studio/scan/mine?kind=${kind}`}>🎨 From the Studio</a>
+        <a className="bt ghost" href={`/studio/scan?tab=mine&kind=${kind}`}>🎨 From the Studio</a>
         {main && <button type="button" className="bt ghost" onClick={() => void shelveMain()}>Put my main one on the shelf</button>}
       </div>
       <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>With a name filled in, the picture goes on the shelf. With no name, it is used just now and not kept.</p>

@@ -4,8 +4,7 @@ import Icon from "../../components/Icon";
 // Documentation is for typing and arranging. Designs (letterhead, logo, signature, stamp, certificates) live in Studio and are brought in from here.
 const ITEMS: { icon: string; title: string; sub: string; href: string }[] = [
   { icon: "pen", title: "Type a document", sub: "Letters, reports and any writing, with fonts, justify and lists. Speak it or type it", href: "/docs/write" },
-  { icon: "doc", title: "Scan and pack", sub: "Snap or pick papers, clean them, name the sections, one numbered PDF", href: "/docs/pack" },
-  { icon: "camera", title: "Scan and clean my things", sub: "Signature, logo, stamp, passport photo or your own letterhead, with the background removed", href: "/studio/scan" },
+  { icon: "camera", title: "Scan", sub: "Documents into one numbered PDF, my signature, stamp, logo or letterhead, or a passport photo", href: "/studio/scan" },
   { icon: "doc", title: "Table maker", sub: "Invoices, price lists and tabulations where the totals add up", href: "/docs/table" },
   { icon: "doc", title: "Project documentation", sub: "Facts, scope and photos before, during and after, with sign-off", href: "/docs/project" },
   { icon: "building", title: "Company or tender pack", sub: "CAC, tax and other papers arranged under a cover and contents", href: "/docs/pack?kit=company" },

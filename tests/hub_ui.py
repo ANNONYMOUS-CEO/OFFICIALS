@@ -11,9 +11,9 @@ OV="()=>[document.documentElement.scrollWidth,document.documentElement.clientWid
 with sync_playwright() as p:
     b=p.chromium.launch(); pg=b.new_context(viewport={"width":412,"height":900}).new_page(); errs=[]; pg.on("pageerror",lambda e:errs.append(str(e)[:120])); pg.route("http://localhost:8000/**",route); pg.on("dialog",lambda d:d.accept())
     pg.goto("http://localhost:3100/studio/scan"); pg.wait_for_timeout(600)
-    ck("hub has the three sections", all(pg.get_by_text(t).count()>=1 for t in ["Passport photo","My things I use often","Scan documents"]))
+    ck("hub has the three sections", all(pg.get_by_text(t).count()>=1 for t in ["Passport photo","My things I use often","Documents"]))
     o=pg.evaluate(OV); ck(f"hub fits phone {o}", o[0]<=o[1])
-    pg.get_by_text("My things I use often").first.click(); pg.wait_for_url("**/studio/scan/mine"); pg.wait_for_timeout(500)
+    pg.get_by_role("button",name=re.compile("My things I use often")).first.click(); pg.wait_for_timeout(500)
     # add my own name and save a picture under it
     pg.get_by_label("A new name for something I use often").fill("My name"); pg.get_by_role("button",name="＋ Add to my list").click(); pg.wait_for_timeout(300)
     ck("new name appears among the choices", pg.get_by_role("tab",name=re.compile("My name")).count()==1)
@@ -37,7 +37,7 @@ with sync_playwright() as p:
     ck("my change was kept, with the extra column", d3.get_by_label("Name row 1").input_value()=="Ada Obi" and d3.get_by_label("Column 3 name").count()==1 and pg.locator(".paper .lay").count()>=2)
     ck("still only one table", True)
     # the error banner
-    pg.goto("http://localhost:3100/studio/scan/passport"); pg.wait_for_timeout(500)
+    pg.goto("http://localhost:3100/studio/scan?tab=passport"); pg.wait_for_timeout(500)
     pg.evaluate("document.body.insertAdjacentHTML('beforeend','<p class=err id=e1 role=alert>Something went wrong</p>')")
     ok2=pg.evaluate("(()=>{const e=document.getElementById('e1');const s=getComputedStyle(e);const a=getComputedStyle(e,'::before').content;return [s.display,a]})()"); ck(f"error banner has the warning sign {ok2}", ok2[0]=="flex" and "⚠" in ok2[1])
     ck("no page errors", not errs); print(errs); b.close()

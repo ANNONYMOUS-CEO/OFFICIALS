@@ -15,7 +15,7 @@ SCAN="""()=>[document.documentElement.scrollWidth,document.documentElement.clien
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={"width":412,"height":900},accept_downloads=True); pg=ctx.new_page(); errs=[]
     pg.on("pageerror",lambda e:errs.append(str(e)[:150])); pg.route("http://localhost:8000/**",route); pg.on("dialog",lambda d:d.accept())
-    pg.goto("http://localhost:3100/studio/scan/mine"); pg.evaluate("localStorage.setItem('token','t')"); pg.reload(); pg.wait_for_timeout(600)
+    pg.goto("http://localhost:3100/studio/scan?tab=mine"); pg.evaluate("localStorage.setItem('token','t')"); pg.reload(); pg.wait_for_timeout(600)
     ck("scan page fits the phone", pg.evaluate(SCAN)[0]<=pg.evaluate(SCAN)[1])
     pg.get_by_label("Pick a picture").set_input_files("/tmp/sig_photo.png"); pg.wait_for_selector('img[alt="Cleaned picture"]',timeout=20000)
     ck("signature cleaned and previewed", pg.locator('img[alt="Cleaned picture"]').count()==1)

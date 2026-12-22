@@ -11,7 +11,7 @@ const MARKS: Link[] = [
   { ico: "🔖", title: "Stamp", sub: "Your company stamp is made from your company page", href: "/company" },
 ];
 const MORE: Link[] = [
-  { ico: "📷", title: "Scan and clean", sub: "Photograph a signature, logo, stamp, passport photo or your own letterhead. I remove the background", href: "/studio/scan" },
+  { ico: "📷", title: "Scan", sub: "Documents into one PDF, or a signature, logo, stamp, letterhead or passport photo with the background removed", href: "/studio/scan" },
   { ico: "📣", title: "Flyer", sub: "A flyer with your details and a headline", href: "/studio/quick" },
   { ico: "📜", title: "Certificate, memo, cover page, minutes", sub: "Templates you can change on the page", href: "/studio/designs" },
   { ico: "🎨", title: "Template design", sub: "Start from a blank page and design anything", href: "/studio/editor?tpl=blank" },
