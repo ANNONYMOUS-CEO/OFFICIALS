@@ -4,7 +4,8 @@ import { activeSpaceId } from "../../lib/spaces";
 import { designPicture, listDesigns, type DesignRow } from "../../lib/designimg";
 import { deleteScanFile, listScanFiles, type ScanFile, addClip, deleteClip, deleteDocFile, getDocFile, listClips, listDocFiles, newId, saveDocFile, when, type Clip, type DocFile } from "../../lib/myfiles";
 import { deleteTable, listTables, type SavedTable } from "../../lib/mytables";
-import { KEEP_NAME, allKinds, readKeepers, unkeep, type KeepKind } from "../../lib/keepers";
+import { cleanFor } from "../../lib/cleanpic";
+import { KEEP_NAME, allKinds, keep, readKeepers, unkeep, type KeepKind } from "../../lib/keepers";
 import SetsView from "../../components/SetsView";
 import { download } from "../../lib/scan";
 import { autoOn, cloudDel, cloudGet, cloudList, markPulled, mb, pushClip, pushDoc, setAuto, signedIn, syncedAt, type CloudList } from "../../lib/cloud";
@@ -90,6 +91,14 @@ export default function Files() {
       <SetsView current={[]} onApply={() => undefined} manage />
 
       <h2>My saved items</h2>
+      <section className="card" aria-label="Add a file here" style={{ padding: ".7rem", display: "grid", gap: ".4rem", margin: ".4rem 0" }}>
+        <b>Add a file here</b>
+        <span className="muted" style={{ fontSize: ".9rem" }}>1. Choose what it is. 2. Pick the picture from your phone files or gallery. It is cleaned up and kept as your main one.</span>
+        <select id="addkind" aria-label="What is this file?" defaultValue="signature">{allKinds().map((k) => <option key={k} value={k}>{KEEP_NAME[k]}</option>)}</select>
+        <label className="bt sm" style={{ margin: 0, textAlign: "center" }}>＋ Pick the file from my phone
+          <input type="file" accept="image/*" aria-label="Pick the file from my phone" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const k = (document.getElementById("addkind") as HTMLSelectElement).value; void run(async () => { const pic = await cleanFor(k, f); keep(k, { src: pic.src, w: pic.w, h: pic.h }); setMsg(`Saved as your main ${KEEP_NAME[k]}.`); await load(); }); }} />
+        </label>
+      </section>
       {allKinds().every((k) => !keepers[k]) ? <p className="muted">Nothing saved for good yet. Open “Attach to your document” in Type a document, then “My main ones”, and attach your letterhead, logo, signature or stamp.</p> :
         <div style={{ display: "grid", gap: ".5rem" }}>{allKinds().filter((k) => keepers[k]).map((k) => <Card key={k}><img src={keepers[k]!.src} alt="" style={{ width: 48, height: 48, objectFit: "contain", background: "#f3f6f4", borderRadius: 4 }} /><div style={{ flex: "1 1 160px" }}><b style={{ textTransform: "capitalize" }}>My {KEEP_NAME[k]}</b></div>
           <button type="button" className="bt ghost sm" aria-label={`Forget my ${KEEP_NAME[k]}`} onClick={() => { unkeep(k); void load(); }} style={{ margin: 0 }}>Forget</button></Card>)}</div>}
