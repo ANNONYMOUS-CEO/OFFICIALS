@@ -1,5 +1,5 @@
 /** Voice typing with the phone's own speech engine. Spoken punctuation is turned into marks so nobody has to stop and type. */
-export const LANGS: [string, string][] = [["en-NG", "English (Nigeria)"], ["en-GB", "English (UK)"], ["en-US", "English (US)"], ["fr-FR", "French"], ["ha-NG", "Hausa"], ["yo-NG", "Yoruba"], ["ig-NG", "Igbo"]];
+export const LANGS: [string, string][] = [["en-NG", "English (Nigeria)"], ["en-GB", "English (UK)"], ["en-US", "English (US)"], ["fr-FR", "French"], ["ha-NG", "Hausa"], ["yo-NG", "Yoruba"], ["ig-NG", "Igbo"], ["pcm-NG", "Nigerian Pidgin"], ["ar-SA", "Arabic"]];
 
 const RULES: [RegExp, string][] = [
   [/\b(full stop|period)\b/gi, "."], [/\bcomma\b/gi, ","], [/\bquestion mark\b/gi, "?"], [/\bexclamation (mark|point)\b/gi, "!"],
@@ -27,7 +27,8 @@ export function merge(prev: string, next: string, minOverlap = 2): string {
 /** Starts listening. onText gets everything said so far (finished + the part still being heard). Returns a stop function. */
 export type Dictation = (() => void) & { pause: () => void; resume: () => void };
 /** Keeps listening through silences until the person taps Stop. pause()/resume() hold it without ending. */
-export function startDictation(lang: string, onText: (t: string, final: boolean) => void, onEnd: (why?: string) => void): Dictation {
+export function startDictation(lang0: string, onText: (t: string, final: boolean) => void, onEnd: (why?: string) => void): Dictation {
+  const lang = lang0 === "pcm-NG" ? "en-NG" : lang0; // phones have no Pidgin listener: English (Nigeria) hears it best
   const Ctor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
   const mk = (stop: () => void, pause = () => {}, resume = () => {}) => Object.assign(stop, { pause, resume }) as Dictation;
   if (!Ctor) { onEnd("This browser cannot listen. Try Chrome on your phone."); return mk(() => {}); }
