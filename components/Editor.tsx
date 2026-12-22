@@ -6,6 +6,7 @@ import { api } from "../lib/api";
 import { fileToDataUrl } from "../lib/img";
 import { FIELD_LABELS, SIZES, TEMPLATES, brandFields, fillText, type Brand, type Element, type Fields, type SizeKey } from "../lib/templates";
 import Icon from "./Icon";
+import { listClips, type Clip } from "../lib/myfiles";
 
 const PROPS = ["tpl", "role", "qrv"];            // our own settings kept inside the saved design
 const FONTS = ["DM Sans", "Fraunces", "Georgia", "Arial", "Times New Roman", "Courier New"];
@@ -36,7 +37,7 @@ export default function Editor({ space, initial, brand, defaults, stamp, signatu
   const [sel, setSel] = useState<any>(null);
   const [ready, setReady] = useState(false);
   const [msg, setMsg] = useState("");
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState(""); const [clips, setClips] = useState<Clip[]>([]);
   const [, tick] = useState(0);
   const all = { ...brandFields(brand), ...fields };
 
@@ -237,6 +238,7 @@ export default function Editor({ space, initial, brand, defaults, stamp, signatu
       <div role="toolbar" aria-label="Add and arrange" style={{ display: "flex", gap: ".4rem", overflowX: "auto", padding: ".6rem 0" }}>
         <Tool label="Text" icon="pen" onClick={act.text} />{canTalk && <Tool label={talk ? "■ Stop" : "🎤 Speak"} onClick={act.speak} />}<Tool label="Box" onClick={act.rect} /><Tool label="Circle" onClick={act.circle} /><Tool label="Line" onClick={act.line} />
         <label className="bt ghost sm" style={{ margin: 0, cursor: "pointer" }}><Icon name="camera" className="" />Picture<input type="file" accept="image/*" hidden onChange={(e) => { upload(e.target.files?.[0], "image"); e.target.value = ""; }} /></label>
+        <select aria-label="Add a copied picture" value="" onFocus={() => void listClips().then(setClips)} onChange={(e) => { const cl = clips.find((x) => x.id === e.target.value); if (cl) void addImage(cl.src, 40, 40, Math.min(300, dim.w - 80), 300 * (cl.h / cl.w), "image").then((o) => c().setActiveObject(o)); }} style={{ margin: 0, width: "auto", minHeight: 40 }}><option value="">📋 Copied picture…</option>{clips.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
         <Tool label="QR" icon="qr" onClick={act.qr} />
         <Tool label="Logo" onClick={() => useAsset(brand.logo, "logo", 120)} /><Tool label="Stamp" onClick={() => useAsset(stamp, "stamp")} /><Tool label="Signature" onClick={() => useAsset(signature, "signature", 140)} />
         <Tool label="Undo" onClick={act.undo} disabled={!canUndo} /><Tool label="Redo" onClick={act.redo} disabled={!canRedo} />

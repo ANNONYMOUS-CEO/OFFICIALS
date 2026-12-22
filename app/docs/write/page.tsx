@@ -1,4 +1,5 @@
 "use client";
+import { addClip, deleteClip, getDocFile, listClips, newId, saveDocFile, type Clip } from "../../../lib/myfiles";
 import { readKeepers, keep, unkeep, KEEP_NAME, type KeepKind, type Keeper } from "../../../lib/keepers";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../../lib/api";
@@ -43,7 +44,7 @@ export default function Write() {
   const [other, setOther] = useState({ name: "", address: "", phone: "", email: "" }); const pgPx = 1123; const PW = 794; const [sc, setSc] = useState(1); const scRef = useRef(1); const [zm, setZm] = useState(1); const zmRef = useRef(1); const wrapRef = useRef<HTMLDivElement>(null); const [paperH, setPaperH] = useState(1123); const [bodyH, setBodyH] = useState(0); const [stats, setStats] = useState({ words: 0, saved: "" });
   const [canTalk, setCanTalk] = useState(false); useEffect(() => setCanTalk(canDictate()), []);
   const phoneFile = useRef<HTMLInputElement>(null); type Kind = "logo" | "signature" | "stamp" | "pic" | "head" | "ocr";
-  const [ins, setIns] = useState<"home" | "studio" | "phone" | "details" | "tables">("home"); const [myTables, setMyTables] = useState<SavedTable[]>([]); const [phoneObj, setPhoneObj] = useState<File | null>(null); const [phoneThumb, setPhoneThumb] = useState(""); const [designPick, setDesignPick] = useState<DesignRow | null>(null);
+  const [ins, setIns] = useState<"home" | "studio" | "phone" | "details" | "tables" | "clips">("home"); const [myTables, setMyTables] = useState<SavedTable[]>([]); const [phoneObj, setPhoneObj] = useState<File | null>(null); const [phoneThumb, setPhoneThumb] = useState(""); const [designPick, setDesignPick] = useState<DesignRow | null>(null);
   const [prev, setPrev] = useState(false); const [rs, setRs] = useState<null | { kind: string; hint: string; busy: boolean; err: string; scope: "all" | "sel"; text: string }>(null); const [bubble, setBubble] = useState<null | { x: number; y: number; inMv: boolean }>(null); const [tplSheet, setTplSheet] = useState<null | { id: string; step: "pick" | "how" | "ask" }>(null);
   const [view, setView] = useState<"choose" | "edit">("choose"); const [flow, setFlow] = useState<null | { tpl: Tpl; ai: boolean }>(null); const [hasDraft, setHasDraft] = useState(false);
 
@@ -396,6 +397,30 @@ export default function Write() {
     returnPrev.current = true; setPrev(false); setFocusOn(true);
   }
   function closeFocus() { setFocusOn(false); if (returnPrev.current) { returnPrev.current = false; void openPreview(); } }
+
+  // ---- every document is kept in My files as I work ----
+  const DOCID = "officials_write_docid"; const docId = useRef<string | null>(null); const fileErr = useRef(false);
+  async function saveFile() {
+    const b = body.current; if (!b || fileErr.current) return; const pg = docPages(); const text = pg.map((h) => h.replace(/<br\s*\/?>/g, " ").replace(/<[^>]*>/g, " ")).join(" ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim(); const hasImg = pg.some((h) => /<img/.test(h));
+    if (!text && !hasImg) return; const L = latest.current; if (!docId.current) { docId.current = newId(); try { localStorage.setItem(DOCID, docId.current); } catch { /* fine */ } }
+    const first = (pg[0] || "").replace(/<\/(div|p|h\d|li)>/g, "\n").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").split("\n").map((x) => x.trim()).find(Boolean) || "";
+    try { await saveDocFile({ id: docId.current, name: (L.title && L.title !== "Document" ? L.title : first.slice(0, 40)) || "Untitled", updated: Date.now(), words: text ? text.split(" ").length : 0, snippet: text.slice(0, 140), pages: pg, header: L.header, hdrOn: L.hdrOn, layers: L.layers, title: L.title }); }
+    catch { fileErr.current = true; setErr("This phone is full, so I could not keep this in My files. Delete some old files in My files."); }
+  }
+  useEffect(() => { const t = setInterval(() => void saveFile(), 4000); const v = () => { if (document.visibilityState === "hidden") void saveFile(); }; document.addEventListener("visibilitychange", v); return () => { clearInterval(t); document.removeEventListener("visibilitychange", v); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const open = new URLSearchParams(location.search).get("open");
+    if (!open) { try { docId.current = localStorage.getItem(DOCID); } catch { /* none */ } return; }
+    (async () => {
+      const f = await getDocFile(open); if (!f || !body.current) { setErr("I could not find that file. It may have been deleted."); return; }
+      docId.current = f.id; try { localStorage.setItem(DOCID, f.id); } catch { /* fine */ }
+      pagesRef.current = f.pages.length ? [...f.pages] : [BLANK]; curRef.current = 0; setCur(0); setPages([...pagesRef.current]); body.current.innerHTML = pagesRef.current[0]; setHeader(f.header as any); setHdrOn(f.hdrOn); setLayers((f.layers as Layer[]) || []); setTitle(f.title || "Document"); setWho("none"); setView("edit"); setLive(`Opened “${f.name}”.`);
+      try { localStorage.setItem(DRAFT, JSON.stringify({ pages: pagesRef.current, cur: 0 })); } catch { /* too big */ }
+    })();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // ---- copied pictures: a whole page taken as a picture, to use in another document or design ----
+  const [clips, setClips] = useState<Clip[]>([]);
+  async function copyPage(src: string, pg: number) { const im = await loadImg(src); await addClip(`${title || "Document"} page ${pg + 1}`, src, im.naturalWidth, im.naturalHeight, "document"); }
   async function download_() {
     if (!body.current) return; setErr(""); setBusy("Making your PDF…");
     try { const b = await makePdf(new Set()); download(b, `${(title || "document").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "document"}.pdf`); }
@@ -410,7 +435,7 @@ export default function Write() {
 
   function recalc() { const w = wrapRef.current?.clientWidth || PW; const k = Math.min(1, w / PW) * zmRef.current; scRef.current = k; setSc(k); }
   // ---- a full page continues on the next one by itself ----
-  const latest = useRef({ hdr: null as null | Header, reserve: 0 }); latest.current = { hdr, reserve };
+  const latest = useRef({ hdr: null as null | Header, reserve: 0, header: null as any, hdrOn: false, layers: [] as Layer[], title: "Document" }); latest.current = { hdr, reserve, header, hdrOn, layers, title };
   function splitTail(el: HTMLElement, capY: number): HTMLElement | null {
     const tn: Text[] = []; const wk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n: Node | null; while ((n = wk.nextNode())) { if ((n as Text).length) tn.push(n as Text); }
     if (!tn.length) return null; const r = document.createRange();
@@ -442,6 +467,7 @@ export default function Write() {
   }
   paginateRef.current = paginate; useEffect(() => { if (pagT.current) clearTimeout(pagT.current); pagT.current = setTimeout(() => paginateRef.current(), 500); }, [bodyH]);
   function startFresh() {
+    void saveFile(); docId.current = null; try { localStorage.removeItem(DOCID); } catch { /* fine */ } setTitle("Document");
     docPages(); if (pagesRef.current.some((h) => h.replace(/<[^>]*>|&nbsp;|\s/g, ""))) { try { localStorage.setItem("officials_write_prev", JSON.stringify({ pages: pagesRef.current, t: Date.now() })); } catch { /* too big */ } }
     snap(); pagesRef.current = [BLANK]; curRef.current = 0; setCur(0); setPages([BLANK]); if (body.current) body.current.innerHTML = BLANK; setBubble(null); setMenu(null); setLayers((l) => l.map((x) => ({ ...x, on: false }))); setHdrOn(false); snap(); saveNow();
   }
@@ -603,11 +629,16 @@ body.wfocus .pwrap{margin:0}
             <p className="muted" style={{ margin: 0 }}>Where is it coming from? It goes where your cursor is.</p>
             <button type="button" className="qs-item" onClick={() => { setIns("studio"); openDesigns(); }} style={{ textAlign: "left" }}><span className="ico">🎨</span><span style={{ flex: 1 }}><b>From Studio</b><br /><span>Letterheads, logos, signatures and stamps you made</span></span></button>
             <button type="button" className="qs-item" onClick={() => phoneFile.current?.click()} style={{ textAlign: "left" }}><span className="ico">📱</span><span style={{ flex: 1 }}><b>From my phone</b><br /><span>A photo or picture on this phone</span></span></button>
+            <button type="button" className="qs-item" onClick={() => { void listClips().then(setClips); setIns("clips"); }} style={{ textAlign: "left" }}><span className="ico">📋</span><span style={{ flex: 1 }}><b>My copied pictures</b><br /><span>A page or design you copied as a picture</span></span></button>
             <button type="button" className="qs-item" onClick={() => { setMyTables(listTables()); setIns("tables"); }} style={{ textAlign: "left" }}><span className="ico">▦</span><span style={{ flex: 1 }}><b>My tables</b><br /><span>Tables you made and saved in the Table section</span></span></button>
             <button type="button" className="qs-item" onClick={() => setIns("details")} style={{ textAlign: "left" }}><span className="ico">👤</span><span style={{ flex: 1 }}><b>Details</b><br /><span>My address and phone, or someone else&apos;s</span></span></button>
             <button type="button" className="qs-item" onClick={() => { insertHtml(`<div>${esc(today())}</div>`); closeInsert(); }} style={{ textAlign: "left" }}><span className="ico">📅</span><span style={{ flex: 1 }}><b>Today&apos;s date</b><br /><span>Puts today&apos;s date in</span></span></button>
             {canTalk && <label style={{ marginTop: ".4rem" }}>Voice language<select value={lang} onChange={(e) => setLang(e.target.value)}>{LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
           </div>}
+          {ins === "clips" && <div style={{ display: "grid", gap: ".5rem", marginTop: ".6rem" }}>
+            <p className="muted" style={{ margin: 0 }}>Tap one to put it in your document as a picture.</p>
+            {clips.length === 0 ? <p className="muted">Nothing copied yet. In a preview, tap “Copy this page as a picture”. In My files you can copy a design.</p> : clips.map((c) => <button key={c.id} type="button" className="qs-item" onClick={() => { insertHtml(imgHtml(c.src, 420, "pic")); closeInsert(); }} style={{ textAlign: "left" }}><span className="ico"><img src={c.src} alt="" style={{ width: 40, height: 52, objectFit: "cover", borderRadius: 4 }} /></span><span style={{ flex: 1 }}><b>{c.name}</b></span></button>)}
+            <a href="/files">Open My files</a></div>}
           {ins === "studio" && <div style={{ display: "grid", gap: ".5rem", marginTop: ".6rem" }}>
             {designPick ? <>
               <p style={{ margin: 0 }}><b>{designPick.name}</b> — what is it?</p>
@@ -678,7 +709,7 @@ body.wfocus .pwrap{margin:0}
             {l.kind !== "logo" && <button type="button" role="menuitem" onClick={act(fitAuto)}>Fit automatically</button>}
             <button type="button" role="menuitem" onClick={act(() => tick(l.id, false))}>Take it off the page</button>
           </div></>; })()}
-      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onRestructure={() => { setPrev(false); setTimeout(openRestructure, 50); }} onArrange={(o) => void arrange(o)} onClose={() => setPrev(false)} />}
+      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onRestructure={() => { setPrev(false); setTimeout(openRestructure, 50); }} onArrange={(o) => void arrange(o)} onCopy={copyPage} onClose={() => setPrev(false)} />}
 
       {who === "ask" && view === "edit" && <div className="sheet" role="dialog" aria-modal="true" aria-label="Who is this for">
         <div className="sheet-in">

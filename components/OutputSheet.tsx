@@ -11,6 +11,7 @@ type Props = {
   word?: (off: Set<string>) => Promise<Blob>;
   excel?: () => Promise<Blob>;
   onClose: () => void;
+  onCopy?: (src: string, page: number) => Promise<void>; // keeps this page as a picture in My files, to paste somewhere else
   onArrange?: (off: Set<string>) => void;         // closes the preview so things can be moved on the page itself, then comes back
   onRestructure?: () => void;                     // sends the words to the helper to be set out properly (typing page only)
   defaultMode?: "scroll" | "swipe";               // swipe = one page at a time, slide sideways; scroll = rolled out like a PDF
@@ -18,7 +19,7 @@ type Props = {
 const slug = (s: string) => (s || "document").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "document";
 const toBlob = (c: HTMLCanvasElement, type: string, q = 0.92) => new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not save the picture"))), type, q));
 
-export default function OutputSheet({ name, items = [], make, word, excel, onClose, onRestructure, onArrange, defaultMode = "scroll" }: Props) {
+export default function OutputSheet({ name, items = [], make, word, excel, onClose, onRestructure, onArrange, onCopy, defaultMode = "scroll" }: Props) {
   const [mode, setMode] = useState<"scroll" | "swipe">(defaultMode); const [idx, setIdx] = useState(0); const sw = useRef<HTMLDivElement>(null);
   const [off, setOff] = useState<Set<string>>(() => new Set(items.filter((i) => i.off).map((i) => i.key))); const [pages, setPages] = useState<HTMLCanvasElement[]>([]); const [srcs, setSrcs] = useState<string[]>([]);
   const [busy, setBusy] = useState("Making your preview…"); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
@@ -103,6 +104,7 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
           {word && B("Download Word", dlWord)}
           {excel && B("Download Excel", dlExcel)}
           <span style={{ display: "flex", gap: ".25rem", alignItems: "center" }}>{B("Download picture", dlPic)}<select aria-label="Picture type" value={fmt} onChange={(e) => setFmt(e.target.value as "jpg" | "png")} style={{ margin: 0, width: "auto", minHeight: 42 }}><option value="jpg">JPG</option><option value="png">PNG</option></select></span>
+          {onCopy && B("📋 Copy this page as a picture", async () => { try { await onCopy(srcs[idx], idx); setMsg("Copied. Paste it from Insert, then My copied pictures, or in Studio."); } catch (e) { setErr((e as Error).message || "Could not copy"); } })}
           {B("Print", print)}
         </div>
       </div>

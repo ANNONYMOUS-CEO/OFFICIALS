@@ -73,6 +73,7 @@ export default function TopBar() {
         </nav>
         <div className="hdr-end">
           {!signedIn && <button type="button" className="ib qsi" onClick={() => setQuick(true)} aria-label="Quick start" title="Quick start"><Icon name="spark" /></button>}
+          <a className="ib" href="/files" aria-label="My files" title="My files"><Icon name="folder" /></a>
           <button type="button" className="ib" onClick={() => setDisplay(true)} aria-label="Screen settings" title="Dark screen and eye comfort"><Icon name="moon" /></button>
           <button type="button" className="ib show-d" onClick={() => setScan(true)} aria-label="Scan QR code"><Icon name="qr" /></button>
           {signedIn ? (
