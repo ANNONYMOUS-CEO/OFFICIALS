@@ -6,20 +6,26 @@ import { renderPdf } from "../lib/pdfpreview";
 import { addScanFile, listScanFiles, type ScanFile } from "../lib/myfiles";
 import { buildFitted, type PackItem, type PackOpts } from "../lib/packpdf";
 import { removePaper } from "../lib/layers";
-import { keep, allKinds, KEEP_NAME } from "../lib/keepers";
-import { readText } from "../lib/ocr";
+import { keep, allKinds, KEEP_NAME, readKeepers } from "../lib/keepers";
+import { readText, readWords } from "../lib/ocr";
+import type { Word } from "../lib/packpdf";
+import { docxPages, xlsxPages } from "../lib/officefile";
 import { useBackLayer } from "../lib/backlayer";
 import CameraSheet from "./CameraSheet";
 import VoiceBar from "./VoiceBar";
 import { OUT_LANGS, getOutLang, setOutLang } from "../lib/outlang";
 import { blocksDocx, blocksHtml, blocksText, tablesXlsx, transcribePage, editPages, type Read } from "../lib/transcribe";
 
-type Pg = { id: string; raw: HTMLCanvasElement; rot: number; trim: Trim; quad: Quad | null; filter: Filter; bright: number; init: { rot: number; trim: Trim; quad: Quad | null; filter: Filter; bright: number }; canvas: HTMLCanvasElement; thumb: string };
+type Mark = { id: string; src: string; x: number; y: number; w: number }; // a signature, stamp or handwriting on the page: position and width in percent of the page
+type Pg = { id: string; raw: HTMLCanvasElement; rot: number; trim: Trim; quad: Quad | null; filter: Filter; bright: number; marks: Mark[]; init: { rot: number; trim: Trim; quad: Quad | null; filter: Filter; bright: number; marks: Mark[] }; canvas: HTMLCanvasElement; thumb: string };
+const IMGS = new Map<string, HTMLImageElement>();
+const loadMark = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const c = IMGS.get(src); if (c) { res(c); return; } const i = new Image(); i.onload = () => { IMGS.set(src, i); res(i); }; i.onerror = () => rej(new Error("Could not read that picture")); i.src = src; });
 type Doc = { id: string; name: string; pages: Pg[] };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const SIZES = [{ v: 0, l: "Best quality" }, { v: 2, l: "Under 2 MB" }, { v: 1, l: "Under 1 MB" }, { v: 0.5, l: "Under 500 KB" }];
-const render = (raw: HTMLCanvasElement, rot: number, f: Filter, tr: Trim, br: number, q: Quad | null = null) => { const r = rotate(raw, rot); const c = brighten(applyFilter(q && !isFullQuad(q) ? warpQuad(r, q) : crop(r, tr), f), br); return { canvas: c, thumb: toJpeg(c, 220, 0.6) }; };
-const mk = (raw: HTMLCanvasElement, filter: Filter, trim: Trim): Pg => ({ id: uid(), raw, rot: 0, trim, quad: null, filter, bright: 0, init: { rot: 0, trim, quad: null, filter, bright: 0 }, ...render(raw, 0, filter, trim, 0) });
+const render = (raw: HTMLCanvasElement, rot: number, f: Filter, tr: Trim, br: number, q: Quad | null = null, marks: Mark[] = []) => { const r = rotate(raw, rot); let c = brighten(applyFilter(q && !isFullQuad(q) ? warpQuad(r, q) : crop(r, tr), f), br);
+  if (marks.length) { const d = document.createElement("canvas"); d.width = c.width; d.height = c.height; const g = d.getContext("2d")!; g.drawImage(c, 0, 0); for (const m of marks) { const im = IMGS.get(m.src); if (!im) continue; const w = (m.w / 100) * d.width; g.drawImage(im, (m.x / 100) * d.width, (m.y / 100) * d.height, w, (w * im.naturalHeight) / im.naturalWidth); } c = d; } return { canvas: c, thumb: toJpeg(c, 220, 0.6) }; };
+const mk = (raw: HTMLCanvasElement, filter: Filter, trim: Trim): Pg => ({ id: uid(), raw, rot: 0, trim, quad: null, filter, bright: 0, marks: [], init: { rot: 0, trim, quad: null, filter, bright: 0, marks: [] }, ...render(raw, 0, filter, trim, 0) });
 const CSS = `.sc-lay{display:grid;gap:.6rem;grid-template-columns:minmax(0,1fr)}
 .sc-strip{display:flex;gap:.45rem;overflow-x:auto;padding:.2rem;-webkit-overflow-scrolling:touch}
 .sc-th{flex:0 0 auto;width:64px;border:2px solid #cfd9d5;border-radius:6px;padding:0;background:#fff;position:relative;cursor:pointer}
@@ -29,6 +35,7 @@ const CSS = `.sc-lay{display:grid;gap:.6rem;grid-template-columns:minmax(0,1fr)}
 .sc-big{background:#e9eeec;border-radius:10px;padding:.5rem;display:grid;place-items:center;min-height:240px;position:relative}
 .sc-big img{max-width:100%;max-height:68vh;background:#fff;box-shadow:0 1px 6px #0003}
 @media(min-width:760px){.sc-lay.has{grid-template-columns:96px minmax(0,1fr)}.sc-lay.has .sc-strip{flex-direction:column;overflow-x:hidden;overflow-y:auto;max-height:74vh}.sc-th{width:80px}}
+.sc-doc,.sc-doc button{color:#12302a}
 .sc-doc{flex:0 0 auto;width:112px;border:2px solid #cfd9d5;border-radius:8px;padding:.3rem;background:#fff;text-align:center;font-size:.8rem}
 .sc-doc[aria-current=true]{border-color:#0f6b56;background:#eef7f3}
 .sc-doc.over{outline:3px dashed #0f6b56}
@@ -36,7 +43,7 @@ const CSS = `.sc-lay{display:grid;gap:.6rem;grid-template-columns:minmax(0,1fr)}
 .sc-h{position:absolute;width:30px;height:30px;margin:-15px;border-radius:50%;background:#0f6b56;border:3px solid #fff;touch-action:none}`;
 
 /** Scan documents, like a phone scanner: a small strip of pages, the page you are on shown big, crop, brighten, PDFs you can join, then one PDF, pictures, share or print. */
-export default function ScanDocs({ embedded = false, convert = false }: { embedded?: boolean; convert?: boolean }) {
+export default function ScanDocs({ embedded = false, convert = false, signFirst = false }: { embedded?: boolean; convert?: boolean; signFirst?: boolean }) {
   const [docs, setDocs] = useState<Doc[]>([{ id: uid(), name: "Scan " + new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" }), pages: [] }]); const [cur, setCur] = useState(0); const [pgId, setPgId] = useState<string | null>(null);
   const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [note, setNote] = useState("");
   const [auto, setAuto] = useState(true); const [defFilter, setDefFilter] = useState<Filter>("clean"); const [limit, setLimit] = useState(0);
@@ -44,6 +51,11 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
   const [cropOn, setCropOn] = useState(false); const [box, setBox] = useState<Quad>(FULL_QUAD()); const [prev, setPrev] = useState(false); const [saved, setSaved] = useState<ScanFile[] | null>(null);
   const [mine, setMine] = useState(false); const [mineKind, setMineKind] = useState("signature"); const [mineOut, setMineOut] = useState<string>("");
   const [ocr, setOcr] = useState<{ text: string; conf: number } | null>(null); const [ocrBusy, setOcrBusy] = useState("");
+  const [searchable, setSearchable] = useState(false); const [pw, setPw] = useState(""); const wordsCache = useRef(new WeakMap<HTMLCanvasElement, Word[]>());
+  // ---- sign or write on a page: with a pen, or put down a saved signature or stamp ----
+  const [sign, setSign] = useState(false); const [signTab, setSignTab] = useState("pen"); const [penCol, setPenCol] = useState("#0b2a8a"); const [penW, setPenW] = useState(4); const [strokes, setStrokes] = useState<[number, number][][]>([]);
+  const [placing, setPlacing] = useState<null | { src: string; x: number; y: number; w: number }>(null); const [keepSig, setKeepSig] = useState(false); const [mineList, setMineList] = useState<Record<string, { src: string }>>({});
+  const cvs = useRef<HTMLCanvasElement>(null); const signBox = useRef<HTMLDivElement>(null); const drawing = useRef(false);
   const [many, setMany] = useState(true); const [cam, setCam] = useState(false);
   const [lang, setLang] = useState("Same as I speak"); const [reading, setReading] = useState(""); const [done, setDone] = useState<{ title: string; pages: Read["blocks"][]; how: string; sig: string } | null>(null);
   const [ask, setAsk] = useState(""); const [asking, setAsking] = useState(false); const prevDone = useRef<Read["blocks"][][]>([]);
@@ -52,18 +64,18 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
   const cache = useRef(new WeakMap<HTMLCanvasElement, Record<string, Read>>());
   const fileRef = useRef<HTMLInputElement>(null); const camRef = useRef<HTMLInputElement>(null); const imgBox = useRef<HTMLDivElement>(null); const dragPg = useRef<string | null>(null);
   const doc = docs[Math.min(cur, docs.length - 1)]; const pages = doc.pages; const page = pages.find((p) => p.id === pgId) || pages[0] || null; const pi = page ? pages.indexOf(page) : -1;
-  useBackLayer(prev, () => setPrev(false)); useBackLayer(cropOn, () => setCropOn(false));
+  useBackLayer(prev, () => setPrev(false)); useBackLayer(sign, () => { setSign(false); setPlacing(null); setStrokes([]); }); useBackLayer(cropOn, () => setCropOn(false));
   // keep the work on this phone, so a closed page or a lost signal loses nothing
   const [draft, setDraft] = useState<Draft | null>(null); const ready = useRef(false);
   useEffect(() => { void loadDraft().then((d) => { setDraft(d); ready.current = true; }); }, []);
   useEffect(() => {
     if (!ready.current || draft) return; if (!docs.some((d) => d.pages.length)) { void clearDraft(); return; }
-    const t = setTimeout(() => { void saveDraft(docs.map((d) => ({ id: d.id, name: d.name, pages: d.pages.map((p) => ({ id: p.id, raw: toJpeg(p.raw, 2000, 0.9), rot: p.rot, trim: p.trim, quad: p.quad, filter: p.filter, bright: p.bright })) })), cur); }, 1500);
+    const t = setTimeout(() => { void saveDraft(docs.map((d) => ({ id: d.id, name: d.name, pages: d.pages.map((p) => ({ id: p.id, raw: toJpeg(p.raw, 2000, 0.9), rot: p.rot, trim: p.trim, quad: p.quad, filter: p.filter, bright: p.bright, marks: p.marks })) })), cur); }, 1500);
     return () => clearTimeout(t);
   }, [docs, cur, draft]);
   async function resume() {
     if (!draft) return; setBusy("Bringing your pages back…");
-    try { const out: Doc[] = []; for (const d of draft.docs) { const ps: Pg[] = []; for (const p of d.pages) { const raw = await loadScaled(await (await fetch(p.raw)).blob(), 2000); ps.push({ id: p.id, raw, rot: p.rot, trim: p.trim, quad: p.quad, filter: p.filter as Filter, bright: p.bright, init: { rot: 0, trim: NO_TRIM, quad: null, filter: "original", bright: 0 }, ...render(raw, p.rot, p.filter as Filter, p.trim, p.bright, p.quad) }); } out.push({ id: d.id, name: d.name, pages: ps }); }
+    try { const out: Doc[] = []; for (const d of draft.docs) { const ps: Pg[] = []; for (const p of d.pages) { for (const m of p.marks || []) await loadMark(m.src).catch(() => undefined); const raw = await loadScaled(await (await fetch(p.raw)).blob(), 2000); ps.push({ id: p.id, raw, rot: p.rot, trim: p.trim, quad: p.quad, filter: p.filter as Filter, bright: p.bright, marks: p.marks || [], init: { rot: 0, trim: NO_TRIM, quad: null, filter: "original", bright: 0, marks: [] }, ...render(raw, p.rot, p.filter as Filter, p.trim, p.bright, p.quad, p.marks || []) }); } out.push({ id: d.id, name: d.name, pages: ps }); }
       if (out.length) { setDocs(out); setCur(Math.min(draft.cur, out.length - 1)); } setDraft(null); } catch { setErr("I could not bring the pages back."); setDraft(null); } finally { setBusy(""); }
   }
   const setDoc = (f: (d: Doc) => Doc) => setDocs((l) => l.map((d, i) => (i === Math.min(cur, l.length - 1) ? f(d) : d)));
@@ -85,15 +97,17 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
       const f = files[n]; setBusy(`Preparing page ${n + 1} of ${files.length}…`);
       try {
         if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) { setBusy(`Opening ${f.name}…`); for (const raw of await renderPdf(f, 1500)) made.push(mk(raw, "original", NO_TRIM)); continue; }
-        if (/\.(docx?|xlsx?|pptx?)$/i.test(f.name)) { setErr(`"${f.name}" is a Word or Excel file. Save it as a PDF first, then pick the PDF.`); continue; }
+        if (/\.docx$/i.test(f.name)) { setBusy(`Opening ${f.name}…`); for (const raw of await docxPages(f)) made.push(mk(raw, "original", NO_TRIM)); continue; }
+        if (/\.xlsx$/i.test(f.name)) { setBusy(`Opening ${f.name}…`); for (const raw of await xlsxPages(f)) made.push(mk(raw, "original", NO_TRIM)); continue; }
+        if (/\.(doc|xls|ppt|pptx)$/i.test(f.name)) { setErr(`"${f.name}" is an old Word, Excel or PowerPoint file. Save it again as .docx or .xlsx (or as a PDF), then pick it.`); continue; }
         const raw = await loadScaled(f); made.push(mk(raw, defFilter, auto ? autoTrim(raw) : NO_TRIM));
-      } catch { setErr(`"${f.name}" is not a picture or a PDF. Use a photo, a JPG/PNG file or a PDF.`); }
+      } catch (e) { setErr(/Word|Excel/.test((e as Error).message) ? (e as Error).message : `"${f.name}" could not be opened. Use a photo, a JPG/PNG file, a PDF, or a .docx or .xlsx file.`); }
     }
     if (made.length) { push(); setDoc((d) => ({ ...d, pages: [...d.pages, ...made] })); setPgId(made[0].id); }
     setBusy(""); if (fileRef.current) fileRef.current.value = ""; if (camRef.current) camRef.current.value = "";
   }
-  type Up = { rot?: number; filter?: Filter; trim?: Trim; bright?: number; quad?: Quad | null };
-  const apply = (x: Pg, up: Up): Pg => { const rot = up.rot ?? x.rot; const filter = up.filter ?? x.filter; const bright = up.bright ?? x.bright; const reset = up.rot !== undefined; const trim = up.trim ?? (reset ? NO_TRIM : x.trim); const quad = up.quad !== undefined ? up.quad : up.trim ? null : reset ? null : x.quad; return { ...x, rot, filter, trim, bright, quad, ...render(x.raw, rot, filter, trim, bright, quad) }; };
+  type Up = { rot?: number; filter?: Filter; trim?: Trim; bright?: number; quad?: Quad | null; marks?: Mark[] };
+  const apply = (x: Pg, up: Up): Pg => { const rot = up.rot ?? x.rot; const filter = up.filter ?? x.filter; const bright = up.bright ?? x.bright; const reset = up.rot !== undefined; const trim = up.trim ?? (reset ? NO_TRIM : x.trim); const quad = up.quad !== undefined ? up.quad : up.trim ? null : reset ? null : x.quad; const marks = up.marks ?? x.marks; return { ...x, rot, filter, trim, bright, quad, marks, ...render(x.raw, rot, filter, trim, bright, quad, marks) }; };
   function change(id: string, up: Up) { push(); setBusy("Updating…"); setTimeout(() => { setDoc((d) => ({ ...d, pages: d.pages.map((x) => (x.id === id ? apply(x, up) : x)) })); setBusy(""); }, 20); }
   const allPages = (fn: (p: Pg) => Up) => { push(); setBusy("Updating all pages…"); setTimeout(() => { setDoc((d) => ({ ...d, pages: d.pages.map((x) => apply(x, fn(x))) })); setBusy(""); }, 20); };
   const move = (id: string, d: number) => { push(); setDoc((x) => { const i = x.pages.findIndex((p) => p.id === id), j = i + d; if (i < 0 || j < 0 || j >= x.pages.length) return x; const c = [...x.pages]; [c[i], c[j]] = [c[j], c[i]]; return { ...x, pages: c }; }); };
@@ -140,10 +154,13 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
   async function toText() { await readAll(); }
   async function toTyping() { const r = await readAll(); if (!r?.blocks.length) return; try { sessionStorage.setItem("officials_import_pages", JSON.stringify(r.pages.filter((p) => p.length).map((p) => blocksHtml(p)))); } catch { setErr("This is too long to carry across. Download it as Word instead."); return; } location.href = "/docs/write?from=scan"; }
   async function toStudio() { const r = await readAll(); if (!r?.blocks.length) return; try { sessionStorage.setItem("officials_import_text", blocksText(r.blocks)); } catch { /* fine */ } location.href = "/studio/editor?space=personal&tpl=letterhead"; }
-  const items = (): PackItem[] => pages.map((p) => ({ kind: "page" as const, id: p.id, canvas: p.canvas }));
-  const opts = (): PackOpts => ({ title: doc.name || "Scan", subtitle: "", cover: "none", numbers: false, contents: false, paper: "white", accent: "#0f6b56", maxMB: limit });
+  const items = (): PackItem[] => pages.map((p) => ({ kind: "page" as const, id: p.id, canvas: p.canvas, words: wordsCache.current.get(p.canvas) }));
+  const opts = (): PackOpts => ({ title: doc.name || "Scan", subtitle: "", cover: "none", numbers: false, contents: false, paper: "white", accent: "#0f6b56", maxMB: limit, password: pw.trim() || undefined });
   const need = () => { if (!pages.length) { setErr("Add at least one page first."); return false; } setErr(""); return true; };
-  async function pdfBlob() { const b = await buildFitted(items(), opts()); return b; }
+  async function pdfBlob() {
+    if (searchable) { for (let i = 0; i < pages.length; i++) { if (wordsCache.current.has(pages[i].canvas)) continue; setBusy(`Making the PDF searchable: page ${i + 1} of ${pages.length}…`); try { wordsCache.current.set(pages[i].canvas, await readWords(pages[i].canvas)); } catch { wordsCache.current.set(pages[i].canvas, []); } } }
+    return buildFitted(items(), opts());
+  }
   async function doPdf() { if (!need()) return; setBusy("Making your PDF…"); try { const b = await pdfBlob(); download(b.blob, `${base}.pdf`); setNote(b.fits ? `Done: ${b.pages} pages, ${(b.blob.size / 1e6).toFixed(2)} MB.` : `The PDF is ${(b.blob.size / 1e6).toFixed(2)} MB, over your size limit. Take a few pages out or choose a bigger limit.`); } catch (e) { setErr((e as Error).message || "Could not make the PDF"); } finally { setBusy(""); } }
   async function doJpeg() { if (!need() || !page) return; download(await (await fetch(toJpeg(page.canvas, 2000, 0.9))).blob(), `${base}-page-${pi + 1}.jpg`); setNote(`Page ${pi + 1} saved as a picture.`); }
   async function doZip() { if (!need()) return; setBusy("Packing pictures…"); try { download(makeZip(pages.map((p, n) => ({ name: `${String(n + 1).padStart(2, "0")}.jpg`, data: dataUrlBytes(toJpeg(p.canvas, 2000, 0.88)) }))), `${base}-pictures.zip`); setNote(`Done: ${pages.length} pictures in one ZIP.`); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); } }
@@ -168,7 +185,7 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
     const mv = (m: PointerEvent) => { const x = Math.max(0, Math.min(100, start[i][0] + ((m.clientX - e.clientX) / r.width) * 100)), y = Math.max(0, Math.min(100, start[i][1] + ((m.clientY - e.clientY) / r.height) * 100)); setBox(start.map((c, k) => (k === i ? [x, y] : c)) as Quad); };
     const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); }; window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
   }
-  const edited = !!page && (page.rot !== page.init.rot || page.filter !== page.init.filter || page.bright !== page.init.bright || JSON.stringify(page.trim) !== JSON.stringify(page.init.trim) || JSON.stringify(page.quad) !== JSON.stringify(page.init.quad));
+  const edited = !!page && (page.rot !== page.init.rot || page.filter !== page.init.filter || page.bright !== page.init.bright || JSON.stringify(page.trim) !== JSON.stringify(page.init.trim) || JSON.stringify(page.quad) !== JSON.stringify(page.init.quad) || page.marks.length !== page.init.marks.length);
   const rotated = page ? toJpeg(rotate(page.raw, page.rot), 1100, 0.8) : "";
 
   // ---- paper off a stamp, signature or logo ----
@@ -177,6 +194,24 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
     try { const blob: Blob = await new Promise((res, rej) => page.canvas.toBlob((b) => (b ? res(b) : rej(new Error("Could not read the page"))), "image/jpeg", 0.92)); setMineOut(await removePaper(new File([blob], "page.jpg", { type: "image/jpeg" }))); }
     catch (e) { setErr((e as Error).message || "Could not take the paper away"); } finally { setBusy(""); }
   }
+  function openSign() { setMineList(readKeepers()); setSignTab("pen"); setStrokes([]); setPlacing(null); setCropOn(false); setSign(true); }
+  const CW = 1000; const CH = () => Math.round((CW * (page?.canvas.height || 1400)) / (page?.canvas.width || 1000));
+  function paint() { const c = cvs.current; if (!c) return; const g = c.getContext("2d")!; g.clearRect(0, 0, c.width, c.height); g.strokeStyle = penCol; g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = penW * 2;
+    for (const st of strokes) { g.beginPath(); st.forEach(([x, y], i) => (i ? g.lineTo(x * c.width, y * c.height) : g.moveTo(x * c.width, y * c.height))); if (st.length === 1) g.lineTo(st[0][0] * c.width + 0.1, st[0][1] * c.height); g.stroke(); } }
+  useEffect(() => { if (sign && signTab === "pen") paint(); }); // eslint-disable-line react-hooks/exhaustive-deps
+  const pt = (e: React.PointerEvent): [number, number] => { const r = cvs.current!.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; };
+  async function addMark(src: string, x: number, y: number, w: number) { if (!page) return; await loadMark(src); const m: Mark = { id: uid(), src, x, y, w }; change(page.id, { marks: [...page.marks, m] }); }
+  async function addWriting() {
+    if (!page || !strokes.length) return; const W = page.canvas.width, H = page.canvas.height, k = W / CW; const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d")!; g.strokeStyle = penCol; g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = penW * 2 * k;
+    for (const st of strokes) { g.beginPath(); st.forEach(([x, y], i) => (i ? g.lineTo(x * W, y * H) : g.moveTo(x * W, y * H))); if (st.length === 1) g.lineTo(st[0][0] * W + 0.1, st[0][1] * H); g.stroke(); }
+    await addMark(c.toDataURL("image/png"), 0, 0, 100);
+    if (keepSig) { const xs = strokes.flat().map((p) => p[0]), ys = strokes.flat().map((p) => p[1]); const pad = 0.01; const x0 = Math.max(0, Math.min(...xs) - pad) * W, y0 = Math.max(0, Math.min(...ys) - pad) * H, x1 = Math.min(1, Math.max(...xs) + pad) * W, y1 = Math.min(1, Math.max(...ys) + pad) * H;
+      const o = document.createElement("canvas"); o.width = Math.max(10, x1 - x0); o.height = Math.max(10, y1 - y0); o.getContext("2d")!.drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height); keep("signature", { src: o.toDataURL("image/png"), w: o.width, h: o.height }); setNote("Added to the page. It is also kept as my signature."); } else setNote("Added to the page. Use Undo if you want it off.");
+    setStrokes([]); setSign(false);
+  }
+  async function putIt() { if (!placing) return; await addMark(placing.src, placing.x, placing.y, placing.w); setPlacing(null); setSign(false); setNote("Put on the page. Use Undo if you want it off."); }
+  function startPlace(src: string) { setPlacing({ src, x: 58, y: 76, w: 30 }); }
+  function dragPlace(e: React.PointerEvent) { if (!placing || !signBox.current) return; e.preventDefault(); const el = e.currentTarget as HTMLElement; try { el.setPointerCapture(e.pointerId); } catch { /* fine */ } const r = signBox.current.getBoundingClientRect(); const st = { ...placing }; const mv = (m: PointerEvent) => setPlacing({ ...st, x: Math.max(0, Math.min(100 - st.w, st.x + ((m.clientX - e.clientX) / r.width) * 100)), y: Math.max(0, Math.min(98, st.y + ((m.clientY - e.clientY) / r.height) * 100)) }); const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); }; window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up); }
   async function read() { if (!page) return; setOcr(null); setOcrBusy("Loading the reader (first time only)…"); try { const r = await readText(page.canvas, (x) => setOcrBusy(`Reading… ${Math.round(x * 100)}%`)); setOcr({ text: r.text, conf: r.confidence }); } catch (e) { setErr((e as Error).message || "Could not read the text"); } finally { setOcrBusy(""); } }
   const tickedIds = docs.filter((d) => ticked[d.id]).map((d) => d.id);
 
@@ -184,7 +219,7 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
     <div style={{ display: "grid", gap: ".7rem" }}>
       <style>{CSS}</style>
       {!embedded && <h1>Scan documents</h1>}
-      <p className="muted" style={{ margin: 0 }}>{convert ? "Snap or attach a page, a PDF or pictures. Then turn it into Word, Excel, text, a typed document or a PDF." : "Snap or pick your papers. I trim and clean them. Then save, share or print one PDF. Everything happens on this phone."}</p>
+      <p className="muted" style={{ margin: 0 }}>{signFirst ? "Attach or snap the document, a PDF, a Word or Excel file or pictures. Open a page, tap “Sign or write on this page”, sign with your pen or your saved signature and stamp, then share, print or save it." : convert ? "Snap or attach a page, a PDF or pictures. Then turn it into Word, Excel, text, a typed document or a PDF." : "Snap or pick your papers. I trim and clean them. Then save, share or print one PDF. Everything happens on this phone."}</p>
 
       {draft && <section className="card" role="status" aria-label="Unfinished scans" style={{ padding: ".6rem", display: "grid", gap: ".4rem", borderColor: "#0f6b56" }}>
         <b>You have scans you did not finish</b>
@@ -216,7 +251,7 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
             <button type="button" aria-pressed={!many} className={!many ? "bt sm" : "bt ghost sm"} onClick={() => setMany(false)} style={{ margin: 0, borderRadius: "8px 0 0 8px" }}>One page</button>
             <button type="button" aria-pressed={many} className={many ? "bt sm" : "bt ghost sm"} onClick={() => setMany(true)} style={{ margin: 0, borderRadius: "0 8px 8px 0" }}>Many pages</button>
           </span>
-          <label className="bt ghost" style={{ cursor: "pointer", margin: 0 }}>🖼 Pick pictures or a PDF<input ref={fileRef} type="file" accept="image/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx" multiple hidden onChange={(e) => add(e.target.files)} aria-label="Pick pictures or a PDF" /></label>
+          <label className="bt ghost" style={{ cursor: "pointer", margin: 0 }} title="Photos, PDFs, Word (.docx) or Excel (.xlsx) files">🖼 Pick pictures or a PDF<input ref={fileRef} type="file" accept="image/*,application/pdf,.pdf,.docx,.xlsx,.doc,.xls" multiple hidden onChange={(e) => add(e.target.files)} aria-label="Pick pictures or a PDF" /></label>
         </div>
         <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", alignItems: "center" }}>
           <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={auto} onChange={(e) => setAuto(e.target.checked)} />Cut the edges by itself</label>
@@ -234,13 +269,45 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
           </div>
           {page && <div style={{ display: "grid", gap: ".5rem", minWidth: 0 }}>
             <div className="sc-big">
-              {!cropOn ? <img src={toJpeg(page.canvas, 1100, 0.8)} alt={`Page ${pi + 1} of ${pages.length}`} /> :
+              {sign ? <div ref={signBox} style={{ position: "relative", display: "inline-block", lineHeight: 0, touchAction: signTab === "pen" ? "none" : "auto" }}>
+                  <img src={toJpeg(page.canvas, 1100, 0.8)} alt={`Page ${pi + 1} to sign`} style={{ maxWidth: "100%", maxHeight: "68vh", display: "block" }} />
+                  {signTab === "pen" && <canvas ref={cvs} width={CW} height={CH()} aria-label="Write here with your finger or pen" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", touchAction: "none", cursor: "crosshair" }}
+                    onPointerDown={(e) => { e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* fine */ } drawing.current = true; setStrokes((l) => [...l, [pt(e)]]); }}
+                    onPointerMove={(e) => { if (!drawing.current) return; const q = pt(e); setStrokes((l) => l.map((st, i) => (i === l.length - 1 ? [...st, q] : st))); }}
+                    onPointerUp={() => { drawing.current = false; }} onPointerCancel={() => { drawing.current = false; }} />}
+                  {signTab !== "pen" && placing && <img src={placing.src} alt="Drag me to where it should go" role="slider" aria-label="Drag to move it" style={{ position: "absolute", left: `${placing.x}%`, top: `${placing.y}%`, width: `${placing.w}%`, touchAction: "none", cursor: "move", outline: "2px dashed #0f6b56", background: "rgba(255,255,255,.15)" }} onPointerDown={dragPlace} />}
+                </div>
+              : !cropOn ? <img src={toJpeg(page.canvas, 1100, 0.8)} alt={`Page ${pi + 1} of ${pages.length}`} /> :
                 <div ref={imgBox} style={{ position: "relative", display: "inline-block", lineHeight: 0, touchAction: "none" }}>
                   <img src={rotated} alt="Crop this page" style={{ maxWidth: "100%", maxHeight: "62vh", display: "block" }} />
                   <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} aria-hidden="true"><path fillRule="evenodd" d={`M0 0H100V100H0Z M${box.map((c) => c.join(" ")).join(" L")} Z`} fill="rgba(0,0,0,.5)" /><polygon points={box.map((c) => c.join(",")).join(" ")} fill="none" stroke="#fff" strokeWidth="0.6" vectorEffect="non-scaling-stroke" /></svg>
                   {box.map(([x, y], i) => <span key={i} className="sc-h" role="slider" aria-label={`Crop corner ${["top left", "top right", "bottom right", "bottom left"][i]}`} aria-valuenow={Math.round(x)} style={{ left: `${x}%`, top: `${y}%` }} onPointerDown={(e) => dragH(i, e)} />)}
                 </div>}
             </div>
+            {sign && <div className="card" role="group" aria-label="Sign or write on this page" style={{ padding: ".6rem", display: "grid", gap: ".5rem" }}>
+              <b>Sign or write on this page</b>
+              <div style={{ display: "flex", gap: ".35rem", flexWrap: "wrap" }}>
+                <button type="button" className={signTab === "pen" ? "bt sm" : "bt ghost sm"} aria-pressed={signTab === "pen"} onClick={() => { setSignTab("pen"); setPlacing(null); }} style={{ margin: 0 }}>✍ Write with a pen</button>
+                {Object.keys(mineList).filter((k) => mineList[k]?.src).map((k) => <button key={k} type="button" className={signTab === k ? "bt sm" : "bt ghost sm"} aria-pressed={signTab === k} onClick={() => { setSignTab(k); startPlace(mineList[k].src); }} style={{ margin: 0 }}>Use my {KEEP_NAME[k]}</button>)}
+              </div>
+              {signTab === "pen" ? <>
+                <p className="muted" style={{ margin: 0, fontSize: ".9rem" }}>Write on the page above with your finger or a stylus. It goes exactly where you write.</p>
+                <div style={{ display: "flex", gap: ".4rem", alignItems: "center", flexWrap: "wrap" }}>
+                  {[["#0b2a8a", "Blue"], ["#111111", "Black"], ["#b3261e", "Red"]].map(([c, n]) => <button key={c} type="button" aria-label={`${n} pen`} aria-pressed={penCol === c} onClick={() => setPenCol(c)} style={{ width: 34, height: 34, borderRadius: "50%", background: c, border: penCol === c ? "4px solid #0f6b56" : "2px solid #fff", boxShadow: "0 0 0 1px #888", margin: 0, padding: 0 }} />)}
+                  <label style={{ margin: 0, flex: "1 1 120px" }}>Thickness {penW}<input type="range" aria-label="Pen thickness" min={2} max={14} value={penW} onChange={(e) => setPenW(Number(e.target.value))} /></label>
+                </div>
+                <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={keepSig} onChange={(e) => setKeepSig(e.target.checked)} />Also keep what I wrote as my signature</label>
+                <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
+                  <button type="button" className="bt" disabled={!strokes.length} onClick={() => void addWriting()} style={{ margin: 0 }}>✓ Add to the page</button>
+                  <button type="button" className="bt ghost" disabled={!strokes.length} onClick={() => setStrokes((l) => l.slice(0, -1))} style={{ margin: 0 }}>↶ Take back a stroke</button>
+                  <button type="button" className="bt ghost" disabled={!strokes.length} onClick={() => setStrokes([])} style={{ margin: 0 }}>Clear</button>
+                </div></> : placing && <>
+                <p className="muted" style={{ margin: 0, fontSize: ".9rem" }}>Drag it on the page to where it should go. Make it bigger or smaller below.</p>
+                <label style={{ margin: 0 }}>Size<input type="range" aria-label="Size of what I put on the page" min={8} max={80} value={placing.w} onChange={(e) => setPlacing({ ...placing, w: Number(e.target.value), x: Math.min(placing.x, 100 - Number(e.target.value)) })} /></label>
+                <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt" onClick={() => void putIt()} style={{ margin: 0 }}>✓ Put it here</button></div></>}
+              <button type="button" className="bt ghost sm" onClick={() => { setSign(false); setPlacing(null); setStrokes([]); }} style={{ margin: 0, justifySelf: "start" }}>Close without adding</button>
+              {Object.keys(mineList).filter((k) => mineList[k]?.src).length === 0 && <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>Tip: save your signature or stamp once in “My things I use often” and it will be offered here.</p>}
+            </div>}
             <p className="muted" style={{ margin: 0, textAlign: "center" }}>Page {pi + 1} of {pages.length}</p>
             <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }} role="group" aria-label="Undo">
               <button type="button" className="bt ghost sm" disabled={!past.current.length} onClick={undo} style={{ margin: 0 }}>↶ Undo</button>
@@ -262,11 +329,13 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
                 <button type="button" className="bt ghost sm" onClick={() => change(page.id, { rot: page.rot + 1 })} style={{ margin: 0 }}>↻ Turn right</button>
                 <button type="button" className="bt ghost sm" disabled={pi === 0} onClick={() => move(page.id, -1)} style={{ margin: 0 }}>◀ Move earlier</button>
                 <button type="button" className="bt ghost sm" disabled={pi === pages.length - 1} onClick={() => move(page.id, 1)} style={{ margin: 0 }}>Move later ▶</button>
+                <button type="button" className="bt sm" onClick={openSign} style={{ margin: 0 }}>✍ Sign or write on this page</button>
                 <button type="button" className="bt ghost sm" disabled={pi >= pages.length - 1} onClick={() => sheet2()} style={{ margin: 0 }}>🪪 Front and back on one page</button>
                 <button type="button" className="bt ghost sm" onClick={() => remove(page.id)} style={{ margin: 0 }}>🗑 Delete this page</button>
               </div>
               <div style={{ display: "flex", gap: ".35rem", flexWrap: "wrap" }} role="group" aria-label="Look of this page">{FILTERS.map((f) => <button key={f.id} type="button" className={page.filter === f.id ? "bt sm" : "bt ghost sm"} aria-pressed={page.filter === f.id} onClick={() => change(page.id, { filter: f.id })} style={{ margin: 0 }}>{f.label}</button>)}</div>
               <label style={{ margin: 0 }}>Brightness {page.bright > 0 ? "+" : ""}{page.bright}<input type="range" aria-label="Brightness" min={-50} max={50} step={5} value={page.bright} onChange={(e) => change(page.id, { bright: Number(e.target.value) })} /></label>
+              {page.marks.length > 0 && <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap", alignItems: "center" }}><span className="muted">On this page:</span>{page.marks.map((m, i) => <button key={m.id} type="button" className="bt ghost sm" aria-label={`Take off what I added, number ${i + 1}`} onClick={() => change(page.id, { marks: page.marks.filter((x) => x.id !== m.id) })} style={{ margin: 0 }}>🗑 Take off {i + 1}</button>)}</div>}
               <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
                 <button type="button" className="bt ghost sm" onClick={() => allPages((p) => ({ filter: page.filter, bright: page.bright }))} style={{ margin: 0 }}>Same look on every page</button>
                 <button type="button" className="bt ghost sm" onClick={() => allPages((p) => ({ trim: autoTrim(rotate(p.raw, p.rot)) }))} style={{ margin: 0 }}>Auto-crop every page</button>
@@ -296,6 +365,10 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
         <b>Convert “{doc.name}” to another kind of file</b>
         <span className="muted" style={{ fontSize: ".9rem" }}>Word, Excel, text and the typing page need me to read the writing on the pages first. I read printed and handwritten pages, keep tables as tables, and you can ask for the result in another language.</span>
         <label style={{ margin: 0 }}>Write the result in<select aria-label="Write the result in" value={lang} onChange={(e) => setLang(e.target.value)}>{OUT_LANGS.map((l) => <option key={l} value={l}>{l === "Same as I speak" ? "The same language as the page" : l}</option>)}</select></label>
+        {convert && <>
+        <label style={{ margin: 0, display: "flex", gap: ".4rem", alignItems: "center" }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={searchable} onChange={(e) => setSearchable(e.target.checked)} />Make the PDF searchable (you can search and copy words from it; slower)</label>
+        <label style={{ margin: 0 }}>Password for the PDF (optional)<input aria-label="Password for the PDF" type="text" autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Leave empty for no password" maxLength={40} /></label>
+        </>}
         <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}>
           <button type="button" className="bt" disabled={!!reading || !!busy} onClick={() => void doPdf()} style={{ margin: 0 }}>📄 PDF</button>
           <button type="button" className="bt" disabled={!!reading} onClick={() => void toWord()} style={{ margin: 0 }}>📝 Word (.docx)</button>
@@ -304,6 +377,7 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
           <button type="button" className="bt ghost" disabled={!!reading} onClick={() => void toTyping()} style={{ margin: 0 }}>✍ Open in the typing page</button>
           <button type="button" className="bt ghost" disabled={!!reading} onClick={() => void toStudio()} style={{ margin: 0 }}>🎨 Open in Studio</button>
         </div>
+        {pw.trim() && <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>The PDF will ask for the password “{pw.trim()}” when it is opened. Keep it safe: I cannot recover it.</p>}
         {reading && <p role="status" className="muted" style={{ margin: 0 }}>{reading}</p>}
         {done && done.pages.some((p) => p.length) && <div style={{ display: "grid", gap: ".4rem" }}>
           <b>What I read</b>
@@ -330,6 +404,8 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
           <button type="button" className="bt ghost" onClick={() => void doJpeg()} style={{ margin: 0 }}>This page as a picture (JPEG)</button>
           <button type="button" className="bt ghost" onClick={() => void doZip()} disabled={!!busy} style={{ margin: 0 }}>All pages as pictures (ZIP)</button>
         </div>
+        <label style={{ margin: 0, display: "flex", gap: ".4rem", alignItems: "center" }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={searchable} onChange={(e) => setSearchable(e.target.checked)} />Make the PDF searchable (you can search and copy words from it; slower)</label>
+        <label style={{ margin: 0 }}>Password for the PDF (optional)<input aria-label="Password for the PDF" type="text" autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Leave empty for no password" maxLength={40} /></label>
         <label style={{ margin: 0 }}>PDF size<select aria-label="PDF size" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>{SIZES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</select></label>
         <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>Nothing is uploaded and there is no watermark. Your scans are kept on this phone while you work, so you can come back to them.</p>
       </section>}

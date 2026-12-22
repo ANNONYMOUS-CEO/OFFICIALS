@@ -1,9 +1,11 @@
 import { toJpeg } from "./scan";
 
-export type PackItem = { kind: "heading"; id: string; text: string } | { kind: "page"; id: string; canvas: HTMLCanvasElement };
+export type PackItem = { kind: "heading"; id: string; text: string } | { kind: "page"; id: string; canvas: HTMLCanvasElement; words?: Word[] };
+/** A word found on a page, with where it sits in the picture (pixels): lets the PDF be searched and copied from. */
+export type Word = { text: string; x0: number; y0: number; x1: number; y1: number };
 export type CoverStyle = "none" | "plain" | "band" | "dark" | "gold";
 export type Paper = "white" | "cream" | "grey" | "tint";
-export type PackOpts = { title: string; subtitle: string; cover: CoverStyle; numbers: boolean; contents: boolean; paper: Paper; accent: string; maxMB: number };
+export type PackOpts = { title: string; subtitle: string; cover: CoverStyle; numbers: boolean; contents: boolean; paper: Paper; accent: string; maxMB: number; password?: string };
 
 /** From best quality to smallest. A size limit walks down this ladder until the file fits. */
 const LADDER: { side: number; q: number }[] = [{ side: 1700, q: 0.88 }, { side: 1400, q: 0.78 }, { side: 1150, q: 0.68 }, { side: 950, q: 0.58 }, { side: 750, q: 0.48 }, { side: 600, q: 0.4 }];
@@ -15,7 +17,7 @@ export type Built = { blob: Blob; pages: number; step: number; fits: boolean; to
 
 export async function buildPackPdf(items: PackItem[], o: PackOpts, step = 0): Promise<Built> {
   const { jsPDF } = await import("jspdf");
-  const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
+  const doc = new jsPDF({ unit: "mm", format: "a4", compress: true, ...(o.password ? { encryption: { userPassword: o.password, ownerPassword: o.password + "-owner-" + Math.random().toString(36).slice(2), userPermissions: ["print", "copy"] as ("print" | "copy")[] } } : {}) });
   const W = 210, H = 297, M = 12; const acc = rgb(o.accent);
   const paper: [number, number, number] = o.paper === "cream" ? [251, 246, 233] : o.paper === "grey" ? [241, 243, 242] : o.paper === "tint" ? mix(acc, 0.07) : [255, 255, 255];
   const hasCover = o.cover !== "none"; const imgs = items.filter((i): i is Extract<PackItem, { kind: "page" }> => i.kind === "page");
@@ -74,6 +76,10 @@ export async function buildPackPdf(items: PackItem[], o: PackOpts, step = 0): Pr
     const boxW = W - 2 * M, boxH = H - 2 * M - topPad - botPad; const r = pg.canvas.width / pg.canvas.height;
     let w = boxW, h = boxW / r; if (h > boxH) { h = boxH; w = boxH * r; }
     doc.addImage(toJpeg(pg.canvas, L.side, L.q), "JPEG", (W - w) / 2, M + topPad + (boxH - h) / 2, w, h, undefined, "FAST");
+    if (pg.words?.length) { // invisible text on top of the picture: the page looks the same but can be searched and copied
+      const ox = (W - w) / 2, oy = M + topPad + (boxH - h) / 2, kx = w / pg.canvas.width, ky = h / pg.canvas.height; doc.setFont("helvetica", "normal"); doc.setTextColor(0, 0, 0);
+      for (const wd of pg.words) { const t = wd.text.replace(/[^\u0020-\u00ff]/g, "?"); if (!t.trim()) continue; const hh = (wd.y1 - wd.y0) * ky; doc.setFontSize(Math.max(3, Math.min(40, (hh / 0.3528) * 0.8))); try { doc.text(t, ox + wd.x0 * kx, oy + wd.y1 * ky - hh * 0.2, { renderingMode: "invisible", baseline: "alphabetic" } as never); } catch { /* skip a word the PDF cannot hold */ } }
+    }
     foot(first + n + 1);
   });
   if (!started) { bg(); doc.setFontSize(14); doc.setTextColor(110, 120, 116); doc.text("Nothing added yet", W / 2, 140, { align: "center" }); }

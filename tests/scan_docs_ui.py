@@ -48,6 +48,17 @@ with sync_playwright() as p:
     pg.get_by_text("More: take the paper off").click(); pg.get_by_role("button",name="🧽 Take the paper off this page").click(); pg.wait_for_selector('img[alt="Cleaned picture with no background"]',timeout=30000)
     pg.get_by_label("It is my").select_option("stamp"); pg.get_by_role("button",name="Save as my stamp").click(); pg.wait_for_selector("text=Saved as my main stamp",timeout=10000)
     ck("stamp kept as my main one", pg.evaluate("!!JSON.parse(localStorage.getItem('officials_keepers')).stamp"))
+    # sign a page with a pen, keep it as my signature, put it on another page
+    pg.get_by_role("button",name="Page 1").click(); pg.get_by_role("button",name="✍ Sign or write on this page").evaluate("e=>e.click()"); cv=pg.get_by_label("Write here with your finger or pen"); cv.wait_for(); cv.scroll_into_view_if_needed(); pg.wait_for_timeout(400); bb=cv.bounding_box(); print("CVBOX",bb)
+    before_s=pg.locator('img[alt^="Page 1"]').first.get_attribute("src")
+    pg.mouse.move(bb["x"]+40,bb["y"]+bb["height"]*0.3); pg.mouse.down(); pg.mouse.move(bb["x"]+120,bb["y"]+bb["height"]*0.2,steps=8); pg.mouse.move(bb["x"]+200,bb["y"]+bb["height"]*0.35,steps=8); pg.mouse.up()
+    pg.get_by_label("Also keep what I wrote as my signature").check(); pg.get_by_role("button",name="✓ Add to the page").click(); pg.wait_for_timeout(1500)
+    ck("pen writing is added to the page", pg.locator('img[alt^="Page 1 of"]').first.get_attribute("src")!=before_s and pg.get_by_role("button",name=re.compile("Take off what I added")).count()==1)
+    ck("it is also kept as my signature", pg.evaluate("!!JSON.parse(localStorage.getItem('officials_keepers')||'{}').signature"))
+    pg.get_by_role("button",name="✍ Sign or write on this page").evaluate("e=>e.click()"); pg.get_by_role("button",name="Use my signature").click(); pg.get_by_role("button",name="✓ Put it here").click(); pg.wait_for_timeout(1500)
+    ck("my saved signature is put on the page", pg.get_by_role("button",name=re.compile("Take off what I added")).count()==2)
+    pg.get_by_role("button",name=re.compile("Take off what I added, number 2")).click(); pg.wait_for_timeout(800); ck("one mark can be taken off", pg.get_by_role("button",name=re.compile("Take off what I added")).count()==1)
+    pg.get_by_role("button",name="⟲ Undo all edits on this page").click(); pg.wait_for_timeout(900); ck("undo all edits removes the writing too", pg.get_by_role("button",name=re.compile("Take off what I added")).count()==0)
     # unfinished scans come back after the page is closed
     pg.wait_for_timeout(2500); pg.goto("http://localhost:3100/studio/scan?tab=docs"); pg.wait_for_selector("text=You have scans you did not finish",timeout=10000)
     pg.get_by_role("button",name="Continue where I stopped").click(); pg.wait_for_selector('img[alt^="Page 1 of"]',timeout=30000)

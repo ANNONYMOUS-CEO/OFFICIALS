@@ -16,3 +16,13 @@ export async function readText(c: HTMLCanvasElement, onProgress?: (p: number) =>
   const text = String(r.data.text || "").replace(/\n{3,}/g, "\n\n").trim();
   return { text, confidence: Math.round(r.data.confidence || 0) };
 }
+
+/** Every word on the page with where it sits, so a scanned PDF can be searched. */
+export async function readWords(c: HTMLCanvasElement, onProgress?: (p: number) => void): Promise<import("./packpdf").Word[]> {
+  if (!worker) { await readText(c, onProgress).catch(() => undefined); }
+  const w = await worker!; const r = await w.recognize(c, {}, { blocks: true });
+  const words: import("./packpdf").Word[] = [];
+  const pull = (d: any) => { for (const x of (d?.words || [])) if (x.text && x.bbox) words.push({ text: String(x.text), x0: x.bbox.x0, y0: x.bbox.y0, x1: x.bbox.x1, y1: x.bbox.y1 }); };
+  if (r.data.words?.length) pull(r.data); else for (const b of r.data.blocks || []) for (const pa of b.paragraphs || []) for (const l of pa.lines || []) pull(l);
+  return words;
+}
