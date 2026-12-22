@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "../lib/backlayer";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addShelf, cloudShelf, cloudShelfPull, deleteShelf, listShelf, shelfToCloud, type ShelfItem } from "../lib/shelf";
 import { signedIn } from "../lib/cloud";
@@ -8,6 +9,8 @@ import { loadImg, removePaper } from "../lib/layers";
 type Pic = { src: string; w?: number; h?: number };
 /** "Choose another one": pick from everything saved (this phone or the cloud), add one from the phone, or keep the current main one on the shelf for later. */
 export default function ShelfSheet({ kind, name, main, onOnce, onMain, onClose }: { kind: string; name: string; main?: Pic; onOnce: (p: Pic) => void; onMain: (p: Pic) => void; onClose: () => void }) {
+  useBackLayer(true, onClose);
+
   const [items, setItems] = useState<ShelfItem[]>([]); const [cloud, setCloud] = useState<{ id: string; label: string }[] | null>(null);
   const [label, setLabel] = useState(""); const [toCloud, setToCloud] = useState(false); const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   const file = useRef<HTMLInputElement>(null); const online = typeof window !== "undefined" && signedIn();

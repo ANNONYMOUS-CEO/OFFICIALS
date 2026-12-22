@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "../lib/backlayer";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { activeSpaceId } from "../lib/spaces";
@@ -25,6 +26,8 @@ async function asDataUrl(src: string | null | undefined): Promise<string | null>
 
 /** Asks the questions for one design, one at a time, then shows it in every style so the person can pick, download or save. */
 export default function DesignWizard({ kind, onClose }: { kind: DKind; onClose: () => void }) {
+  useBackLayer(true, onClose);
+
   const fields = kind.fields; const n = fields.length;
   const [step, setStep] = useState<"ask" | "result">("ask"); const [i, setI] = useState(0); const [vals, setVals] = useState<Vals>({});
   const [items, setItems] = useState<Item[]>([{ description: "", qty: "1", unitPrice: "" }]);

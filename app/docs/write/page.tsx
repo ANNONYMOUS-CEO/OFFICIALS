@@ -20,6 +20,7 @@ import { answersText, esc, today, type Tpl } from "../../../lib/doctemplates";
 import { KINDS, markToHtml, restructure } from "../../../lib/restructure";
 import DocLibrary from "../../../components/DocLibrary";
 import { addShelf } from "../../../lib/shelf";
+import { useBackLayer } from "../../../lib/backlayer";
 import ShelfSheet from "../../../components/ShelfSheet";
 import TemplateFlow from "../../../components/TemplateFlow";
 import OutputSheet, { type OutItem } from "../../../components/OutputSheet";
@@ -54,6 +55,8 @@ export default function Write() {
   const [ins, setIns] = useState<"home" | "studio" | "phone" | "details" | "tables" | "clips">("home"); const [myTables, setMyTables] = useState<SavedTable[]>([]); const [phoneObj, setPhoneObj] = useState<File | null>(null); const [phoneThumb, setPhoneThumb] = useState(""); const [designPick, setDesignPick] = useState<DesignRow | null>(null);
   const [prev, setPrev] = useState(false); const [rs, setRs] = useState<null | { kind: string; hint: string; busy: boolean; err: string; scope: "all" | "sel"; text: string }>(null); const [bubble, setBubble] = useState<null | { x: number; y: number; inMv: boolean }>(null); const [tplSheet, setTplSheet] = useState<null | { id: string; step: "pick" | "how" | "ask" }>(null);
   const [view, setView] = useState<"choose" | "edit">("choose"); const [flow, setFlow] = useState<null | { tpl: Tpl; ai: boolean }>(null); const [hasDraft, setHasDraft] = useState(false);
+  // the phone's Back button and the swipe back/forward step through the screens inside this page
+  useBackLayer(view === "edit", () => { save(); setView("choose"); }, () => setView("edit"));
 
   // ---- setup ----
   useEffect(() => {
@@ -308,6 +311,9 @@ export default function Write() {
   }
   // ---- "check the suggested output": a cleaner version of the whole document, to accept or leave ----
   const [sg, setSg] = useState<null | { busy: boolean; err: string; mine: string; html: string; view: "suggested" | "mine"; pages: number }>(null);
+  // (the Insert sheet is not a back layer: closing it by Back scrolled the page away from the picture just added)
+  useBackLayer(!!sg, () => setSg(null));
+  useBackLayer(!!rs, () => setRs(null));
   async function checkSuggested() {
     setPrev(false); docPages(); const list = pagesRef.current; const parts: string[] = [];
     for (const h of list) { const d = document.createElement("div"); d.className = "body"; d.style.cssText = `position:fixed;left:-10000px;top:0;width:${PW}px;opacity:0;pointer-events:none`; d.innerHTML = h; document.body.appendChild(d); parts.push(textOfPage(d)); d.remove(); }
@@ -446,6 +452,7 @@ export default function Write() {
   function nudge(key: string, dx: number, dy: number) { if (key === "text") setShift((s0) => ({ x: Math.max(-15, Math.min(60, s0.x + dx)), y: Math.max(-15, Math.min(120, s0.y + dy)) })); else setHeader((h0) => (h0 ? { ...h0, dx: (h0.dx || 0) + dx, dy: (h0.dy || 0) + dy } : h0)); }
   function nudgeReset() { setShift({ x: 0, y: 0 }); setHeader((h0) => (h0 ? { ...h0, dx: 0, dy: 0 } : h0)); }
   const [tblOpen, setTblOpen] = useState(false); const [tblEdit, setTblEdit] = useState<string | null>(null);
+  useBackLayer(tblOpen, () => { setTblOpen(false); setTblEdit(null); });
   async function putTable(d: import("../../../lib/tablepdf").TableDoc) {
     try { try { saveTable(d); } catch { /* the picture still goes in */ } const png = tablePicture(d); if (tblEdit) { const im = await loadImg(png); patch(tblEdit, { orig: png, src: png, nw: im.naturalWidth, nh: im.naturalHeight, name: d.title || "Table", tdoc: d }); setTblEdit(null); setTblOpen(false); setLive("Table updated."); return; } const l = await addLayer("table", png, d.title || "Table"); patch(l.id, { tdoc: d }); tick(l.id, true); setTblOpen(false); setLive("Table added under your text. Tap it any time to change it, or drag it in Preview to move it."); } catch (e) { setErr((e as Error).message || "Could not add the table"); }
   }

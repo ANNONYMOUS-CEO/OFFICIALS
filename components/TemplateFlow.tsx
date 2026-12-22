@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "../lib/backlayer";
 import { useEffect, useRef, useState } from "react";
 import { LANGS, canDictate, startDictation, type Dictation } from "../lib/dictate";
 import type { Tpl } from "../lib/doctemplates";
@@ -13,6 +14,8 @@ type Props = {
 };
 /** Asks for each part of a document one after another (typing or speaking, "next section" moves on), then hands the answers back. */
 export default function TemplateFlow({ tpl, lang, aiFinish, startAt = "how", onLayout, onFinish, onWrite, onClose }: Props) {
+  useBackLayer(true, onClose);
+
   const [step, setStep] = useState<"how" | "ask" | "done">(startAt); const [i, setI] = useState(0); const [vals, setVals] = useState<Record<string, string>>({});
   const [talk, setTalk] = useState(false); const [err, setErr] = useState(""); const stop = useRef<null | Dictation>(null); const [can, setCan] = useState(false); const valsRef = useRef(vals); valsRef.current = vals;
   useEffect(() => setCan(canDictate()), []); useEffect(() => () => { stop.current?.(); }, []);

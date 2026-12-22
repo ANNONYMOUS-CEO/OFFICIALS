@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "../lib/backlayer";
 import { useEffect, useRef, useState } from "react";
 
 export type PenResult = { src: string; x: number; y: number; w: number }; // x, y, w in mm on an A4 sheet
@@ -8,6 +9,8 @@ const WIDTHS: [number, string][] = [[0.0022, "Thin"], [0.0042, "Medium"], [0.008
 
 /** Write with a finger, a pen or the mouse right on the page. The writing becomes a see-through picture placed where it was written. */
 export default function PenPad({ page, onDone, onCancel }: { page?: string; onDone: (r: PenResult) => void; onCancel: () => void }) {
+  useBackLayer(true, onCancel);
+
   const box = useRef<HTMLDivElement>(null); const cv = useRef<HTMLCanvasElement>(null);
   const [strokes, setStrokes] = useState<Stroke[]>([]); const cur = useRef<Stroke | null>(null); const [colour, setColour] = useState(COLOURS[0][0]); const [wid, setWid] = useState(WIDTHS[1][0]);
   const [size, setSize] = useState({ w: 300, h: 424 }); const [err, setErr] = useState("");

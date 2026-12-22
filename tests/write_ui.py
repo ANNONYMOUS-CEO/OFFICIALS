@@ -40,7 +40,7 @@ with sync_playwright() as p:
     with pg.expect_file_chooser() as fc: pg.get_by_role("button",name="From my phone").click()
     fc.value.set_files("/tmp/scan1.jpg"); pg.get_by_role("button",name="Just use it as a picture").click(); pg.wait_for_selector(".paper .body img[data-kind=pic]",timeout=15000); ck("picture from phone inserted in the text", True)
     # long press on picture -> menu -> movable
-    box=pg.locator(".paper .body img[data-kind=pic]").bounding_box(); pg.mouse.move(box["x"]+20,box["y"]+20); pg.mouse.down(); pg.wait_for_timeout(800); pg.mouse.up()
+    pg.locator(".paper .body img[data-kind=pic]").scroll_into_view_if_needed(); pg.wait_for_timeout(300); box=pg.locator(".paper .body img[data-kind=pic]").bounding_box(); pg.mouse.move(box["x"]+20,box["y"]+20); pg.mouse.down(); pg.wait_for_timeout(800); pg.mouse.up()
     pg.get_by_role("menuitem",name="Make movable").click(); ck("picture becomes movable on long press", pg.locator(".mv img").count()==1 and pg.locator(".paper .body > div:not(.mv) img, .paper .body > img").count()==0)
     pg.locator(".mv img").click(button="right"); pg.get_by_role("menuitem",name="Keep in the text").click(); ck("picture kept in text again", pg.locator(".mv").count()==0 and pg.locator(".paper .body img[data-kind=pic]").count()==1)
     # highlighted words -> movable box

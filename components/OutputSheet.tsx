@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "../lib/backlayer";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { renderPdf } from "../lib/pdfpreview";
 import { download, makeZip } from "../lib/scan";
@@ -44,12 +45,7 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
   useEffect(() => { const t = setTimeout(() => run(off), 120); return () => clearTimeout(t); }, [off, run]);
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   // the phone's own Back button closes the preview and returns to the document, not to the list of templates
-  const pushed = useRef(false);
-  useEffect(() => {
-    try { history.pushState({ officialsPreview: 1 }, ""); pushed.current = true; } catch { /* fine */ }
-    const pop = () => { pushed.current = false; onCloseRef.current(); }; window.addEventListener("popstate", pop);
-    return () => { window.removeEventListener("popstate", pop); if (pushed.current) { pushed.current = false; try { history.back(); } catch { /* fine */ } } };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useBackLayer(true, () => onCloseRef.current());
   const onCloseRef = useRef(onClose); onCloseRef.current = onClose;
 
   const [penOn, setPenOn] = useState(false); const penAuto = useRef(false);
