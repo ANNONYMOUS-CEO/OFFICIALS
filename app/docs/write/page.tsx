@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../../lib/api";
 import { activeSpaceId } from "../../../lib/spaces";
 import { LANGS, canDictate, startDictation, type Dictation } from "../../../lib/dictate";
-import { designPicture, listDesigns, type DesignRow } from "../../../lib/designimg";
+import { designPicture, listMyDesigns, type DesignRow } from "../../../lib/designimg";
 import { loadScaled, download, toJpeg } from "../../../lib/scan";
 import { readText } from "../../../lib/ocr";
 import { signatureFromPhoto } from "../../../lib/signature";
@@ -145,7 +145,7 @@ export default function Write() {
   }
   function closeInsert() { setSheet(false); setIns("home"); setPhoneObj(null); setPhoneThumb(""); setDesignPick(null); if (phoneFile.current) phoneFile.current.value = ""; }
   function phoneChosen(f: File | undefined) { if (!f) return; setPhoneObj(f); setPhoneThumb(URL.createObjectURL(f)); setIns("phone"); }
-  async function openDesigns() { setDesigns(null); try { setDesigns(await listDesigns(activeSpaceId())); } catch { setDesigns([]); } }
+  async function openDesigns() { setDesigns(null); try { setDesigns(await listMyDesigns()); } catch { setDesigns([]); } }
   async function useDesign(d: DesignRow, kind: Kind) {
     setBusy("Bringing it in…");
     try { const r = await designPicture(d.id); if (kind === "head") { setHeader(await makeHeader(r.src, r.w, r.h, r.name)); setHdrOn(false); setLive("Letterhead attached and kept aside. Tick “Use the letterhead” under Attached to this document when you want it behind your text."); } else if (kind === "logo" || kind === "signature" || kind === "stamp") await addLayer(kind, r.src, r.name); else insertHtml(imgHtml(r.src, SIZE[kind] || 420, kind)); closeInsert(); }

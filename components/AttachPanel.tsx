@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { listAllShelf, type ShelfItem } from "../lib/shelf";
 import { KEEP_NAME, addCustomKind, type Keeper } from "../lib/keepers";
 import SourceSheet from "./SourceSheet";
 import SetsView, { type SetPic } from "./SetsView";
@@ -15,6 +16,8 @@ function Sec({ id, title, sub, open, setOpen, children }: { id: string; title: s
 /** One simple place to attach things to the document: just this time, my main ones, or a saved name. Everything starts closed. */
 export default function AttachPanel(p: Props) {
   const [open, setOpen] = useState<"" | "temp" | "main" | "sets" | "saved">(""); const [src, setSrc] = useState<null | { k: string; mode: "temp" | "main" }>(null); const [newKind, setNewKind] = useState(""); const [err, setErr] = useState("");
+  const [named, setNamed] = useState<ShelfItem[]>([]);
+  useEffect(() => { if (open === "main") void listAllShelf().then(setNamed).catch(() => setNamed([])); }, [open, p.kept]);
   const toggle = (id: "temp" | "main" | "sets" | "saved") => (v: boolean) => setOpen(v ? id : "");
   return <div style={{ display: "grid", gap: ".4rem" }}>
     <Sec id="att-temp" title="Use just this time" sub="Add something to this document only. It is not saved." open={open === "temp"} setOpen={toggle("temp")}>
@@ -25,7 +28,7 @@ export default function AttachPanel(p: Props) {
     <Sec id="att-main" title="My main ones" sub="The ones you always use. Tick the ones you want on this document." open={open === "main"} setOpen={toggle("main")}>
       {p.kinds.map((k) => { const it = p.kept[k]; return it
         ? <div key={k} className="trow"><img className="th" src={it.src} alt="" style={{ height: k === "letterhead" ? 52 : 40, objectFit: k === "letterhead" ? "cover" : "contain" }} /><label className="tick"><input type="checkbox" checked={p.isUsed(k)} onChange={(e) => p.onUseKept(k, e.target.checked)} />Use my {KEEP_NAME[k]}</label><div className="acts"><button type="button" className="bt ghost sm" aria-label={`Replace my ${KEEP_NAME[k]}`} onClick={() => setSrc({ k, mode: "main" })}>Replace</button><button type="button" className="bt ghost sm" aria-label={`Forget my ${KEEP_NAME[k]}`} onClick={() => p.onForget(k)}>Forget</button></div></div>
-        : <div key={k} className="trow"><span className="th none" aria-hidden="true">＋</span><span className="tick muted">No {KEEP_NAME[k]} saved yet</span><div className="acts"><button type="button" className="bt sm" aria-label={`Attach my ${KEEP_NAME[k]}`} onClick={() => setSrc({ k, mode: "main" })}>＋ Attach</button></div></div>; })}
+        : <div key={k} className="trow"><span className="th none" aria-hidden="true">＋</span><span className="tick muted">No {KEEP_NAME[k]} saved yet{named.some((x) => x.kind === k) ? ". These are saved under names:" : ""}</span><div className="acts"><button type="button" className="bt sm" aria-label={`Attach my ${KEEP_NAME[k]}`} onClick={() => setSrc({ k, mode: "main" })}>＋ Attach</button></div></div>; }).flatMap((row, i) => { const k = p.kinds[i]; const it = p.kept[k]; if (it) return [row]; const f = named.filter((x) => x.kind === k); return [row, ...f.map((x) => <div key={k + x.id} className="trow"><img className="th" src={x.src} alt="" style={{ height: k === "letterhead" ? 52 : 40, objectFit: k === "letterhead" ? "cover" : "contain" }} /><span className="tick">{x.label}</span><div className="acts"><button type="button" className="bt ghost sm" aria-label={`Make ${x.label} my main ${KEEP_NAME[k]}`} onClick={() => void p.onMain(k, { src: x.src, w: x.w, h: x.h })}>Make it my main one</button></div></div>)]; })}
       <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
         <button type="button" className="bt sm" onClick={() => p.kinds.filter((k) => p.kept[k] && !p.isUsed(k)).forEach((k) => p.onUseKept(k, true))} style={{ margin: 0 }}>Use all</button>
         <button type="button" className="bt ghost sm" onClick={() => p.kinds.filter((k) => p.kept[k] && p.isUsed(k)).forEach((k) => p.onUseKept(k, false))} style={{ margin: 0 }}>Untick all</button></div>
