@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { FILTERS, applyFilter, download, loadScaled, makeZip, dataUrlBytes, rotate, toJpeg, crop, autoTrim, NO_TRIM, type Trim, type Filter } from "../../../lib/scan";
+import { readText } from "../../../lib/ocr";
 import { buildFitted, type CoverStyle, type Paper, type PackItem, type PackOpts } from "../../../lib/packpdf";
 
 type Pg = { kind: "page"; id: string; raw: HTMLCanvasElement; rot: number; trim: Trim; filter: Filter; canvas: HTMLCanvasElement; thumb: string };
@@ -73,6 +74,8 @@ export default function PackPage() {
     try { const files = pages.map((p, n) => ({ name: `${String(n + 1).padStart(2, "0")}.jpg`, data: dataUrlBytes(toJpeg(p.canvas, 1700, 0.85)) })); download(makeZip(files), `${base}-pictures.zip`); setNote(`Done: ${files.length} pictures in one ZIP.`); }
     catch (e) { setErr((e as Error).message || "Could not make the ZIP"); } finally { setBusy(""); }
   }
+  const [ocr, setOcr] = useState<{ text: string; conf: number } | null>(null); const [ocrBusy, setOcrBusy] = useState("");
+  async function read(p: Pg) { setOcr(null); setOcrBusy("Loading the reader (first time only)…"); try { const r = await readText(p.canvas, (x) => setOcrBusy(`Reading… ${Math.round(x * 100)}%`)); setOcr({ text: r.text, conf: r.confidence }); } catch { setErr("Could not read this page. Try Clean or Black & white first."); } finally { setOcrBusy(""); } }
   const cur = edit ? pages.find((p) => p.id === edit) : null; let n = 0;
 
   return (
@@ -132,7 +135,20 @@ export default function PackPage() {
           <div style={{ display: "flex", gap: ".4rem", marginTop: ".5rem" }}>
             <button type="button" className="bt ghost" onClick={() => change(cur.id, { rot: cur.rot + 3 })}>↺ Turn left</button>
             <button type="button" className="bt ghost" onClick={() => change(cur.id, { rot: cur.rot + 1 })}>↻ Turn right</button>
-            <button type="button" className="bt" style={{ marginLeft: "auto" }} onClick={() => setEdit(null)}>Done</button>
+            <button type="button" className="bt" style={{ marginLeft: "auto" }} onClick={() => { setEdit(null); setOcr(null); }}>Done</button>
+          </div>
+          <div style={{ marginTop: ".6rem" }}>
+            <button type="button" className="bt ghost" disabled={!!ocrBusy} onClick={() => read(cur)}>Read the text</button>
+            {ocrBusy && <span className="muted" role="status"> {ocrBusy}</span>}
+            {ocr && <div style={{ marginTop: ".5rem" }}>
+              {ocr.text ? <>
+                <p className="muted" style={{ margin: ".2rem 0" }}>{ocr.conf >= 75 ? "Looks clear." : "Not very sure about this one. Check it before you use it."} Handwriting is read poorly; typed or printed pages work best.</p>
+                <textarea aria-label="Text read from the page" rows={6} value={ocr.text} onChange={(e) => setOcr({ ...ocr, text: e.target.value })} />
+                <div style={{ display: "flex", gap: ".4rem", marginTop: ".3rem" }}>
+                  <button type="button" className="bt ghost sm" onClick={() => navigator.clipboard?.writeText(ocr.text)}>Copy</button>
+                  <button type="button" className="bt ghost sm" onClick={() => download(new Blob([ocr.text], { type: "text/plain" }), `${base}-text.txt`)}>Download .txt</button>
+                </div></> : <p className="muted">No text found on this page.</p>}
+            </div>}
           </div>
         </div>
       </div>}
