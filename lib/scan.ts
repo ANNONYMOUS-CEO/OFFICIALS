@@ -108,3 +108,27 @@ export function download(blob: Blob, name: string) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
+
+export type Trim = { l: number; t: number; r: number; b: number }; // percent cut from each side
+export const NO_TRIM: Trim = { l: 0, t: 0, r: 0, b: 0 };
+
+export function crop(src: HTMLCanvasElement, t: Trim): HTMLCanvasElement {
+  if (!t.l && !t.t && !t.r && !t.b) return src;
+  const x = Math.round(src.width * t.l / 100), y = Math.round(src.height * t.t / 100);
+  const w = Math.max(20, Math.round(src.width * (100 - t.l - t.r) / 100)), h = Math.max(20, Math.round(src.height * (100 - t.t - t.b) / 100));
+  const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d")!.drawImage(src, x, y, w, h, 0, 0, w, h); return c;
+}
+
+/** Finds where the paper starts: rows and columns that are mostly much darker or different from the paper are table, hands or floor. */
+export function autoTrim(src: HTMLCanvasElement): Trim {
+  const s = document.createElement("canvas"); const k = Math.min(1, 300 / Math.max(src.width, src.height)); s.width = Math.max(10, Math.round(src.width * k)); s.height = Math.max(10, Math.round(src.height * k));
+  const g = s.getContext("2d")!; g.drawImage(src, 0, 0, s.width, s.height); const d = g.getImageData(0, 0, s.width, s.height).data; const W = s.width, H = s.height;
+  const lum = (x: number, y: number) => { const i = (y * W + x) * 4; return 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; };
+  const mid: number[] = []; for (let y = Math.floor(H * .3); y < H * .7; y++) for (let x = Math.floor(W * .3); x < W * .7; x++) mid.push(lum(x, y));
+  mid.sort((a, b) => a - b); const paper = mid[Math.floor(mid.length * .85)] || 200; const isPaper = (v: number) => v > paper * 0.72;
+  const rowOk = (y: number) => { let n = 0; for (let x = 0; x < W; x++) if (isPaper(lum(x, y))) n++; return n / W > .6; };
+  const colOk = (x: number) => { let n = 0; for (let y = 0; y < H; y++) if (isPaper(lum(x, y))) n++; return n / H > .6; };
+  let t = 0, b = H - 1, l = 0, r = W - 1; while (t < H / 3 && !rowOk(t)) t++; while (b > H * 2 / 3 && !rowOk(b)) b--; while (l < W / 3 && !colOk(l)) l++; while (r > W * 2 / 3 && !colOk(r)) r--;
+  const pc = (v: number, n: number) => Math.max(0, Math.min(30, (v / n) * 100));
+  return { l: pc(l, W), t: pc(t, H), r: pc(W - 1 - r, W), b: pc(H - 1 - b, H) };
+}

@@ -1,9 +1,9 @@
 "use client";
 import { useRef, useState } from "react";
-import { FILTERS, applyFilter, download, loadScaled, makeZip, dataUrlBytes, rotate, toJpeg, type Filter } from "../../../lib/scan";
+import { FILTERS, applyFilter, download, loadScaled, makeZip, dataUrlBytes, rotate, toJpeg, crop, autoTrim, NO_TRIM, type Trim, type Filter } from "../../../lib/scan";
 import { buildFitted, type CoverStyle, type Paper, type PackItem, type PackOpts } from "../../../lib/packpdf";
 
-type Pg = { kind: "page"; id: string; raw: HTMLCanvasElement; rot: number; filter: Filter; canvas: HTMLCanvasElement; thumb: string };
+type Pg = { kind: "page"; id: string; raw: HTMLCanvasElement; rot: number; trim: Trim; filter: Filter; canvas: HTMLCanvasElement; thumb: string };
 type Hd = { kind: "heading"; id: string; text: string };
 type Item = Pg | Hd;
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -11,7 +11,7 @@ const SIZES = [{ v: 0, l: "Best quality" }, { v: 2, l: "Under 2 MB" }, { v: 1, l
 const COVERS: [CoverStyle, string][] = [["none", "No cover"], ["plain", "Plain"], ["band", "Colour band"], ["dark", "Dark"], ["gold", "Gold frame"]];
 const PAPERS: [Paper, string][] = [["white", "White"], ["cream", "Cream"], ["grey", "Light grey"], ["tint", "Soft colour"]];
 
-function render(raw: HTMLCanvasElement, rot: number, f: Filter) { const r = rotate(raw, rot); const c = applyFilter(r, f); return { canvas: c, thumb: toJpeg(c, 360, 0.6) }; }
+function render(raw: HTMLCanvasElement, rot: number, f: Filter, tr: Trim = NO_TRIM) { const r = crop(rotate(raw, rot), tr); const c = applyFilter(r, f); return { canvas: c, thumb: toJpeg(c, 360, 0.6) }; }
 
 export default function PackPage() {
   const [items, setItems] = useState<Item[]>([]); const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [note, setNote] = useState("");
@@ -26,16 +26,16 @@ export default function PackPage() {
     const made: Pg[] = [];
     for (let n = 0; n < files.length; n++) {
       setBusy(`Preparing page ${n + 1} of ${files.length}…`);
-      try { const raw = await loadScaled(files[n]); const r = render(raw, 0, defFilter); made.push({ kind: "page", id: uid(), raw, rot: 0, filter: defFilter, ...r }); }
+      try { const raw = await loadScaled(files[n]); const r = render(raw, 0, defFilter); made.push({ kind: "page", id: uid(), raw, rot: 0, trim: NO_TRIM, filter: defFilter, ...r }); }
       catch { setErr(`"${files[n].name}" is not a picture. Use a photo or a JPG/PNG file.`); }
     }
     setItems((l) => [...l, ...made]); setBusy("");
     if (fileRef.current) fileRef.current.value = ""; if (camRef.current) camRef.current.value = "";
   }
   const patch = (id: string, p: Partial<Pg>) => setItems((l) => l.map((i) => (i.id === id && i.kind === "page" ? { ...i, ...p } : i)));
-  function change(id: string, up: { rot?: number; filter?: Filter }) {
-    const pg = pages.find((p) => p.id === id); if (!pg) return; const rot = up.rot ?? pg.rot; const filter = up.filter ?? pg.filter;
-    setBusy("Updating…"); setTimeout(() => { patch(id, { rot, filter, ...render(pg.raw, rot, filter) }); setBusy(""); }, 20);
+  function change(id: string, up: { rot?: number; filter?: Filter; trim?: Trim }) {
+    const pg = pages.find((p) => p.id === id); if (!pg) return; const rot = up.rot ?? pg.rot; const filter = up.filter ?? pg.filter; const trim = up.trim ?? (up.rot !== undefined ? NO_TRIM : pg.trim);
+    setBusy("Updating…"); setTimeout(() => { patch(id, { rot, filter, trim, ...render(pg.raw, rot, filter, trim) }); setBusy(""); }, 20);
   }
   const move = (id: string, d: number) => setItems((l) => { const i = l.findIndex((x) => x.id === id), j = i + d; if (i < 0 || j < 0 || j >= l.length) return l; const c = [...l]; [c[i], c[j]] = [c[j], c[i]]; return c; });
   const remove = (id: string) => setItems((l) => l.filter((x) => x.id !== id));
@@ -109,6 +109,10 @@ export default function PackPage() {
           <img src={toJpeg(cur.canvas, 900, 0.8)} alt="Page preview" style={{ width: "100%", maxHeight: "52vh", objectFit: "contain", background: "#fff", border: "1px solid #d6dfdb" }} />
           <div style={{ display: "flex", flexWrap: "wrap", gap: ".4rem", marginTop: ".6rem" }}>
             {FILTERS.map((f) => <button key={f.id} type="button" className={cur.filter === f.id ? "bt" : "bt ghost"} onClick={() => change(cur.id, { filter: f.id })}>{f.label}</button>)}
+          </div>
+          <div style={{ display: "flex", gap: ".4rem", marginTop: ".5rem", flexWrap: "wrap" }}>
+            <button type="button" className="bt ghost" onClick={() => change(cur.id, { trim: autoTrim(rotate(cur.raw, cur.rot)) })}>Trim edges</button>
+            <button type="button" className="bt ghost" disabled={!(cur.trim.l || cur.trim.t || cur.trim.r || cur.trim.b)} onClick={() => change(cur.id, { trim: NO_TRIM })}>Undo trim</button>
           </div>
           <div style={{ display: "flex", gap: ".4rem", marginTop: ".5rem" }}>
             <button type="button" className="bt ghost" onClick={() => change(cur.id, { rot: cur.rot + 3 })}>↺ Turn left</button>
