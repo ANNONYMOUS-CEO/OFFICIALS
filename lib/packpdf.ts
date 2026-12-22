@@ -23,7 +23,7 @@ export async function buildPackPdf(items: PackItem[], o: PackOpts, step = 0): Pr
   // which heading sits above which picture page
   const caption = new Map<string, string>(); const toc: { text: string; pageIdx: number }[] = []; let pendingH: string[] = []; let pageNo = 0;
   for (const it of items) {
-    if (it.kind === "heading") { if (it.text.trim()) pendingH.push(it.text.trim()); continue; }
+    if (it.kind === "heading") { if (it.text.trim()) pendingH = [it.text.trim()]; continue; }
     if (pendingH.length) { caption.set(it.id, pendingH[pendingH.length - 1]); pendingH.forEach((t) => toc.push({ text: t, pageIdx: pageNo })); pendingH = []; }
     pageNo++;
   }

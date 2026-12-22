@@ -8,6 +8,11 @@ type Hd = { kind: "heading"; id: string; text: string };
 type Item = Pg | Hd;
 const uid = () => Math.random().toString(36).slice(2, 9);
 const SIZES = [{ v: 0, l: "Best quality" }, { v: 2, l: "Under 2 MB" }, { v: 1, l: "Under 1 MB" }, { v: 0.5, l: "Under 500 KB" }];
+const KITS: Record<string, { label: string; title: string; heads: string[] }> = {
+  company: { label: "Company profile", title: "Company profile", heads: ["About the company", "CAC certificate of incorporation", "CAC status report", "Tax clearance and TIN", "Directors and key staff", "Completed projects", "Letters of award and recommendation", "Licences and professional certificates", "Equipment and premises", "Contact and bank details"] },
+  tender: { label: "Tender or bid pack", title: "Tender submission", heads: ["Cover letter", "CAC certificate", "Tax clearance (last 3 years)", "VAT registration", "Pension and ITF compliance", "Company profile", "Experience: similar jobs done", "Technical staff and CVs", "Equipment list", "Financial statements and bank reference"] },
+  person: { label: "My credentials", title: "My credentials", heads: ["CV", "Degree and school certificates", "Professional certificates", "Reference and award letters", "Samples of my work"] },
+};
 const COVERS: [CoverStyle, string][] = [["none", "No cover"], ["plain", "Plain"], ["band", "Colour band"], ["dark", "Dark"], ["gold", "Gold frame"]];
 const PAPERS: [Paper, string][] = [["white", "White"], ["cream", "Cream"], ["grey", "Light grey"], ["tint", "Soft colour"]];
 
@@ -32,6 +37,13 @@ export default function PackPage() {
     setItems((l) => [...l, ...made]); setBusy("");
     if (fileRef.current) fileRef.current.value = ""; if (camRef.current) camRef.current.value = "";
   }
+  const [target, setTarget] = useState<string | null>(null); const tgtRef = useRef<HTMLInputElement>(null); const tgtCam = useRef<HTMLInputElement>(null);
+  async function addHere(list: FileList | null, hid: string) {
+    const files = list ? Array.from(list) : []; if (!files.length) return; setBusy("Preparing pages…"); const made: Pg[] = [];
+    for (let n = 0; n < files.length; n++) { try { const raw = await loadScaled(files[n]); made.push({ kind: "page", id: uid(), raw, rot: 0, trim: NO_TRIM, filter: defFilter, ...render(raw, 0, defFilter) }); } catch { setErr(`"${files[n].name}" is not a picture.`); } }
+    setItems((l) => { const i = l.findIndex((x) => x.id === hid); let j = i + 1; while (j < l.length && l[j].kind === "page") j++; return [...l.slice(0, j), ...made, ...l.slice(j)]; }); setBusy("");
+  }
+  const useKit = (k: string) => { const kit = KITS[k]; if (!kit) return; setTitle((t) => t || kit.title); setItems((l) => [...l, ...kit.heads.map((text) => ({ kind: "heading" as const, id: uid(), text }))]); };
   const patch = (id: string, p: Partial<Pg>) => setItems((l) => l.map((i) => (i.id === id && i.kind === "page" ? { ...i, ...p } : i)));
   function change(id: string, up: { rot?: number; filter?: Filter; trim?: Trim }) {
     const pg = pages.find((p) => p.id === id); if (!pg) return; const rot = up.rot ?? pg.rot; const filter = up.filter ?? pg.filter; const trim = up.trim ?? (up.rot !== undefined ? NO_TRIM : pg.trim);
@@ -73,6 +85,8 @@ export default function PackPage() {
           <label className="bt ghost" style={{ cursor: "pointer", margin: 0 }}>Pick pictures<input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => add(e.target.files)} /></label>
           <button type="button" className="bt ghost" onClick={addHeading}>Add a section name</button>
         </div>
+        {items.length === 0 && <label style={{ marginTop: ".6rem" }}>Or start from a checklist
+          <select value="" onChange={(e) => useKit(e.target.value)}><option value="">Choose…</option>{Object.entries(KITS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>}
         <label style={{ marginTop: ".6rem" }}>Clean new pages as
           <select value={defFilter} onChange={(e) => setDefFilter(e.target.value as Filter)}>{FILTERS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select>
         </label>
@@ -87,6 +101,7 @@ export default function PackPage() {
           {items.map((it, i) => it.kind === "heading" ? (
             <li key={it.id} style={{ display: "flex", gap: ".4rem", alignItems: "center", background: "#eef5f2", padding: ".4rem", borderRadius: 8 }}>
               <input aria-label="Section name" value={it.text} onChange={(e) => setHead(it.id, e.target.value)} placeholder="Section name, for example Certificates" maxLength={60} style={{ margin: 0, flex: 1 }} />
+              <label className="bt ghost" style={{ cursor: "pointer", margin: 0 }} aria-label={`Add pages to ${it.text || "this section"}`}>＋ Pages<input type="file" accept="image/*" multiple hidden onChange={(e) => { addHere(e.target.files, it.id); e.target.value = ""; }} /></label>
               <button type="button" className="bt ghost" aria-label="Move up" disabled={i === 0} onClick={() => move(it.id, -1)}>↑</button>
               <button type="button" className="bt ghost" aria-label="Move down" disabled={i === items.length - 1} onClick={() => move(it.id, 1)}>↓</button>
               <button type="button" className="bt ghost" aria-label="Remove section name" onClick={() => remove(it.id)}>✕</button>
