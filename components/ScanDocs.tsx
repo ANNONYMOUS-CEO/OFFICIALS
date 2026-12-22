@@ -204,11 +204,15 @@ export default function ScanDocs({ embedded = false, convert = false, signFirst 
   async function addWriting() {
     if (!page || !strokes.length) return; const W = page.canvas.width, H = page.canvas.height, k = W / CW; const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d")!; g.strokeStyle = penCol; g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = penW * 2 * k;
     for (const st of strokes) { g.beginPath(); st.forEach(([x, y], i) => (i ? g.lineTo(x * W, y * H) : g.moveTo(x * W, y * H))); if (st.length === 1) g.lineTo(st[0][0] * W + 0.1, st[0][1] * H); g.stroke(); }
-    await addMark(c.toDataURL("image/png"), 0, 0, 100);
-    if (keepSig) { const xs = strokes.flat().map((p) => p[0]), ys = strokes.flat().map((p) => p[1]); const pad = 0.01; const x0 = Math.max(0, Math.min(...xs) - pad) * W, y0 = Math.max(0, Math.min(...ys) - pad) * H, x1 = Math.min(1, Math.max(...xs) + pad) * W, y1 = Math.min(1, Math.max(...ys) + pad) * H;
-      const o = document.createElement("canvas"); o.width = Math.max(10, x1 - x0); o.height = Math.max(10, y1 - y0); o.getContext("2d")!.drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height); keep("signature", { src: o.toDataURL("image/png"), w: o.width, h: o.height }); setNote("Added to the page. It is also kept as my signature."); } else setNote("Added to the page. Use Undo if you want it off.");
-    setStrokes([]); setSign(false);
+    const xs = strokes.flat().map((p) => p[0]), ys = strokes.flat().map((p) => p[1]); const pad = Math.ceil(penW * k * 2); const x0 = Math.max(0, Math.floor(Math.min(...xs) * W - pad)), y0 = Math.max(0, Math.floor(Math.min(...ys) * H - pad)), x1 = Math.min(W, Math.ceil(Math.max(...xs) * W + pad)), y1 = Math.min(H, Math.ceil(Math.max(...ys) * H + pad));
+    const o = document.createElement("canvas"); o.width = Math.max(10, x1 - x0); o.height = Math.max(10, y1 - y0); o.getContext("2d")!.drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height); const src = o.toDataURL("image/png"); await loadMark(src);
+    if (keepSig) keep("signature", { src, w: o.width, h: o.height });
+    // the writing now floats over the page as one piece: move it and resize it, then tap "Put it here"
+    setPlacing({ src, x: (x0 / W) * 100, y: (y0 / H) * 100, w: Math.max(6, ((x1 - x0) / W) * 100) }); setSignTab("placed"); setStrokes([]); setNote(keepSig ? "Drag it where it should go, make it bigger or smaller, then tap Put it here. It is also kept as my signature." : "Drag it where it should go, make it bigger or smaller, then tap Put it here.");
   }
+  async function pickPicture(f: File | undefined) { if (!f) return; const r = new FileReader(); r.onload = () => { const src = String(r.result); void loadMark(src).then(() => { setPlacing({ src, x: 55, y: 70, w: 30 }); setSignTab("placed"); }); }; r.readAsDataURL(f); }
+  function moveAgain(m: Mark) { if (!page) return; change(page.id, { marks: page.marks.filter((x) => x.id !== m.id) }); setMineList(readKeepers()); setStrokes([]); setCropOn(false); setSign(true); setPlacing({ src: m.src, x: m.x, y: m.y, w: m.w }); setSignTab("placed"); }
+  function growPlace(e: React.PointerEvent) { if (!placing || !signBox.current) return; e.preventDefault(); e.stopPropagation(); try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* fine */ } const r = signBox.current.getBoundingClientRect(); const st = { ...placing }; const mv = (m: PointerEvent) => setPlacing({ ...st, w: Math.max(5, Math.min(100 - st.x, st.w + ((m.clientX - e.clientX) / r.width) * 100)) }); const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); }; window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up); }
   async function putIt() { if (!placing) return; await addMark(placing.src, placing.x, placing.y, placing.w); setPlacing(null); setSign(false); setNote("Put on the page. Use Undo if you want it off."); }
   function startPlace(src: string) { setPlacing({ src, x: 58, y: 76, w: 30 }); }
   function dragPlace(e: React.PointerEvent) { if (!placing || !signBox.current) return; e.preventDefault(); const el = e.currentTarget as HTMLElement; try { el.setPointerCapture(e.pointerId); } catch { /* fine */ } const r = signBox.current.getBoundingClientRect(); const st = { ...placing }; const mv = (m: PointerEvent) => setPlacing({ ...st, x: Math.max(0, Math.min(100 - st.w, st.x + ((m.clientX - e.clientX) / r.width) * 100)), y: Math.max(0, Math.min(98, st.y + ((m.clientY - e.clientY) / r.height) * 100)) }); const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); }; window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up); }
@@ -268,27 +272,16 @@ export default function ScanDocs({ embedded = false, convert = false, signFirst 
             {pages.map((p, i) => <button key={p.id} type="button" className="sc-th" aria-current={p === page} aria-label={`Page ${i + 1}`} draggable onDragStart={() => { dragPg.current = p.id; }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); dropOn(p.id); }} onClick={() => { setPgId(p.id); setCropOn(false); }}><img src={p.thumb} alt="" /><b>{i + 1}</b></button>)}
           </div>
           {page && <div style={{ display: "grid", gap: ".5rem", minWidth: 0 }}>
-            <div className="sc-big">
-              {sign ? <div ref={signBox} style={{ position: "relative", display: "inline-block", lineHeight: 0, touchAction: signTab === "pen" ? "none" : "auto" }}>
-                  <img src={toJpeg(page.canvas, 1100, 0.8)} alt={`Page ${pi + 1} to sign`} style={{ maxWidth: "100%", maxHeight: "68vh", display: "block" }} />
-                  {signTab === "pen" && <canvas ref={cvs} width={CW} height={CH()} aria-label="Write here with your finger or pen" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", touchAction: "none", cursor: "crosshair" }}
-                    onPointerDown={(e) => { e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* fine */ } drawing.current = true; setStrokes((l) => [...l, [pt(e)]]); }}
-                    onPointerMove={(e) => { if (!drawing.current) return; const q = pt(e); setStrokes((l) => l.map((st, i) => (i === l.length - 1 ? [...st, q] : st))); }}
-                    onPointerUp={() => { drawing.current = false; }} onPointerCancel={() => { drawing.current = false; }} />}
-                  {signTab !== "pen" && placing && <img src={placing.src} alt="Drag me to where it should go" role="slider" aria-label="Drag to move it" style={{ position: "absolute", left: `${placing.x}%`, top: `${placing.y}%`, width: `${placing.w}%`, touchAction: "none", cursor: "move", outline: "2px dashed #0f6b56", background: "rgba(255,255,255,.15)" }} onPointerDown={dragPlace} />}
-                </div>
-              : !cropOn ? <img src={toJpeg(page.canvas, 1100, 0.8)} alt={`Page ${pi + 1} of ${pages.length}`} /> :
-                <div ref={imgBox} style={{ position: "relative", display: "inline-block", lineHeight: 0, touchAction: "none" }}>
-                  <img src={rotated} alt="Crop this page" style={{ maxWidth: "100%", maxHeight: "62vh", display: "block" }} />
-                  <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} aria-hidden="true"><path fillRule="evenodd" d={`M0 0H100V100H0Z M${box.map((c) => c.join(" ")).join(" L")} Z`} fill="rgba(0,0,0,.5)" /><polygon points={box.map((c) => c.join(",")).join(" ")} fill="none" stroke="#fff" strokeWidth="0.6" vectorEffect="non-scaling-stroke" /></svg>
-                  {box.map(([x, y], i) => <span key={i} className="sc-h" role="slider" aria-label={`Crop corner ${["top left", "top right", "bottom right", "bottom left"][i]}`} aria-valuenow={Math.round(x)} style={{ left: `${x}%`, top: `${y}%` }} onPointerDown={(e) => dragH(i, e)} />)}
-                </div>}
-            </div>
+            {!sign && <div style={{ display: "grid", gap: ".4rem" }}>
+              <button type="button" className="bt" onClick={openSign} style={{ margin: 0 }}>✍ Sign or write on this page</button>
+              {page.marks.length > 0 && <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap", alignItems: "center" }}><span className="muted">On this page:</span>{page.marks.map((m, i) => <button key={m.id} type="button" className="bt ghost sm" aria-label={`Take off what I added, number ${i + 1}`} onClick={() => change(page.id, { marks: page.marks.filter((x) => x.id !== m.id) })} style={{ margin: 0 }}>🗑 Take off {i + 1}</button>)}{page.marks.map((m, i) => <button key={m.id + "m"} type="button" className="bt ghost sm" aria-label={`Move or resize what I added, number ${i + 1}`} onClick={() => moveAgain(m)} style={{ margin: 0 }}>✋ Move or resize {i + 1}</button>)}</div>}
+            </div>}
             {sign && <div className="card" role="group" aria-label="Sign or write on this page" style={{ padding: ".6rem", display: "grid", gap: ".5rem" }}>
               <b>Sign or write on this page</b>
               <div style={{ display: "flex", gap: ".35rem", flexWrap: "wrap" }}>
                 <button type="button" className={signTab === "pen" ? "bt sm" : "bt ghost sm"} aria-pressed={signTab === "pen"} onClick={() => { setSignTab("pen"); setPlacing(null); }} style={{ margin: 0 }}>✍ Write with a pen</button>
-                {Object.keys(mineList).filter((k) => mineList[k]?.src).map((k) => <button key={k} type="button" className={signTab === k ? "bt sm" : "bt ghost sm"} aria-pressed={signTab === k} onClick={() => { setSignTab(k); startPlace(mineList[k].src); }} style={{ margin: 0 }}>Use my {KEEP_NAME[k]}</button>)}
+                {["signature", "stamp", "logo"].filter((k) => mineList[k]?.src).map((k) => <button key={k} type="button" className={signTab === k ? "bt sm" : "bt ghost sm"} aria-pressed={signTab === "placed" && placing?.src === mineList[k].src} onClick={() => { setSignTab("placed"); startPlace(mineList[k].src); }} style={{ margin: 0 }}>Use my {KEEP_NAME[k]}</button>)}
+                <label className="bt ghost sm" style={{ margin: 0, cursor: "pointer" }}>🖼 A picture from my phone<input type="file" accept="image/*" aria-label="Pick a picture to put on the page" style={{ display: "none" }} onChange={(e) => { void pickPicture(e.target.files?.[0]); e.target.value = ""; }} /></label>
               </div>
               {signTab === "pen" ? <>
                 <p className="muted" style={{ margin: 0, fontSize: ".9rem" }}>Write on the page above with your finger or a stylus. It goes exactly where you write.</p>
@@ -298,16 +291,35 @@ export default function ScanDocs({ embedded = false, convert = false, signFirst 
                 </div>
                 <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={keepSig} onChange={(e) => setKeepSig(e.target.checked)} />Also keep what I wrote as my signature</label>
                 <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
-                  <button type="button" className="bt" disabled={!strokes.length} onClick={() => void addWriting()} style={{ margin: 0 }}>✓ Add to the page</button>
+                  <button type="button" className="bt" disabled={!strokes.length} onClick={() => void addWriting()} style={{ margin: 0 }}>✓ Done writing, now place it</button>
                   <button type="button" className="bt ghost" disabled={!strokes.length} onClick={() => setStrokes((l) => l.slice(0, -1))} style={{ margin: 0 }}>↶ Take back a stroke</button>
                   <button type="button" className="bt ghost" disabled={!strokes.length} onClick={() => setStrokes([])} style={{ margin: 0 }}>Clear</button>
                 </div></> : placing && <>
-                <p className="muted" style={{ margin: 0, fontSize: ".9rem" }}>Drag it on the page to where it should go. Make it bigger or smaller below.</p>
+                <p className="muted" style={{ margin: 0, fontSize: ".9rem" }}>Drag it on the page to where it should go. Drag the round green corner, or use the slider, to make it bigger or smaller.</p>
                 <label style={{ margin: 0 }}>Size<input type="range" aria-label="Size of what I put on the page" min={8} max={80} value={placing.w} onChange={(e) => setPlacing({ ...placing, w: Number(e.target.value), x: Math.min(placing.x, 100 - Number(e.target.value)) })} /></label>
-                <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt" onClick={() => void putIt()} style={{ margin: 0 }}>✓ Put it here</button></div></>}
+                <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt" onClick={() => void putIt()} style={{ margin: 0 }}>✓ Put it here</button><button type="button" className="bt ghost" onClick={() => { setPlacing(null); setSignTab("pen"); }} style={{ margin: 0 }}>✍ Write again</button></div></>}
               <button type="button" className="bt ghost sm" onClick={() => { setSign(false); setPlacing(null); setStrokes([]); }} style={{ margin: 0, justifySelf: "start" }}>Close without adding</button>
               {Object.keys(mineList).filter((k) => mineList[k]?.src).length === 0 && <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>Tip: save your signature or stamp once in “My things I use often” and it will be offered here.</p>}
             </div>}
+            <div className="sc-big">
+              {sign ? <div ref={signBox} style={{ position: "relative", display: "inline-block", lineHeight: 0, touchAction: signTab === "pen" ? "none" : "auto" }}>
+                  <img src={toJpeg(page.canvas, 1100, 0.8)} alt={`Page ${pi + 1} to sign`} style={{ maxWidth: "100%", maxHeight: "68vh", display: "block" }} />
+                  {signTab === "pen" && <canvas ref={cvs} width={CW} height={CH()} aria-label="Write here with your finger or pen" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", touchAction: "none", cursor: "crosshair" }}
+                    onPointerDown={(e) => { e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* fine */ } drawing.current = true; setStrokes((l) => [...l, [pt(e)]]); }}
+                    onPointerMove={(e) => { if (!drawing.current) return; const q = pt(e); setStrokes((l) => l.map((st, i) => (i === l.length - 1 ? [...st, q] : st))); }}
+                    onPointerUp={() => { drawing.current = false; }} onPointerCancel={() => { drawing.current = false; }} />}
+                  {signTab !== "pen" && placing && <div style={{ position: "absolute", left: `${placing.x}%`, top: `${placing.y}%`, width: `${placing.w}%`, outline: "2px dashed #0f6b56", background: "rgba(255,255,255,.15)", touchAction: "none" }}>
+                    <img src={placing.src} alt="Drag me to where it should go" role="slider" aria-label="Drag to move it" draggable={false} style={{ width: "100%", display: "block", cursor: "move", touchAction: "none" }} onPointerDown={dragPlace} />
+                    <span role="slider" aria-label="Drag this corner to make it bigger or smaller" tabIndex={0} onPointerDown={growPlace} style={{ position: "absolute", right: -14, bottom: -14, width: 28, height: 28, borderRadius: "50%", background: "#0f6b56", border: "3px solid #fff", touchAction: "none", cursor: "nwse-resize" }} />
+                  </div>}
+                </div>
+              : !cropOn ? <img src={toJpeg(page.canvas, 1100, 0.8)} alt={`Page ${pi + 1} of ${pages.length}`} /> :
+                <div ref={imgBox} style={{ position: "relative", display: "inline-block", lineHeight: 0, touchAction: "none" }}>
+                  <img src={rotated} alt="Crop this page" style={{ maxWidth: "100%", maxHeight: "62vh", display: "block" }} />
+                  <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} aria-hidden="true"><path fillRule="evenodd" d={`M0 0H100V100H0Z M${box.map((c) => c.join(" ")).join(" L")} Z`} fill="rgba(0,0,0,.5)" /><polygon points={box.map((c) => c.join(",")).join(" ")} fill="none" stroke="#fff" strokeWidth="0.6" vectorEffect="non-scaling-stroke" /></svg>
+                  {box.map(([x, y], i) => <span key={i} className="sc-h" role="slider" aria-label={`Crop corner ${["top left", "top right", "bottom right", "bottom left"][i]}`} aria-valuenow={Math.round(x)} style={{ left: `${x}%`, top: `${y}%` }} onPointerDown={(e) => dragH(i, e)} />)}
+                </div>}
+            </div>
             <p className="muted" style={{ margin: 0, textAlign: "center" }}>Page {pi + 1} of {pages.length}</p>
             <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }} role="group" aria-label="Undo">
               <button type="button" className="bt ghost sm" disabled={!past.current.length} onClick={undo} style={{ margin: 0 }}>↶ Undo</button>
@@ -329,13 +341,11 @@ export default function ScanDocs({ embedded = false, convert = false, signFirst 
                 <button type="button" className="bt ghost sm" onClick={() => change(page.id, { rot: page.rot + 1 })} style={{ margin: 0 }}>↻ Turn right</button>
                 <button type="button" className="bt ghost sm" disabled={pi === 0} onClick={() => move(page.id, -1)} style={{ margin: 0 }}>◀ Move earlier</button>
                 <button type="button" className="bt ghost sm" disabled={pi === pages.length - 1} onClick={() => move(page.id, 1)} style={{ margin: 0 }}>Move later ▶</button>
-                <button type="button" className="bt sm" onClick={openSign} style={{ margin: 0 }}>✍ Sign or write on this page</button>
                 <button type="button" className="bt ghost sm" disabled={pi >= pages.length - 1} onClick={() => sheet2()} style={{ margin: 0 }}>🪪 Front and back on one page</button>
                 <button type="button" className="bt ghost sm" onClick={() => remove(page.id)} style={{ margin: 0 }}>🗑 Delete this page</button>
               </div>
               <div style={{ display: "flex", gap: ".35rem", flexWrap: "wrap" }} role="group" aria-label="Look of this page">{FILTERS.map((f) => <button key={f.id} type="button" className={page.filter === f.id ? "bt sm" : "bt ghost sm"} aria-pressed={page.filter === f.id} onClick={() => change(page.id, { filter: f.id })} style={{ margin: 0 }}>{f.label}</button>)}</div>
               <label style={{ margin: 0 }}>Brightness {page.bright > 0 ? "+" : ""}{page.bright}<input type="range" aria-label="Brightness" min={-50} max={50} step={5} value={page.bright} onChange={(e) => change(page.id, { bright: Number(e.target.value) })} /></label>
-              {page.marks.length > 0 && <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap", alignItems: "center" }}><span className="muted">On this page:</span>{page.marks.map((m, i) => <button key={m.id} type="button" className="bt ghost sm" aria-label={`Take off what I added, number ${i + 1}`} onClick={() => change(page.id, { marks: page.marks.filter((x) => x.id !== m.id) })} style={{ margin: 0 }}>🗑 Take off {i + 1}</button>)}</div>}
               <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
                 <button type="button" className="bt ghost sm" onClick={() => allPages((p) => ({ filter: page.filter, bright: page.bright }))} style={{ margin: 0 }}>Same look on every page</button>
                 <button type="button" className="bt ghost sm" onClick={() => allPages((p) => ({ trim: autoTrim(rotate(p.raw, p.rot)) }))} style={{ margin: 0 }}>Auto-crop every page</button>

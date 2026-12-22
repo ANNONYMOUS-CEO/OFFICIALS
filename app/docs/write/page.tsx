@@ -18,6 +18,7 @@ import { writePdf, type Header } from "../../../lib/writepdf";
 import { deleteTable, listTables, saveTable, type SavedTable } from "../../../lib/mytables";
 import { answersText, esc, today, type Tpl } from "../../../lib/doctemplates";
 import { KINDS, markToHtml, restructure } from "../../../lib/restructure";
+import { tidyPage, bestSize } from "../../../lib/tidy";
 import DocLibrary from "../../../components/DocLibrary";
 import { addShelf, deleteShelf, listShelf } from "../../../lib/shelf";
 import { useBackLayer } from "../../../lib/backlayer";
@@ -57,7 +58,7 @@ export default function Write() {
   const [canTalk, setCanTalk] = useState(false); useEffect(() => setCanTalk(canDictate()), []);
   const phoneFile = useRef<HTMLInputElement>(null); type Kind = "logo" | "signature" | "stamp" | "pic" | "head" | "ocr";
   const [ins, setIns] = useState<"home" | "studio" | "phone" | "details" | "tables" | "clips">("home"); const [myTables, setMyTables] = useState<SavedTable[]>([]); const [phoneObj, setPhoneObj] = useState<File | null>(null); const [phoneThumb, setPhoneThumb] = useState(""); const [designPick, setDesignPick] = useState<DesignRow | null>(null);
-  const [prev, setPrev] = useState(false); const [rs, setRs] = useState<null | { kind: string; hint: string; busy: boolean; err: string; scope: "all" | "sel"; text: string }>(null); const [bubble, setBubble] = useState<null | { x: number; y: number; inMv: boolean }>(null); const [tplSheet, setTplSheet] = useState<null | { id: string; step: "pick" | "how" | "ask" }>(null);
+  const [prev, setPrev] = useState(false); const [rs, setRs] = useState<null | { kind: string; hint: string; busy: boolean; err: string; scope: "all" | "sel"; text: string; out?: { html: string; left: number }; ask?: boolean; fb?: string; tries?: number }>(null); const rsFromPrev = useRef(false); const [tdy, setTdy] = useState<null | { size: string; centre: boolean }>(null); const [bubble, setBubble] = useState<null | { x: number; y: number; inMv: boolean }>(null); const [tplSheet, setTplSheet] = useState<null | { id: string; step: "pick" | "how" | "ask" }>(null);
   const [view, setView] = useState<"choose" | "edit">("choose"); const [flow, setFlow] = useState<null | { tpl: Tpl; ai: boolean }>(null); const [hasDraft, setHasDraft] = useState(false);
   // the phone's Back button and the swipe back/forward step through the screens inside this page
   useBackLayer(view === "edit", () => { save(); setView("choose"); }, () => setView("edit"));
@@ -381,17 +382,31 @@ export default function Write() {
     setRs({ kind: "auto", hint: "", busy: false, err: "", scope: sel.length >= 3 ? "sel" : "all", text: sel.length >= 3 ? sel : textOfPage() });
   }
   async function runRestructure() {
-    if (!rs || !body.current) return; setRs({ ...rs, busy: true, err: "" });
-    try {
-      const res = await restructure(rs.text, rs.kind, rs.hint); const html = markToHtml(res.text); snap();
-      if (rs.scope === "sel" && saved.current) { focusBody(); const sl = window.getSelection(); if (sl?.rangeCount) sl.getRangeAt(0).deleteContents(); document.execCommand("insertHTML", false, html); }
-      else {
-        const b = body.current; const pics = Array.from(b.querySelectorAll<HTMLImageElement>("img")).filter((i) => !i.closest(".mv")); const logos = pics.filter((i) => i.dataset.kind === "logo"); const rest = pics.filter((i) => i.dataset.kind !== "logo");
-        const movers = Array.from(b.querySelectorAll(".mv"));
-        b.innerHTML = (logos.length ? `<div>${logos.map((i) => i.outerHTML).join(" ")}</div>` : "") + html + (rest.length ? `<div>${rest.map((i) => i.outerHTML).join(" ")}</div>` : ""); movers.forEach((m) => b.appendChild(m));
-      }
-      saveNow(); setRs(null); setLive(`Restructured. Read it through and change anything you like, or tap Preview. ${res.left_today} restructure${res.left_today === 1 ? "" : "s"} left today. Undo (↶) brings back your own words.`);
-    } catch (e) { setRs((x) => (x ? { ...x, busy: false, err: (e as Error).message || "Could not restructure just now" } : x)); }
+    if (!rs || !body.current) return; const again = !!rs.out; setRs({ ...rs, busy: true, err: "", ask: false });
+    const hint = rs.hint + (again ? ` The first attempt did not suit me.${rs.fb ? ` I want it like this: ${rs.fb}.` : ""} Please set it out in a clearly different way.` : "");
+    try { const res = await restructure(rs.text, rs.kind, hint); setRs((x) => (x ? { ...x, busy: false, out: { html: markToHtml(res.text), left: res.left_today }, ask: false, fb: "", tries: (x.tries || 0) + (again ? 1 : 0) } : x)); }
+    catch (e) { setRs((x) => (x ? { ...x, busy: false, err: (e as Error).message || "Could not restructure just now" } : x)); }
+  }
+  function leaveRestructure() { setRs(null); if (rsFromPrev.current) { rsFromPrev.current = false; void openPreview(); } }
+  function acceptRestructure() {
+    if (!rs?.out || !body.current) return; const html = rs.out.html; const left = rs.out.left; snap();
+    if (rs.scope === "sel" && saved.current) { focusBody(); const sl = window.getSelection(); if (sl?.rangeCount) sl.getRangeAt(0).deleteContents(); document.execCommand("insertHTML", false, html); }
+    else {
+      const b = body.current; const pics = Array.from(b.querySelectorAll<HTMLImageElement>("img")).filter((i) => !i.closest(".mv")); const logos = pics.filter((i) => i.dataset.kind === "logo"); const rest = pics.filter((i) => i.dataset.kind !== "logo");
+      const movers = Array.from(b.querySelectorAll(".mv"));
+      b.innerHTML = (logos.length ? `<div>${logos.map((i) => i.outerHTML).join(" ")}</div>` : "") + html + (rest.length ? `<div>${rest.map((i) => i.outerHTML).join(" ")}</div>` : ""); movers.forEach((m) => b.appendChild(m));
+    }
+    saveNow(); setLive(`Restructured version accepted. ${left} restructure${left === 1 ? "" : "s"} left today. Undo (↶) brings back your own words.`); leaveRestructure();
+  }
+  // ---- Arrange: set the whole document out like a normal Word page (layout only, words untouched) ----
+  function openTidy(fromPrev = false) { saveNow(); rsFromPrev.current = fromPrev; setTdy({ size: "fit", centre: true }); }
+  function leaveTidy() { setTdy(null); if (rsFromPrev.current) { rsFromPrev.current = false; void openPreview(); } }
+  function applyTidy() {
+    if (!tdy || !body.current) return; const list: string[] = []; docPages().forEach((h, i) => { const t = document.createElement("div"); t.innerHTML = h; const f = t.firstChild as HTMLElement | null; if (i > 0 && f && f.nodeType === 1 && f.hasAttribute("data-cont")) list[list.length - 1] += h.replace(/ data-cont="1"/, ""); else list.push(h); });
+    const size = tdy.size === "fit" ? bestSize(list, 640, 920, tdy.centre) : Number(tdy.size); snap();
+    const nl = list.map((h) => tidyPage(h, size, tdy.centre)); pagesRef.current = nl; curRef.current = 0; setCur(0); setPages(nl); body.current.innerHTML = nl[0] || ""; saveNow();
+    const flow = (i: number) => { if (i > 40 || i >= pagesRef.current.length) return; gotoPage(i); setTimeout(() => { paginateRef.current(); setTimeout(() => flow(i + 1), 150); }, 250); }; setTimeout(() => flow(0), 150);
+    setLive(`Arranged: text size ${size}, lines justified, spacing tidied. Undo (↶) brings back how it was.`); leaveTidy();
   }
 
   // ---- templates ----
@@ -572,18 +587,31 @@ export default function Write() {
     const rg = document.createRange(); rg.setStart(t, off); rg.setEnd(el, el.childNodes.length); const frag = rg.extractContents(); const tail = el.cloneNode(false) as HTMLElement; tail.appendChild(frag);
     return (tail.textContent || "").trim() || tail.querySelector("img") ? tail : null;
   }
+  // When there is room again (text made smaller, lines deleted), the next page's first blocks come back up, like in Word. Only pages the app made by overflow are pulled back: a page you added yourself stays yours.
+  function pullBack(b: HTMLElement, cap: number) {
+    docPages(); const arr = pagesRef.current; const at = curRef.current + 1; let changed = false; const tmp = document.createElement("div");
+    while (arr[at] !== undefined) {
+      tmp.innerHTML = arr[at]; const f = tmp.firstChild as HTMLElement | null; if (!f || f.nodeType !== 1 || !f.hasAttribute("data-cont")) break;
+      const el = f.cloneNode(true) as HTMLElement; el.removeAttribute("data-cont"); const mv = b.querySelector(":scope > .mv"); if (mv) b.insertBefore(el, mv); else b.appendChild(el);
+      if (el.offsetTop + el.offsetHeight > cap) { el.remove(); break; }
+      changed = true; tmp.removeChild(f); const rest = tmp.innerHTML;
+      if (!rest.replace(/<[^>]*>|&nbsp;|\s/g, "") && !/<img/.test(rest)) arr.splice(at, 1); else { const nf = tmp.firstChild as HTMLElement; if (nf.nodeType === 1) nf.setAttribute("data-cont", "1"); arr[at] = tmp.innerHTML; }
+    }
+    if (changed) { setPages([...arr]); setLive("There was room again, so the writing from the next page came back up."); save(); }
+  }
   function paginate() {
     const b = body.current; if (!b || stopTalk.current || b.offsetParent === null) return; const { hdr: h, reserve: rv } = latest.current; const S = scRef.current || 1;
     const padB = (h ? (h.bottom ?? (h.every ? 28 : 20)) : 20) * mmPx, padT = (Math.max(20, h ? h.top : 0, rv) + shiftRef.current.y) * mmPx; const cap = pgPx - padB - (pgPx - padT - padB) * 0.04; const bTop = b.getBoundingClientRect().top;
     const kids = Array.from(b.childNodes).filter((x) => !(x.nodeType === 1 && (x as HTMLElement).classList.contains("mv"))) as ChildNode[];
     const bottom = (x: ChildNode) => { if (x.nodeType === 1) { const e = x as HTMLElement; return e.offsetTop + e.offsetHeight; } const r = document.createRange(); r.selectNode(x); return (r.getBoundingClientRect().bottom - bTop) / S; };
-    const k = kids.findIndex((x) => bottom(x) > cap); if (k < 0) return;
+    const k = kids.findIndex((x) => bottom(x) > cap); if (k < 0) { pullBack(b, cap); return; }
     const moved: ChildNode[] = []; const first = kids[k];
     if (first.nodeType === 1 && (first as HTMLElement).offsetTop < cap - 12) { const tail = splitTail(first as HTMLElement, bTop + cap * S); if (tail) moved.push(tail); else if (k > 0) moved.push(first); } else if (k > 0) moved.push(first);
     else return;
     if (!moved.length && k === 0) return; moved.push(...kids.slice(k + 1));
     const sel = window.getSelection(); const caretIn = !!(sel && sel.anchorNode && b.contains(sel.anchorNode) && (moved.some((m) => m.contains(sel.anchorNode)) || (sel.anchorNode === b && true)));
-    const html = moved.map((m) => (m.nodeType === 1 ? (m as HTMLElement).outerHTML : `<div>${esc(m.textContent || "")}</div>`)).join("");
+    if (moved[0].nodeType === 1) (moved[0] as HTMLElement).setAttribute("data-cont", "1");
+    const html = moved.map((m, mi) => (m.nodeType === 1 ? (m as HTMLElement).outerHTML : (mi === 0 ? `<div data-cont="1">${esc(m.textContent || "")}</div>` : `<div>${esc(m.textContent || "")}</div>`))).join("");
     moved.forEach((m) => { if (m.parentNode === b) m.remove(); }); if (!b.firstChild) b.innerHTML = BLANK;
     if (!html.replace(/<[^>]*>|&nbsp;|\s/g, "") && !/<img/.test(html)) { save(); return; } // only empty lines ran over: no new page for them
     docPages(); const at = curRef.current + 1; const arr = pagesRef.current; const nx = arr[at];
@@ -641,7 +669,8 @@ body.wfocus .pwrap{margin:0}
         <button type="button" className="bt ghost sm" aria-label="Select all the text" onMouseDown={(e) => e.preventDefault()} onClick={() => { body.current?.focus(); document.execCommand("selectAll"); setLive("Everything is selected. Now change the font, size or colour, or press Delete."); }} style={{ margin: 0 }}>▣ Select all</button>
         <button type="button" className="bt ghost sm" aria-label="Delete" onMouseDown={(e) => e.preventDefault()} onClick={() => void deleteSomething()} style={{ margin: 0 }}>🗑 Delete</button>
         <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setView("choose"); }} style={{ margin: 0 }}>▤ Templates</button>
-        <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={openRestructure} style={{ margin: 0 }}>Restructure</button>
+        <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { rsFromPrev.current = false; openRestructure(); }} style={{ margin: 0 }}>Restructure</button>
+        <button type="button" className="bt ghost sm" aria-label="Arrange the whole document" onMouseDown={(e) => e.preventDefault()} onClick={() => openTidy(false)} style={{ margin: 0 }}>📐 Arrange</button>
         <button type="button" className="bt ghost sm" aria-label="Insert table" onMouseDown={(e) => e.preventDefault()} onClick={() => { save(); setTblEdit(null); setTblOpen(true); }} style={{ margin: 0 }}>▦ Insert table</button>
         <button type="button" className="bt ghost sm" aria-label="Write with a pen on the page" onMouseDown={(e) => e.preventDefault()} onClick={() => { saveNow(); void openPreview(true); }} style={{ margin: 0 }}>✍ Write with a pen</button>
         <button type="button" className="bt ghost sm" aria-label="Focus on the page" onMouseDown={(e) => e.preventDefault()} onClick={() => setFocusOn(true)} style={{ margin: "0 0 0 auto" }}>⛶ Focus</button>
@@ -895,17 +924,39 @@ body.wfocus .pwrap{margin:0}
             <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>{sg.html && <button type="button" className="bt" onClick={() => closeSuggested(true)}>✓ Use the suggested</button>}<button type="button" className={sg.html ? "bt ghost" : "bt"} onClick={() => closeSuggested(false)}>{sg.html ? "No, keep mine" : "Back to my preview"}</button></div>
           </>}
         </div></div>}
-      {rs && <div className="sheet" role="dialog" aria-modal="true" aria-label="Restructure" onClick={(e) => e.target === e.currentTarget && !rs.busy && setRs(null)}>
+      {rs && <div className="sheet" role="dialog" aria-modal="true" aria-label="Restructure" onClick={(e) => e.target === e.currentTarget && !rs.busy && !rs.out && leaveRestructure()}>
         <div className="sheet-in">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h2 style={{ margin: 0 }}>Restructure</h2><button type="button" className="bt ghost sm" disabled={rs.busy} onClick={() => setRs(null)}>Close</button></div>
-          <p className="muted" style={{ margin: ".4rem 0" }}>Type your own words however you like, even rough ones. I set them out properly, like a real letter, CV or memo. I do not add facts: anything missing shows as [brackets] for you to fill. You can edit everything after, and Undo brings your words back.</p>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h2 style={{ margin: 0 }}>{rs.out ? "Here is the restructured version" : "Restructure"}</h2><button type="button" className="bt ghost sm" disabled={rs.busy} onClick={leaveRestructure}>{rs.out ? "Decline" : "Close"}</button></div>
+          {rs.out ? <>
+            <p className="muted" style={{ margin: ".4rem 0" }}>Nothing has changed in your document yet. Read it, then accept it or keep your own.</p>
+            <div aria-label="The restructured version" className="paper-lite" style={{ maxHeight: "46vh", overflow: "auto", border: "1px solid var(--line,#d6dfdb)", borderRadius: 8, padding: ".7rem", background: "#fff", color: "#1b2b26", textAlign: "justify", fontSize: 14, lineHeight: 1.5, opacity: rs.busy ? 0.4 : 1 }} dangerouslySetInnerHTML={{ __html: rs.out.html }} />
+            {rs.err && <p className="err" role="alert">{rs.err}</p>}
+            {rs.ask ? <div style={{ display: "grid", gap: ".4rem" }}>
+              <label>How should I do it differently? (optional)<textarea rows={2} value={rs.fb || ""} maxLength={300} placeholder="For example: shorter, more formal, put the date on the right" onChange={(e) => setRs({ ...rs, fb: e.target.value })} /></label>
+              <VoiceBar value={rs.fb || ""} onChange={(v) => setRs({ ...rs, fb: v })} label="how to do it differently" />
+              <button type="button" className="bt" disabled={rs.busy} onClick={runRestructure}>{rs.busy ? "Restructuring… this can take a few seconds" : "Restructure again"}</button>
+            </div> : <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
+              <button type="button" className="bt" disabled={rs.busy} onClick={acceptRestructure}>✓ Accept this</button>
+              <button type="button" className="bt ghost" disabled={rs.busy} onClick={() => setRs({ ...rs, ask: true })}>↻ Try a different way</button>
+              <button type="button" className="bt ghost" disabled={rs.busy} onClick={leaveRestructure}>✗ Decline, keep mine</button>
+            </div>}
+          </> : <>
+          <p className="muted" style={{ margin: ".4rem 0" }}>Type your own words however you like, even rough ones. I set them out properly, like a real letter, CV or memo. I do not add facts: anything missing shows as [brackets] for you to fill. I will show you the result first, and nothing changes until you accept it.</p>
           <p style={{ margin: ".2rem 0" }}><b>{rs.scope === "sel" ? "Using the words you highlighted" : "Using everything you typed"}</b> <span className="muted">({rs.text.split(/\s+/).filter(Boolean).length} words)</span></p>
           {rs.text.trim().length < 3 ? <p className="muted" role="status">Type a few words on the page first, for example: I want to write to my MD to go for my sister&apos;s wedding.</p> : <p className="muted" style={{ margin: 0, whiteSpace: "pre-wrap", maxHeight: 90, overflow: "auto", border: "1px solid var(--line,#d6dfdb)", borderRadius: 8, padding: ".4rem" }}>{rs.text.slice(0, 400)}{rs.text.length > 400 ? "…" : ""}</p>}
           <label>What is it?<select value={rs.kind} onChange={(e) => setRs({ ...rs, kind: e.target.value })}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <label>Who is it for? (optional)<input value={rs.hint} maxLength={300} placeholder="For example: my MD, the school principal, my landlord" onChange={(e) => setRs({ ...rs, hint: e.target.value })} /></label>
-          <VoiceBar value="" onChange={() => {}} mic={false} />
           {rs.err && <p className="err" role="alert">{rs.err}</p>}
-          <button type="button" className="bt" disabled={rs.busy || rs.text.trim().length < 3} onClick={runRestructure}>{rs.busy ? "Restructuring… this can take a few seconds" : "Restructure"}</button>
+          <button type="button" className="bt" disabled={rs.busy || rs.text.trim().length < 3} onClick={runRestructure}>{rs.busy ? "Restructuring… this can take a few seconds" : "Restructure"}</button></>}
+        </div>
+      </div>}
+      {tdy && <div className="sheet" role="dialog" aria-modal="true" aria-label="Arrange the document" onClick={(e) => e.target === e.currentTarget && leaveTidy()}>
+        <div className="sheet-in">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h2 style={{ margin: 0 }}>Arrange</h2><button type="button" className="bt ghost sm" onClick={leaveTidy}>Close</button></div>
+          <p className="muted" style={{ margin: ".4rem 0" }}>I set the whole document out like a normal Word page: one clear text size, lines justified edge to edge, even spacing, the title in the middle. I do not change your words, and Undo (↶) brings it back.</p>
+          <label>Text size<select value={tdy.size} onChange={(e) => setTdy({ ...tdy, size: e.target.value })}><option value="fit">Fit the page for me (best size)</option><option value="12">12, normal</option><option value="14">14, bigger</option><option value="16">16, large</option></select></label>
+          <label style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={tdy.centre} onChange={(e) => setTdy({ ...tdy, centre: e.target.checked })} />Put the title in the middle</label>
+          <button type="button" className="bt" onClick={applyTidy}>✓ Arrange it</button>
         </div>
       </div>}
 
@@ -920,7 +971,7 @@ body.wfocus .pwrap{margin:0}
             {l.kind !== "logo" && <button type="button" role="menuitem" onClick={act(fitAuto)}>Fit automatically</button>}
             <button type="button" role="menuitem" onClick={act(() => tick(l.id, false))}>Take it off the page</button>
           </div></>; })()}
-      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onRestructure={() => { setPrev(false); setTimeout(openRestructure, 50); }} onArrange={(o) => void arrange(o)} startWithPen={penFirst.current} onTable={() => { setTblEdit(null); setTblOpen(true); }} onPeople={() => setPpl(true)} onSuggest={() => void checkSuggested()} onPen={(r, pg) => void penDone(r, pg)} onResizeBox={resizeFromPreview} boxes={previewBoxes} onMoveBox={moveFromPreview} nudges={[{ key: "text", label: "Letter text" }, ...(header ? [{ key: "letterhead", label: "Letterhead" }] : [])]} onNudge={nudge} onNudgeReset={nudgeReset} onCopy={copyPage} onClose={() => setPrev(false)} />}
+      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onRestructure={() => { rsFromPrev.current = true; setPrev(false); setTimeout(openRestructure, 50); }} onTidy={() => { setPrev(false); setTimeout(() => openTidy(true), 50); }} onArrange={(o) => void arrange(o)} startWithPen={penFirst.current} onTable={() => { setTblEdit(null); setTblOpen(true); }} onPeople={() => setPpl(true)} onSuggest={() => void checkSuggested()} onPen={(r, pg) => void penDone(r, pg)} onResizeBox={resizeFromPreview} boxes={previewBoxes} onMoveBox={moveFromPreview} nudges={[{ key: "text", label: "Letter text" }, ...(header ? [{ key: "letterhead", label: "Letterhead" }] : [])]} onNudge={nudge} onNudgeReset={nudgeReset} onCopy={copyPage} onClose={() => setPrev(false)} />}
 
       {who === "ask" && view === "edit" && <div className="sheet" role="dialog" aria-modal="true" aria-label="Who is this for">
         <div className="sheet-in">
