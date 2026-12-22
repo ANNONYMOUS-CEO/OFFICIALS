@@ -15,8 +15,8 @@ export default function ScanPassport({ embedded = false }: { embedded?: boolean 
   const [an, setAn] = useState<Analysis | null>(null); const [bg, setBg] = useState("#ffffff"); const [sizeId, setSizeId] = useState("ng");
   const [adj, setAdj] = useState({ zoom: 1, up: 0, side: 0 }); const [bright, setBright] = useState(1); const [smooth, setSmooth] = useState(0.35); const [straight, setStraight] = useState(true);
   const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState(""); const [cam, setCam] = useState<null | "user" | "environment">(null); const pick = useRef<HTMLInputElement>(null); const [has, setHas] = useState(false);
-  const [mode, setMode] = useState<"one" | "sheet">("one"); const [shelf, setShelf] = useState<{ id: number; url: string }[]>([]);
-  const [paperId, setPaperId] = useState("a4"); const [spId, setSpId] = useState("tight"); const [count, setCount] = useState<string>("all"); const [lines, setLines] = useState(true); const [sheetUrl, setSheetUrl] = useState("");
+  const [edit, setEdit] = useState<"auto" | "manual">("auto"); const [autoFix, setAutoFix] = useState(true); const [moreBg, setMoreBg] = useState(false); const [mode, setMode] = useState<"one" | "sheet">("one"); const [shelf, setShelf] = useState<{ id: number; url: string }[]>([]);
+  const [paperId, setPaperId] = useState("a4"); const [spId, setSpId] = useState("roomy"); const [count, setCount] = useState<string>("all"); const [lines, setLines] = useState(true); const [sheetUrl, setSheetUrl] = useState("");
   useEffect(() => { setHas(!!readKeepers().passport); }, []);
   const size = SIZES.find((z) => z.id === sizeId) || SIZES[0]; const paper = PAPERS.find((z) => z.id === paperId) || PAPERS[0]; const sp = SPACINGS.find((z) => z.id === spId) || SPACINGS[0];
   async function process(f: File | undefined) {
@@ -24,14 +24,14 @@ export default function ScanPassport({ embedded = false }: { embedded?: boolean 
     try {
       const im = await loadImg(await fileUrl(f)); const sc = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight)); const c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * sc); c.height = Math.round(im.naturalHeight * sc); c.getContext("2d")!.drawImage(im, 0, 0, c.width, c.height);
       let r: Analysis; try { const { analyse } = await import("../lib/passportml"); r = await analyse(c); } catch { throw new Error("I could not find you in the photo or remove the background. It needs internet the first time. Check your connection and try again."); }
-      setAn(r); setAdj({ zoom: 1, up: 0, side: 0 });
+      setAn(r); setAdj({ zoom: 1, up: 0, side: 0 }); setBright(1); setSmooth(0.35); setStraight(true); setAutoFix(true); setEdit("auto");
     } catch (e) { setErr((e as Error).message || "Could not use that photo"); } finally { setBusy(""); if (pick.current) pick.current.value = ""; }
   }
   const problems = useMemo(() => (an ? framingProblems({ w: an.cut.width, h: an.cut.height, crownY: an.crownY, subject: an.subject, face: an.face, headL: an.headL, headR: an.headR }) : []), [an]);
   const photo = useMemo(() => { // the finished photo, at 600 dots per inch
     if (!an || !an.face) return null; const W = Math.round(size.w * MM600), H = Math.round(size.h * MM600);
-    return renderPhoto(an.cut, planCrop(an.crownY, an.face, size, W, H, adj, straight), size, bg, bright, smooth, W, H);
-  }, [an, size, adj, straight, bg, bright, smooth]);
+    return renderPhoto(an.cut, planCrop(an.crownY, an.face, size, W, H, adj, straight), size, bg, { bright, smooth, auto: autoFix }, W, H);
+  }, [an, size, adj, straight, bg, bright, smooth, autoFix]);
   const photoUrl = useMemo(() => (photo ? photo.toDataURL("image/jpeg", 0.95) : ""), [photo]);
   const sheetPhotos = shelf.length ? shelf.map((s) => s.url) : photoUrl ? [photoUrl] : [];
   const L = layoutSheet(paper, size, sp.gap, sp.margin); const shown = count === "all" ? L.count : Math.min(Number(count), L.count);
@@ -67,16 +67,24 @@ export default function ScanPassport({ embedded = false }: { embedded?: boolean 
             <button type="button" className={mode === "one" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "one"} onClick={() => setMode("one")} style={{ margin: 0 }}>One photo</button>
             <button type="button" className={mode === "sheet" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "sheet"} onClick={() => setMode("sheet")} style={{ margin: 0 }}>Sheet to print and cut</button>
           </div>
+          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }} role="group" aria-label="How to edit">
+            <button type="button" className={edit === "auto" ? "bt sm" : "bt ghost sm"} aria-pressed={edit === "auto"} onClick={() => { setEdit("auto"); setAdj({ zoom: 1, up: 0, side: 0 }); setBright(1); setSmooth(0.35); setStraight(true); setAutoFix(true); }} style={{ margin: 0 }}>✨ Automatic</button>
+            <button type="button" className={edit === "manual" ? "bt sm" : "bt ghost sm"} aria-pressed={edit === "manual"} onClick={() => setEdit("manual")} style={{ margin: 0 }}>🎛 Edit it myself</button>
+          </div>
+          {edit === "auto" && <p className="muted" style={{ margin: 0, fontSize: ".88rem" }}>Done for you: your face found and framed to the passport rules, background changed, light and colour corrected, skin softened, picture sharpened. Just pick the background.</p>}
           <img src={photoUrl} alt="Your passport photo" style={{ width: "100%", maxWidth: 260, justifySelf: "center", border: "1px solid #d6dfdb", borderRadius: 4 }} />
+          <div role="group" aria-label="Background colour" style={{ display: "flex", gap: ".4rem", flexWrap: "wrap", alignItems: "center" }}>{(edit === "manual" || moreBg ? BGS : BGS.filter(([c]) => ["#ffffff", "#2f6fb3", "#c62828"].includes(c))).map(([c, n]) => <button key={c} type="button" aria-label={`${n} background`} aria-pressed={bg === c} className={bg === c ? "bt sm" : "bt ghost sm"} onClick={() => setBg(c)} style={{ margin: 0, display: "inline-flex", gap: ".35rem", alignItems: "center" }}><span style={{ width: 16, height: 16, borderRadius: 3, background: c, border: "1px solid #888", display: "inline-block" }} />{n}</button>)}
+            {edit === "auto" && !moreBg && <button type="button" className="bt ghost sm" onClick={() => setMoreBg(true)} style={{ margin: 0 }}>More colours…</button>}
+            {(edit === "manual" || moreBg) && <label style={{ margin: 0, display: "inline-flex", gap: ".3rem", alignItems: "center" }}>Other colour<input type="color" aria-label="Pick another background colour" value={bg} onChange={(e) => setBg(e.target.value)} style={{ width: 40, height: 32, padding: 0 }} /></label>}</div>
           <label style={{ margin: 0 }}>Size<select value={sizeId} onChange={(e) => setSizeId(e.target.value)}>{SIZES.map((z) => <option key={z.id} value={z.id}>{z.label}</option>)}</select></label>
-          <div role="group" aria-label="Background colour" style={{ display: "flex", gap: ".4rem", flexWrap: "wrap", alignItems: "center" }}>{BGS.map(([c, n]) => <button key={c} type="button" aria-label={`${n} background`} aria-pressed={bg === c} className={bg === c ? "bt sm" : "bt ghost sm"} onClick={() => setBg(c)} style={{ margin: 0, display: "inline-flex", gap: ".35rem", alignItems: "center" }}><span style={{ width: 16, height: 16, borderRadius: 3, background: c, border: "1px solid #888", display: "inline-block" }} />{n}</button>)}
-            <label style={{ margin: 0, display: "inline-flex", gap: ".3rem", alignItems: "center" }}>Other colour<input type="color" aria-label="Pick another background colour" value={bg} onChange={(e) => setBg(e.target.value)} style={{ width: 40, height: 32, padding: 0 }} /></label></div>
-          <label style={{ margin: 0 }}>Brightness<input type="range" aria-label="Brightness" min={0.8} max={1.3} step={0.02} value={bright} onChange={(e) => setBright(Number(e.target.value))} /></label>
-          <label style={{ margin: 0 }}>Smooth the skin<input type="range" aria-label="Smooth the skin" min={0} max={1} step={0.05} value={smooth} onChange={(e) => setSmooth(Number(e.target.value))} /></label>
-          <label style={{ margin: 0 }}>Bigger or smaller<input type="range" aria-label="Size of me in the frame" min={0.85} max={1.2} step={0.01} value={adj.zoom} onChange={(e) => S("zoom", Number(e.target.value))} /></label>
-          <label style={{ margin: 0 }}>Higher or lower<input type="range" aria-label="Move me up or down" min={-1} max={1} step={0.05} value={adj.up} onChange={(e) => S("up", Number(e.target.value))} /></label>
-          <label style={{ margin: 0 }}>Left or right<input type="range" aria-label="Move me left or right" min={-1} max={1} step={0.05} value={adj.side} onChange={(e) => S("side", Number(e.target.value))} /></label>
-          <label style={{ display: "flex", gap: ".5rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={straight} onChange={(e) => setStraight(e.target.checked)} />Straighten my head if it is tilted</label>
+          {edit === "manual" && <>
+            <label style={{ display: "flex", gap: ".5rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={autoFix} onChange={(e) => setAutoFix(e.target.checked)} />Fix the light, colour and sharpness for me</label>
+            <label style={{ margin: 0 }}>Brightness<input type="range" aria-label="Brightness" min={0.8} max={1.3} step={0.02} value={bright} onChange={(e) => setBright(Number(e.target.value))} /></label>
+            <label style={{ margin: 0 }}>Smooth the skin<input type="range" aria-label="Smooth the skin" min={0} max={1} step={0.05} value={smooth} onChange={(e) => setSmooth(Number(e.target.value))} /></label>
+            <label style={{ margin: 0 }}>Bigger or smaller<input type="range" aria-label="Size of me in the frame" min={0.85} max={1.2} step={0.01} value={adj.zoom} onChange={(e) => S("zoom", Number(e.target.value))} /></label>
+            <label style={{ margin: 0 }}>Higher or lower<input type="range" aria-label="Move me up or down" min={-1} max={1} step={0.05} value={adj.up} onChange={(e) => S("up", Number(e.target.value))} /></label>
+            <label style={{ margin: 0 }}>Left or right<input type="range" aria-label="Move me left or right" min={-1} max={1} step={0.05} value={adj.side} onChange={(e) => S("side", Number(e.target.value))} /></label>
+            <label style={{ display: "flex", gap: ".5rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={straight} onChange={(e) => setStraight(e.target.checked)} />Straighten my head if it is tilted</label></>}
           {mode === "one" ? <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
             <button type="button" className="bt" onClick={async () => download(await blobOf(photoUrl), `${base}.jpg`)}>⬇ Download this photo</button>
             <button type="button" className="bt ghost" onClick={async () => share(await blobOf(photoUrl), `${base}.jpg`, "image/jpeg")}>↗ Share</button>

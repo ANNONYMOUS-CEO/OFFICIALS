@@ -32,29 +32,50 @@ export function framingProblems(a: { w: number; h: number; crownY: number; subje
   return out;
 }
 
-/** Light clean-up on the person only (pixels with colour). Never moves or changes features, only brightness and skin smoothness. */
-export function enhance(img: ImageData, bright: number, smooth: number, auto = true) {
-  const { data: d, width: W, height: H } = img; let sum = 0, n = 0;
-  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
-  if (!n) return; const mean = sum / n / 255;
-  const g = auto ? Math.min(1.8, Math.max(0.6, Math.log(0.5) / Math.log(Math.max(0.05, Math.min(0.95, mean))))) : 1; // gamma that brings the average to the middle
-  const lut = new Uint8Array(256); for (let v = 0; v < 256; v++) lut[v] = Math.max(0, Math.min(255, Math.round(255 * Math.pow(v / 255, g) * bright)));
-  for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
-  if (smooth <= 0) return;
-  // blur twice with a box, then take back the edges (eyes, brows, lips, hair) so only the skin gets soft
-  const blur = (src: Uint8ClampedArray, r: number) => { const t = new Float32Array(src.length), o = new Uint8ClampedArray(src.length);
-    for (let y = 0; y < H; y++) for (let c = 0; c < 3; c++) { let acc = 0, cnt = 0; for (let x = -r; x <= r; x++) if (x >= 0 && x < W) { acc += src[(y * W + x) * 4 + c]; cnt++; } for (let x = 0; x < W; x++) { t[(y * W + x) * 4 + c] = acc / cnt; const a = x - r, b = x + r + 1; if (a >= 0) { acc -= src[(y * W + a) * 4 + c]; cnt--; } if (b < W) { acc += src[(y * W + b) * 4 + c]; cnt++; } } }
-    for (let x = 0; x < W; x++) for (let c = 0; c < 3; c++) { let acc = 0, cnt = 0; for (let y = -r; y <= r; y++) if (y >= 0 && y < H) { acc += t[(y * W + x) * 4 + c]; cnt++; } for (let y = 0; y < H; y++) { o[(y * W + x) * 4 + c] = acc / cnt; const a = y - r, b = y + r + 1; if (a >= 0) { acc -= t[(a * W + x) * 4 + c]; cnt--; } if (b < H) { acc += t[(b * W + x) * 4 + c]; cnt++; } } }
-    return o; };
-  const r = Math.max(2, Math.round(W / 200)); const bl = blur(d, r)!; const T = 18;
-  for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; for (let c = 0; c < 3; c++) { const diff = Math.abs(d[i + c] - bl[i + c]); const w = Math.max(0, 1 - diff / T) * smooth; d[i + c] = d[i + c] + (bl[i + c] - d[i + c]) * w; } }
+/** Clean the cut-out's edge: pull it in by one dot and soften it, so no ring of the old background shows round the hair and shoulders. */
+export function cleanEdge(img: ImageData) {
+  const { data: d, width: W, height: H } = img; const a = new Uint8Array(W * H), e = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) a[i] = d[i * 4 + 3];
+  const at = (x: number, y: number) => a[Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) e[y * W + x] = Math.min(at(x, y), at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1));
+  const E = (x: number, y: number) => e[Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) d[(y * W + x) * 4 + 3] = (E(x, y) * 2 + E(x - 1, y) + E(x + 1, y) + E(x, y - 1) + E(x, y + 1)) / 6;
+}
+const boxBlur = (src: Uint8ClampedArray, W: number, H: number, r: number) => { const t = new Float32Array(src.length), o = new Uint8ClampedArray(src.length);
+  for (let y = 0; y < H; y++) for (let c = 0; c < 3; c++) { let acc = 0, cnt = 0; for (let x = -r; x <= r; x++) if (x >= 0 && x < W) { acc += src[(y * W + x) * 4 + c]; cnt++; } for (let x = 0; x < W; x++) { t[(y * W + x) * 4 + c] = acc / cnt; const a = x - r, b = x + r + 1; if (a >= 0) { acc -= src[(y * W + a) * 4 + c]; cnt--; } if (b < W) { acc += src[(y * W + b) * 4 + c]; cnt++; } } }
+  for (let x = 0; x < W; x++) for (let c = 0; c < 3; c++) { let acc = 0, cnt = 0; for (let y = -r; y <= r; y++) if (y >= 0 && y < H) { acc += t[(y * W + x) * 4 + c]; cnt++; } for (let y = 0; y < H; y++) { o[(y * W + x) * 4 + c] = acc / cnt; const a = y - r, b = y + r + 1; if (a >= 0) { acc -= t[(a * W + x) * 4 + c]; cnt--; } if (b < H) { acc += t[(b * W + x) * 4 + c]; cnt++; } } }
+  return o; };
+export type Fix = { bright: number; smooth: number; auto: boolean };
+/** Clean-up on the person only. "auto" does what a good photographer's editing would: a little colour-cast fix, light stretched to the full range, dark or washed-out faces brought to normal, noise and shine softened on the skin, and the picture sharpened. It never moves or redraws a feature. */
+export function enhance(img: ImageData, o: Fix) {
+  const { data: d, width: W, height: H } = img; const lum = (i: number) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  let n = 0, sr = 0, sg = 0, sb = 0; const hist = new Uint32Array(256);
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { n++; sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; hist[Math.min(255, Math.round(lum(i)))]++; }
+  if (!n) return;
+  const lut = new Uint8Array(256); let gr = 1, gg = 1, gb = 1;
+  if (o.auto) {
+    const m = (sr + sg + sb) / (3 * n); const k = (x: number) => Math.min(1.08, Math.max(0.92, 1 + (m / Math.max(1, x / n) - 1) * 0.35)); gr = k(sr); gg = k(sg); gb = k(sb); // only a part of the way to grey, so skin stays warm
+    let c = 0, lo = 0, hi = 255; for (let v = 0; v < 256; v++) { c += hist[v]; if (c >= n * 0.01) { lo = v; break; } } c = 0; for (let v = 255; v >= 0; v--) { c += hist[v]; if (c >= n * 0.01) { hi = v; break; } }
+    lo = Math.min(lo, 25); hi = Math.max(hi, 230); let mean = 0; for (let v = 0; v < 256; v++) mean += (hist[v] * Math.max(0, Math.min(1, (v - lo) / (hi - lo)))); mean = mean / n;
+    const target = Math.min(0.6, Math.max(0.4, mean)); const gam = Math.min(1.7, Math.max(0.45, Math.log(target) / Math.log(Math.max(0.05, Math.min(0.95, mean)))));
+    for (let v = 0; v < 256; v++) lut[v] = Math.max(0, Math.min(255, Math.round(255 * Math.pow(Math.max(0, Math.min(1, (v - lo) / (hi - lo))), gam) * o.bright)));
+  } else for (let v = 0; v < 256; v++) lut[v] = Math.max(0, Math.min(255, Math.round(v * o.bright)));
+  for (let i = 0; i < d.length; i += 4) { d[i] = lut[Math.min(255, Math.round(d[i] * gr))]; d[i + 1] = lut[Math.min(255, Math.round(d[i + 1] * gg))]; d[i + 2] = lut[Math.min(255, Math.round(d[i + 2] * gb))]; }
+  const smooth = o.auto ? Math.max(o.smooth, 0.25) : o.smooth;
+  if (smooth > 0) { // soften noise and shine on the skin; edges (eyes, brows, lips, hair) are taken back so they stay sharp
+    const r = Math.max(2, Math.round(W / 200)); const bl = boxBlur(d, W, H, r); const T = 18;
+    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; for (let c = 0; c < 3; c++) { const diff = Math.abs(d[i + c] - bl[i + c]); const w = Math.max(0, 1 - diff / T) * smooth; d[i + c] = d[i + c] + (bl[i + c] - d[i + c]) * w; } }
+  }
+  if (o.auto) { // sharpen a little, ignoring tiny noise
+    const bl = boxBlur(d, W, H, 1); const copy = new Uint8ClampedArray(d);
+    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; for (let c = 0; c < 3; c++) { const df = copy[i + c] - bl[i + c]; if (Math.abs(df) > 2) d[i + c] = copy[i + c] + df * 0.6; } }
+  }
 }
 
 /** Draw the finished photo: the cut-out, framed by the plan, on a plain colour. */
-export function renderPhoto(cut: HTMLCanvasElement, plan: Plan, size: Size, bg: string, bright: number, smooth: number, outW: number, outH: number): HTMLCanvasElement {
+export function renderPhoto(cut: HTMLCanvasElement, plan: Plan, size: Size, bg: string, fix: Fix, outW: number, outH: number): HTMLCanvasElement {
   const lay = document.createElement("canvas"); lay.width = outW; lay.height = outH; const g = lay.getContext("2d", { willReadFrequently: true })!; g.imageSmoothingQuality = "high";
   g.translate(plan.dx + plan.cx * plan.s, plan.dy + plan.cy * plan.s); g.rotate(plan.rot); g.scale(plan.s, plan.s); g.drawImage(cut, -plan.cx, -plan.cy);
-  const id = g.getImageData(0, 0, outW, outH); enhance(id, bright, smooth); g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(id, 0, 0);
+  const id = g.getImageData(0, 0, outW, outH); if (fix.auto) cleanEdge(id); enhance(id, fix); g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(id, 0, 0);
   const out = document.createElement("canvas"); out.width = outW; out.height = outH; const c = out.getContext("2d")!; c.fillStyle = bg; c.fillRect(0, 0, outW, outH); c.drawImage(lay, 0, 0); void size; return out;
 }
 
@@ -62,8 +83,9 @@ export type Paper = { id: string; label: string; w: number; h: number };
 export const PAPERS: Paper[] = [{ id: "a4", label: "A4 paper", w: 210, h: 297 }, { id: "4r", label: "Photo paper 4 × 6 inch", w: 102, h: 152 }];
 export type Spacing = { id: string; label: string; gap: number; margin: number };
 export const SPACINGS: Spacing[] = [
-  { id: "tight", label: "Most photos, no spaces (cut along the lines)", gap: 0, margin: 0 },
-  { id: "gaps", label: "Small gaps and safe margins (most home printers)", gap: 2, margin: 5 },
+  { id: "roomy", label: "Room to cut (recommended)", gap: 5, margin: 10 },
+  { id: "close", label: "Closer together, more photos", gap: 2, margin: 5 },
+  { id: "tight", label: "No spaces, most photos", gap: 0, margin: 0 },
 ];
 export function layoutSheet(paper: { w: number; h: number }, size: { w: number; h: number }, gap: number, margin: number) {
   const cols = Math.max(0, Math.floor((paper.w - 2 * margin + gap) / (size.w + gap))), rows = Math.max(0, Math.floor((paper.h - 2 * margin + gap) / (size.h + gap)));
