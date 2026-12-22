@@ -1,11 +1,12 @@
 /** Turns the typed page (the editable area) into a real PDF: text stays text, justify and lists work, pictures sit where they were put. */
 import { toJpeg } from "./scan";
+import { hOf, pageOf, type Layer } from "./layers";
 type Run = { t: string; b: boolean; i: boolean; u: boolean; pt: number; f: "helvetica" | "times" | "courier"; color: [number, number, number] };
 type Block =
   | { k: "p"; align: "left" | "center" | "right" | "justify"; runs: Run[]; lh: number; mark?: string; indent: number; after: number }
   | { k: "img"; src: string; wmm: number; hmm: number; align: string };
 export type Header = { src: string; w: number; h: number; every: boolean; top: number } | null; // a letterhead is a whole page picture behind the text; top = where typing starts (mm)
-export type WriteOpts = { header: Header; numbers: boolean; title: string };
+export type WriteOpts = { header: Header; numbers: boolean; title: string; layers?: Layer[]; firstTop?: number };
 
 const PX_MM = 25.4 / 96, PT_MM = 25.4 / 72;
 const fam = (s: string): Run["f"] => /courier|mono/i.test(s) ? "courier" : /times|georgia|serif|cambria/i.test(s) && !/sans/i.test(s) ? "times" : "helvetica";
@@ -53,8 +54,10 @@ export function readBlocks(root: HTMLElement, pxPerMm: number): Block[] {
 export async function writePdf(root: HTMLElement, o: WriteOpts): Promise<Blob> {
   const { jsPDF } = await import("jspdf"); const doc = new jsPDF({ unit: "mm", format: "a4", compress: true }); const W = 210, H = 297, MX = 20, MT = 20; const MB = o.header?.every ? 28 : 20;
   const pxPerMm = root.getBoundingClientRect().width / W; const blocks = readBlocks(root, pxPerMm); const hdr = o.header;
-  let page = 1; let y = MT; const top = () => (hdr && (hdr.every || page === 1) ? Math.max(MT, hdr.top) : MT);
-  const drawHeader = () => { if (hdr && (hdr.every || page === 1)) doc.addImage(hdr.src, "JPEG", 0, 0, W, H, undefined, "FAST"); };
+  let page = 1; let y = MT; const top = () => { let t = hdr && (hdr.every || page === 1) ? Math.max(MT, hdr.top) : MT; if (page === 1 && o.firstTop) t = Math.max(t, o.firstTop); return t; };
+  const lays = (o.layers || []).filter((l) => l.on);
+  const putLayer = (l: Layer) => doc.addImage(l.src, /png/i.test(l.src.slice(0, 20)) ? "PNG" : "JPEG", l.x, l.y - (pageOf(l.y) - 1) * H, l.w, hOf(l), undefined, "FAST");
+  const drawHeader = () => { if (hdr && (hdr.every || page === 1)) doc.addImage(hdr.src, "JPEG", 0, 0, W, H, undefined, "FAST"); lays.filter((l) => l.z === "back" && pageOf(l.y) === page).forEach(putLayer); }; // pictures set behind the text go down first
   drawHeader(); y = top();
   const newPage = () => { doc.addPage(); page++; drawHeader(); y = top(); };
   const setF = (r: Run) => { doc.setFont(r.f, r.b && r.i ? "bolditalic" : r.b ? "bold" : r.i ? "italic" : "normal"); doc.setFontSize(r.pt); };
@@ -96,6 +99,9 @@ export async function writePdf(root: HTMLElement, o: WriteOpts): Promise<Blob> {
     const bl = readBlocks(m, pxPerMm).filter((q): q is Extract<Block, { k: "p" }> => q.k === "p"); const save = y; y = py;
     for (const q of bl) { const h = layout(q, xmm, r.width / pxPerMm, true, y, () => {}); void h; y += q.after; } y = save;
   });
+  // pictures attached as layers: behind-the-text ones were drawn with each page, in-front ones go on top now
+  const maxPg = Math.max(0, ...lays.map((l) => pageOf(l.y))); while (doc.getNumberOfPages() < maxPg) { doc.addPage(); page++; drawHeader(); }
+  lays.filter((l) => l.z === "front").forEach((l) => { doc.setPage(pageOf(l.y)); putLayer(l); });
   const n = doc.getNumberOfPages(); if (o.numbers) for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(120, 130, 126); doc.text(`${i} / ${n}`, W / 2, H - 8, { align: "center" }); }
   return doc.output("blob");
 }

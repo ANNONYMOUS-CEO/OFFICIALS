@@ -2,6 +2,7 @@
 import { AlignmentType, Document, Footer, Header as DHeader, HorizontalPositionRelativeFrom, ImageRun, Packer, PageNumber, Paragraph, TextRun, TextWrappingType, VerticalPositionRelativeFrom } from "docx";
 import { dataUrlBytes } from "./scan";
 import { readBlocks, type WriteOpts } from "./writepdf";
+import { hOf } from "./layers";
 
 const MM = 56.7; // twips per mm
 const px = (mm: number) => Math.max(8, Math.round((mm / 25.4) * 96));
@@ -35,14 +36,21 @@ export async function writeDocx(root: HTMLElement, o: WriteOpts): Promise<Blob> 
   for (const m of movers) await add(m.querySelector("img") ? [{ k: "img", src: (m.querySelector("img") as HTMLImageElement).src, wmm: m.getBoundingClientRect().width / pxPerMm, hmm: (m.getBoundingClientRect().width / pxPerMm) * (((m.querySelector("img") as HTMLImageElement).naturalHeight || 1) / ((m.querySelector("img") as HTMLImageElement).naturalWidth || 1)), align: "left" } as any] : readBlocks(m, pxPerMm));
   if (!kids.length) kids.push(new Paragraph({ children: [new TextRun("")] }));
 
-  let headers: any; let top = 20;
-  if (o.header) {
-    const d = await imgData(o.header.src);
-    if (d) { const mk = () => new DHeader({ children: [new Paragraph({ children: [new ImageRun({ type: d.type, data: d.data, transformation: { width: 794, height: 1123 }, floating: { horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: 0 }, verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, offset: 0 }, behindDocument: true, allowOverlap: true, wrap: { type: TextWrappingType.NONE } } } as any)] })] });
-      headers = o.header.every ? { default: mk() } : { first: mk(), default: new DHeader({ children: [new Paragraph("")] }) }; top = Math.max(20, o.header.top); }
+  let headers: any; let top = 20; let titlePage = false;
+  const fl = async (src: string, xmm: number, ymm: number, wmm: number, hmm: number, behind: boolean) => {
+    const d = await imgData(src); if (!d) return null;
+    return new ImageRun({ type: d.type, data: d.data, transformation: { width: px(wmm), height: px(hmm) }, floating: { horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: Math.round(xmm * 36000) }, verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, offset: Math.round(ymm * 36000) }, behindDocument: behind, allowOverlap: true, wrap: { type: TextWrappingType.NONE } } } as any);
+  };
+  const letter = o.header ? await fl(o.header.src, 0, 0, 210, 297, true) : null;
+  const layerRuns = (await Promise.all((o.layers || []).filter((l) => l.on && l.y < 297).map((l) => fl(l.src, l.x, l.y, l.w, hOf(l), l.z === "back")))).filter(Boolean) as ImageRun[];
+  const first = [letter, ...layerRuns].filter(Boolean) as ImageRun[]; const rest = o.header?.every && letter ? [letter] : [];
+  if (first.length) {
+    const mkH = (runs: ImageRun[]) => new DHeader({ children: [new Paragraph({ children: runs.length ? runs : [new TextRun("")] })] });
+    if (o.header?.every && !layerRuns.length) headers = { default: mkH(first) }; else { headers = { first: mkH(first), default: mkH(rest) }; titlePage = true; }
   }
+  if (o.header) top = Math.max(20, o.header.top); if (o.firstTop) top = Math.max(top, o.firstTop);
   const num = () => new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES], size: 18, color: "788480" })] })] });
   const footers = o.numbers ? { default: num(), first: num() } : undefined;
-  const doc = new Document({ title: o.title, creator: "Officials", sections: [{ properties: { titlePage: !!o.header && !o.header.every, page: { size: { width: 11906, height: 16838 }, margin: { top: Math.round(top * MM), bottom: Math.round((o.header?.every ? 28 : 20) * MM), left: Math.round(20 * MM), right: Math.round(20 * MM), header: 0, footer: Math.round(8 * MM) } } }, headers, footers, children: kids }] });
+  const doc = new Document({ title: o.title, creator: "Officials", sections: [{ properties: { titlePage, page: { size: { width: 11906, height: 16838 }, margin: { top: Math.round(top * MM), bottom: Math.round((o.header?.every ? 28 : 20) * MM), left: Math.round(20 * MM), right: Math.round(20 * MM), header: 0, footer: Math.round(8 * MM) } } }, headers, footers, children: kids }] });
   return Packer.toBlob(doc);
 }

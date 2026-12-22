@@ -31,7 +31,7 @@ with sync_playwright() as p:
     with pg.expect_file_chooser() as fc: pg.get_by_role("button",name="From my phone").click()
     fc.value.set_files("/tmp/scan1.jpg"); pg.get_by_role("button",name="It is a stamp").wait_for()
     ck("phone picture asks what it is", pg.get_by_role("button",name="Type out the words in it (transcribe)").count()==1 and pg.get_by_role("button",name="It is a signature").count()==1)
-    pg.get_by_role("button",name="It is a stamp").click(); pg.wait_for_selector(".paper .body img[data-kind=stamp]")
+    pg.get_by_role("button",name="It is a stamp").click(); pg.wait_for_selector(".lay-panel"); ck("stamp from the phone is kept aside until ticked", pg.locator(".lay[data-kind=stamp]").count()==0); pg.get_by_label(re.compile("^Use the stamp")).check(); pg.wait_for_selector(".lay[data-kind=stamp]")
     # --- preview
     pg.get_by_role("button",name="Preview",exact=False).first.click(); pg.wait_for_selector("img[alt='Page 1']",timeout=60000)
     dlg=pg.get_by_role("dialog",name="Preview"); ck("preview shows page 1 as a picture", True)
@@ -49,7 +49,7 @@ with sync_playwright() as p:
     # Word
     with pg.expect_download(timeout=60000) as d: dlg.get_by_role("button",name="Download Word").click()
     wp=d.value.path(); import docx as D; dd=D.Document(wp); wt="\n".join(x.text for x in dd.paragraphs)
-    ck("Word file has the typed text", "Dear Sir" in wt); ck("Word file has the stamp picture", len(dd.inline_shapes)>=1)
+    ck("Word file has the typed text", "Dear Sir" in wt); ck("Word file has the stamp picture", any(n.startswith("word/media/") for n in __import__("zipfile").ZipFile(wp).namelist()))
     # picture
     with pg.expect_download(timeout=60000) as d: dlg.get_by_role("button",name="Download picture").click()
     nm=d.value.suggested_filename; print(nm); ck("picture is a JPG", nm.endswith(".jpg") and open(d.value.path(),"rb").read(3)==b"\xff\xd8\xff")

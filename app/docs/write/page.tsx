@@ -7,6 +7,7 @@ import { designPicture, listDesigns, type DesignRow } from "../../../lib/designi
 import { loadScaled, download, toJpeg } from "../../../lib/scan";
 import { readText } from "../../../lib/ocr";
 import { signatureFromPhoto } from "../../../lib/signature";
+import { KIND_NAME, SPOTS, autoFit, hOf, makeLayer, removePaper, shapeImage, spotXY, topReserve, type Layer, type LayerKind, type LogoSpot, type Shape } from "../../../lib/layers";
 import { writePdf, type Header } from "../../../lib/writepdf";
 import { answersText, esc, today, type Tpl } from "../../../lib/doctemplates";
 import { KINDS, markToHtml, restructure } from "../../../lib/restructure";
@@ -24,7 +25,9 @@ const fileUrl = (f: File) => new Promise<string>((res, rej) => { const r = new F
 export default function Write() {
   const body = useRef<HTMLDivElement>(null); const paper = useRef<HTMLDivElement>(null); const saved = useRef<Range | null>(null);
   const [who, setWho] = useState<"ask" | "mine" | "other" | "none">("ask"); const [mine, setMine] = useState<Mine>(null); const [mineMsg, setMineMsg] = useState("");
-  const [header, setHeader] = useState<(Header & { name?: string }) | null>(null); const [title, setTitle] = useState("Document");
+  const [header, setHeader] = useState<(Header & { name?: string }) | null>(null); const [hdrOn, setHdrOn] = useState(false);
+  const [layers, setLayers] = useState<Layer[]>([]); const [selLay, setSelLay] = useState<string | null>(null); const [layMenu, setLayMenu] = useState<null | { x: number; y: number; id: string; t: number }>(null);
+  const hdr = header && hdrOn ? header : null; const [title, setTitle] = useState("Document");
   const [sheet, setSheet] = useState(false); const [menu, setMenu] = useState<null | { x: number; y: number; kind: "img" | "text" | "mv" | "mvimg"; el?: HTMLElement }>(null);
   const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [designs, setDesigns] = useState<DesignRow[] | null>(null);
   const [lang, setLang] = useState("en-NG"); const [talk, setTalk] = useState(false); const [live, setLive] = useState(""); const stopTalk = useRef<null | Dictation>(null); const [paused, setPaused] = useState(false); const [tools, setTools] = useState(true);
@@ -62,6 +65,9 @@ export default function Write() {
     hi.current = n; const h = hist.current[n]; body.current.innerHTML = unpack(h.html); headerRef.current = h.head; setHeader(h.head); setHs({ u: n > 0, r: n < hist.current.length - 1 }); setMenu(null); setBubble(null);
     try { localStorage.setItem(DRAFT, body.current.innerHTML); } catch { /* too big */ }
   }
+  useEffect(() => { try { const j = localStorage.getItem("officials_write_layers"); if (j) { const a = JSON.parse(j); if (Array.isArray(a)) setLayers(a); } } catch { /* none */ } }, []);
+  useEffect(() => { try { localStorage.setItem("officials_write_layers", JSON.stringify(layers)); } catch { /* too big */ } }, [layers]);
+  useEffect(() => { const off = (e: PointerEvent) => { if (!(e.target as HTMLElement)?.closest?.("[data-layer],.lay-menu,.lay-panel")) setSelLay(null); }; document.addEventListener("pointerdown", off); return () => document.removeEventListener("pointerdown", off); }, []);
   useEffect(() => { snapSoon(); }, [header]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = useCallback(() => { if (snapT.current) clearTimeout(snapT.current); snapT.current = setTimeout(snap, 500); try { if (body.current) { localStorage.setItem(DRAFT, body.current.innerHTML); const t = (body.current.innerText || "").trim(); setStats({ words: t ? t.split(/\s+/).length : 0, saved: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) }); } } catch { setStats((x) => ({ ...x, saved: "" })); } }, [snap]);
@@ -96,8 +102,10 @@ export default function Write() {
   async function fromPhone(f: File | null, kind: Kind) {
     if (!f) return; setErr(""); setBusy("Preparing…");
     try {
-      if (kind === "signature") insertHtml(imgHtml(await signatureFromPhoto(f), SIZE.signature, "signature"));
-      else if (kind === "head") { const c = await loadScaled(f, 1600); setHeader({ src: toJpeg(c, 1600, 0.85), w: c.width, h: c.height, every: false, top: 40, name: "Your picture" }); }
+      if (kind === "signature") { await addLayer("signature", await signatureFromPhoto(f), "From my phone"); }
+      else if (kind === "stamp") { await addLayer("stamp", await removePaper(f), "From my phone"); }
+      else if (kind === "logo") { await addLayer("logo", await fileUrl(f), "From my phone"); }
+      else if (kind === "head") { const c = await loadScaled(f, 1600); setHeader({ src: toJpeg(c, 1600, 0.85), w: c.width, h: c.height, every: false, top: 40, name: "Your picture" }); setHdrOn(false); setLive("Letterhead attached and kept aside. Tick “Use the letterhead” under Attached to this document when you want it behind your text."); }
       else if (kind === "ocr") { const c = await loadScaled(f); setBusy("Reading the text (first time loads the reader)…"); const r = await readText(c); insertHtml(r.text ? r.text.split(/\n/).map((l) => `<div>${esc(l) || "<br>"}</div>`).join("") : "<div>(No text found)</div>"); }
       else insertHtml(imgHtml(await fileUrl(f), SIZE[kind], kind));
       closeInsert();
@@ -108,23 +116,56 @@ export default function Write() {
   async function openDesigns() { setDesigns(null); try { setDesigns(await listDesigns(activeSpaceId())); } catch { setDesigns([]); } }
   async function useDesign(d: DesignRow, kind: Kind) {
     setBusy("Bringing it in…");
-    try { const r = await designPicture(d.id); if (kind === "head") setHeader({ src: r.src, w: r.w, h: r.h, every: false, top: 40, name: r.name }); else insertHtml(imgHtml(r.src, SIZE[kind] || 420, kind)); closeInsert(); }
+    try { const r = await designPicture(d.id); if (kind === "head") { setHeader({ src: r.src, w: r.w, h: r.h, every: false, top: 40, name: r.name }); setHdrOn(false); setLive("Letterhead attached and kept aside. Tick “Use the letterhead” under Attached to this document when you want it behind your text."); } else if (kind === "logo" || kind === "signature" || kind === "stamp") await addLayer(kind, r.src, r.name); else insertHtml(imgHtml(r.src, SIZE[kind] || 420, kind)); closeInsert(); }
     catch (e) { setErr((e as Error).message || "Could not open that design"); } finally { setBusy(""); }
   }
 
+  // ---- attachments kept aside as layers: they appear on the paper only when ticked ----
+  async function addLayer(kind: LayerKind, orig: string, name: string) {
+    const l = await makeLayer(kind, orig, name); setLayers((s) => [...s, l]);
+    setLive(`${KIND_NAME[kind]} attached and kept aside. Tick “Use it” under Attached to this document when you want it on the page.`);
+  }
+  const patch = (id: string, p: Partial<Layer>) => setLayers((s) => s.map((x) => (x.id === id ? { ...x, ...p } : x)));
+  function tick(id: string, on: boolean) {
+    setLayers((prev) => {
+      let next = prev.map((x) => (x.id === id ? { ...x, on } : x)); const l = next.find((x) => x.id === id)!;
+      if (on && !l.placed) {
+        if (l.kind === "logo") { const q = spotXY(l, "top-left"); next = next.map((x) => (x.id === id ? { ...x, ...q, placed: true } : x)); }
+        else if (body.current) { const fit = autoFit(next, body.current, mmPx); next = next.map((x) => (fit[x.id] && (x.id === id || !x.placed) ? { ...x, ...fit[x.id], placed: true } : x)); }
+      }
+      return next;
+    });
+  }
+  function fitAuto() { if (!body.current) return; setLayers((prev) => { const fit = autoFit(prev, body.current!, mmPx); return prev.map((x) => (fit[x.id] ? { ...x, ...fit[x.id], placed: true } : x)); }); }
+  function setSpot(id: string, v: string) { if (v === "free") return; setLayers((prev) => prev.map((x) => (x.id === id ? { ...x, ...spotXY(x, v as LogoSpot), placed: true } : x))); }
+  async function setShape(id: string, shape: Shape) { const l = layers.find((x) => x.id === id); if (!l) return; try { const r = await shapeImage(l.orig, shape); patch(id, { shape, src: r.src, nw: r.nw, nh: r.nh }); } catch (e) { setErr((e as Error).message); } }
+  const drag = useRef<null | { id: string; mode: "move" | "size"; sx: number; sy: number; ox: number; oy: number; ow: number; moved: boolean }>(null); const layPress = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function layDown(e: React.PointerEvent, l: Layer, mode: "move" | "size") {
+    if (e.button === 2) return; e.stopPropagation(); setSelLay(l.id); try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* fine */ }
+    drag.current = { id: l.id, mode, sx: e.clientX, sy: e.clientY, ox: l.x, oy: l.y, ow: l.w, moved: false }; const cx = e.clientX, cy = e.clientY;
+    if (layPress.current) clearTimeout(layPress.current); if (mode === "move") layPress.current = setTimeout(() => { if (drag.current && !drag.current.moved) { drag.current = null; setLayMenu({ x: cx, y: cy, id: l.id, t: Date.now() }); } }, 600);
+  }
+  function layMove(e: React.PointerEvent) {
+    const d = drag.current; if (!d) return; const dx = e.clientX - d.sx, dy = e.clientY - d.sy; if (!d.moved && Math.abs(dx) + Math.abs(dy) < 4) return; d.moved = true; if (layPress.current) clearTimeout(layPress.current);
+    if (d.mode === "move") patch(d.id, { x: Math.min(205, Math.max(-5, d.ox + dx / mmPx)), y: Math.max(0, d.oy + dy / mmPx), placed: true });
+    else patch(d.id, { w: Math.min(190, Math.max(8, d.ow + dx / mmPx)), placed: true });
+  }
+  function layUp() { drag.current = null; if (layPress.current) clearTimeout(layPress.current); }
+  const reserve = topReserve(layers);
+
   // ---- preview and downloads: what you see is exactly what is downloaded ----
   function outItems(): OutItem[] {
-    const kinds = new Set<string>(); body.current?.querySelectorAll<HTMLElement>("[data-kind]").forEach((e) => kinds.add(e.dataset.kind || "pic"));
+    const kinds = new Set<string>(); body.current?.querySelectorAll<HTMLElement>("[data-kind]").forEach((e) => kinds.add(e.dataset.kind || "pic")); layers.forEach((l) => l.on && kinds.add(l.kind));
     const L2: [string, string][] = [["logo", "Logo"], ["signature", "Signature"], ["stamp", "Stamp"], ["pic", "Pictures"]];
-    return [...(header ? [{ key: "letterhead", label: "Letterhead" }] : []), ...L2.filter(([k]) => kinds.has(k)).map(([k, l]) => ({ key: k, label: l })), { key: "numbers", label: "Page numbers" }];
+    return [...(hdr ? [{ key: "letterhead", label: "Letterhead" }] : []), ...L2.filter(([k]) => kinds.has(k)).map(([k, l]) => ({ key: k, label: l })), { key: "numbers", label: "Page numbers" }];
   }
   async function withOff<T>(off: Set<string>, fn: (h: Header, numbers: boolean) => Promise<T>): Promise<T> {
     const hidden: HTMLElement[] = [];
     body.current?.querySelectorAll<HTMLElement>("[data-kind]").forEach((el) => { if (off.has(el.dataset.kind || "pic")) { const t = (el.closest(".mv") as HTMLElement) || el; if (!t.dataset.off) { t.dataset.off = "1"; t.style.display = "none"; hidden.push(t); } } });
-    try { return await fn(off.has("letterhead") ? null : header, !off.has("numbers")); } finally { hidden.forEach((t) => { delete t.dataset.off; t.style.display = ""; }); }
+    try { return await fn(off.has("letterhead") ? null : hdr, !off.has("numbers")); } finally { hidden.forEach((t) => { delete t.dataset.off; t.style.display = ""; }); }
   }
-  const makePdf = useCallback((off: Set<string>) => withOff(off, (h, n) => writePdf(body.current!, { header: h, numbers: n, title })), [header, title]); // eslint-disable-line react-hooks/exhaustive-deps
-  const makeWord = useCallback((off: Set<string>) => withOff(off, async (h, n) => (await import("../../../lib/writedocx")).writeDocx(body.current!, { header: h, numbers: n, title })), [header, title]); // eslint-disable-line react-hooks/exhaustive-deps
+  const makePdf = useCallback((off: Set<string>) => withOff(off, (h, n) => writePdf(body.current!, { header: h, numbers: n, title, layers: layers.filter((l) => !off.has(l.kind)), firstTop: reserve || undefined })), [hdr, title, layers, reserve]); // eslint-disable-line react-hooks/exhaustive-deps
+  const makeWord = useCallback((off: Set<string>) => withOff(off, async (h, n) => (await import("../../../lib/writedocx")).writeDocx(body.current!, { header: h, numbers: n, title, layers: layers.filter((l) => !off.has(l.kind)), firstTop: reserve || undefined })), [hdr, title, layers, reserve]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Restructure: the person's rough words, set out properly by the helper (never adds facts) ----
   function textOfPage(): string {
@@ -229,7 +270,7 @@ export default function Write() {
   }
   function fresh() {
     if (!confirm("Clear everything and start again? You can press Undo to bring it back.")) return;
-    snap(); if (body.current) body.current.innerHTML = "<div><br></div>"; headerRef.current = null; setHeader(null); setBubble(null); setMenu(null); snap(); saveNow();
+    snap(); if (body.current) body.current.innerHTML = "<div><br></div>"; headerRef.current = null; setHeader(null); setHdrOn(false); setLayers((l) => l.map((x) => ({ ...x, on: false }))); setBubble(null); setMenu(null); snap(); saveNow();
   }
   const tb = (label: string, onClick: () => void, extra?: string) => <button type="button" className="bt ghost sm" aria-label={extra || label} onMouseDown={(e) => e.preventDefault()} onClick={onClick} style={{ margin: 0 }}>{label}</button>;
   const mmPx = pgPx / 297;
@@ -283,18 +324,45 @@ export default function Write() {
       {busy && <p role="status" className="muted">{busy}</p>}
       {err && <p className="err" role="alert">{err}</p>}
 
-      <div className="paper" ref={paper} data-letterhead={header ? "yes" : "no"} style={{ ["--pg" as any]: pgPx + "px", ...(header ? { backgroundImage: `url(${header.src})`, backgroundSize: "100% var(--pg)", backgroundRepeat: header.every ? "repeat-y" : "no-repeat" } : {}) }}>
+      <div className="paper" ref={paper} data-letterhead={hdr ? "yes" : "no"} style={{ position: "relative", ["--pg" as any]: pgPx + "px", ...(hdr ? { backgroundImage: `url(${hdr.src})`, backgroundSize: "100% var(--pg)", backgroundRepeat: hdr.every ? "repeat-y" : "no-repeat" } : {}) }}>
         {Array.from({ length: Math.max(1, Math.ceil((bodyH - 3) / pgPx)) - 0 }, (_, i) => i + 2).filter((n) => (n - 1) * pgPx < bodyH - 3).map((n) => <span key={n} className="pgl" style={{ top: pgPx * (n - 1) }}>page {n} starts</span>)}
+        {layers.filter((l) => l.on).map((l) => <div key={l.id} className={"lay" + (selLay === l.id ? " sel" : "")} data-layer={l.id} data-kind={l.kind} data-z={l.z} style={{ left: l.x * mmPx, top: l.y * mmPx, width: l.w * mmPx, zIndex: l.z === "back" ? 0 : 3, pointerEvents: l.z === "front" || selLay === l.id ? "auto" : "none" }}
+          onPointerDown={(e) => layDown(e, l, "move")} onPointerMove={layMove} onPointerUp={layUp} onPointerCancel={layUp} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setLayMenu({ x: e.clientX, y: e.clientY, id: l.id, t: Date.now() }); }}>
+          <img src={l.src} alt={KIND_NAME[l.kind]} draggable={false} style={{ width: "100%", display: "block", pointerEvents: "none" }} />
+          {selLay === l.id && <span className="lay-grip" role="button" aria-label="Drag to make bigger or smaller" onPointerDown={(e) => layDown(e, l, "size")} />}
+        </div>)}
         <div ref={body} className="body" contentEditable suppressContentEditableWarning spellCheck
-          style={{ padding: `${Math.max(20, header ? header.top : 0) * mmPx}px 9.52% ${(header?.every ? 28 : 20) * mmPx}px` }}
+          style={{ position: "relative", zIndex: 1, padding: `${Math.max(20, hdr ? hdr.top : 0, reserve) * mmPx}px 9.52% ${(hdr?.every ? 28 : 20) * mmPx}px` }}
           onInput={save} onClick={onBodyClick} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) { e.preventDefault(); goHist(e.key.toLowerCase() === "y" || e.shiftKey ? 1 : -1); } }} onPointerDown={onDown} onPointerUp={cancelPress} onPointerMove={() => { /* a small wobble is fine */ }} onPointerCancel={cancelPress} onContextMenu={onCtx} />
       </div>
       <p className="muted" style={{ marginTop: ".2rem" }}>{stats.words} words · about {Math.max(1, Math.ceil((bodyH - 3) / pgPx))} page{Math.ceil((bodyH - 3) / pgPx) > 1 ? "s" : ""}{stats.saved ? ` · saved on this phone at ${stats.saved}` : ""}. Gold marks at the edge show about where a page starts; long text moves to the next page by itself when you download.</p>
 
       <section className="card" style={{ marginTop: ".6rem" }}>
         <label>File name<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} /></label>
-        {header && <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: ".2rem 0" }}><input type="checkbox" style={{ width: "auto" }} checked={header.every} onChange={(e) => setHeader({ ...header, every: e.target.checked })} />Repeat the letterhead on every page ({header.name}) <button type="button" className="bt ghost sm" onClick={() => setHeader(null)}>Remove</button></label>}
-        {header && <label>Start typing this far down the page (mm): {header.top}<input type="range" min={20} max={90} value={header.top} onChange={(e) => setHeader({ ...header, top: Number(e.target.value) })} /></label>}
+        {(header || layers.length > 0) && <div className="lay-panel" style={{ display: "grid", gap: ".5rem", margin: ".4rem 0" }}>
+          <h3 style={{ margin: 0 }}>Attached to this document</h3>
+          <p className="muted" style={{ margin: 0 }}>These are kept aside. Tick one when your letter is done and it appears on the page.</p>
+          {header && <div className="card" style={{ padding: ".5rem", display: "grid", gap: ".3rem" }}>
+            <div style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><img src={header.src} alt="" style={{ width: 36, height: 48, objectFit: "cover", borderRadius: 4 }} />
+              <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0, flex: 1 }}><input type="checkbox" style={{ width: "auto" }} checked={hdrOn} onChange={(e) => setHdrOn(e.target.checked)} />Use the letterhead <span className="muted">({header.name || "picture"}, behind the text)</span></label>
+              <button type="button" className="bt ghost sm" onClick={() => { setHeader(null); setHdrOn(false); }}>Remove</button></div>
+            {hdrOn && <><label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={header.every} onChange={(e) => setHeader({ ...header, every: e.target.checked })} />Repeat it on every page</label>
+              <label style={{ margin: 0 }}>Start typing this far down the page (mm): {header.top}<input type="range" min={20} max={90} value={header.top} onChange={(e) => setHeader({ ...header, top: Number(e.target.value) })} /></label></>}
+          </div>}
+          {layers.map((l) => <div key={l.id} className="card" style={{ padding: ".5rem", display: "grid", gap: ".3rem" }}>
+            <div style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><img src={l.src} alt="" style={{ width: 40, height: 40, objectFit: "contain", background: "#f3f6f4", borderRadius: 4 }} />
+              <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0, flex: 1 }}><input type="checkbox" style={{ width: "auto" }} checked={l.on} onChange={(e) => tick(l.id, e.target.checked)} />Use the {KIND_NAME[l.kind].toLowerCase()} <span className="muted">({l.name})</span></label>
+              <button type="button" className="bt ghost sm" aria-label={`Remove ${KIND_NAME[l.kind]} ${l.name}`} onClick={() => setLayers((s) => s.filter((x) => x.id !== l.id))}>Remove</button></div>
+            {l.on && <div style={{ display: "flex", flexWrap: "wrap", gap: ".4rem", alignItems: "center" }}>
+              {l.kind === "logo" && <select aria-label={`Where the ${l.name} logo goes`} defaultValue="" onChange={(e) => { setSpot(l.id, e.target.value); e.target.value = ""; }} style={{ margin: 0, width: "auto" }}><option value="">Where it goes…</option>{SPOTS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
+              {l.kind === "logo" && <select aria-label="Shape of the logo" value={l.shape} onChange={(e) => setShape(l.id, e.target.value as Shape)} style={{ margin: 0, width: "auto" }}><option value="none">As it is</option><option value="round">Round</option><option value="box">Box</option></select>}
+              <select aria-label={`Front or back of ${KIND_NAME[l.kind]}`} value={l.z} onChange={(e) => patch(l.id, { z: e.target.value as "back" | "front" })} style={{ margin: 0, width: "auto" }}><option value="front">In front of the text</option><option value="back">Behind the text</option></select>
+              {l.kind !== "logo" && <button type="button" className="bt ghost sm" onClick={fitAuto}>Fit automatically</button>}
+              <button type="button" className={selLay === l.id ? "bt sm" : "bt ghost sm"} onClick={() => setSelLay(selLay === l.id ? null : l.id)}>{selLay === l.id ? "Done moving" : "Move or resize"}</button>
+              <label style={{ margin: 0 }}>Size {Math.round(l.w)} mm<input type="range" aria-label={`Size of the ${KIND_NAME[l.kind]}`} min={8} max={190} value={l.w} onChange={(e) => patch(l.id, { w: Number(e.target.value), placed: true })} /></label>
+            </div>}
+          </div>)}
+        </div>}
         <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap", marginTop: ".4rem" }}><button type="button" className="bt" onClick={() => { saveNow(); setPrev(true); }} disabled={!!busy}>Preview and download</button><button type="button" className="bt ghost" onClick={download_} disabled={!!busy}>Download PDF</button></div>
         <p className="muted" style={{ margin: ".4rem 0 0" }}>In the preview you can zoom, choose what goes in (letterhead, signature, stamp…) and save as PDF, Word, picture or print.</p>
       </section>
@@ -348,9 +416,9 @@ export default function Write() {
                 designs.map((d) => <button key={d.id} type="button" className="qs-item" onClick={() => setDesignPick(d)} style={{ textAlign: "left" }}><span className="ico">{d.thumb ? <img src={d.thumb} alt="" style={{ width: 36, height: 36, objectFit: "cover", borderRadius: 6 }} /> : null}</span><span style={{ flex: 1 }}><b>{d.name}</b></span></button>)}
               <h3 style={{ margin: ".6rem 0 0" }}>My saved</h3>
               {mine ? <div style={{ display: "flex", flexWrap: "wrap", gap: ".4rem" }}>
-                {mine.brand?.logo && <button type="button" className="bt ghost" onClick={() => { insertHtml(imgHtml(mine.brand.logo, 140, "logo")); closeInsert(); }}>My logo</button>}
-                {mine.sig && <button type="button" className="bt ghost" onClick={() => { insertHtml(imgHtml(mine.sig!, 150, "signature")); closeInsert(); }}>My signature</button>}
-                {mine.stamp && <button type="button" className="bt ghost" onClick={() => { insertHtml(imgHtml(mine.stamp!, 120, "stamp")); closeInsert(); }}>My stamp</button>}
+                {mine.brand?.logo && <button type="button" className="bt ghost" onClick={() => { addLayer("logo", mine.brand.logo!, "My logo"); closeInsert(); }}>My logo</button>}
+                {mine.sig && <button type="button" className="bt ghost" onClick={() => { addLayer("signature", mine.sig!, "My signature"); closeInsert(); }}>My signature</button>}
+                {mine.stamp && <button type="button" className="bt ghost" onClick={() => { addLayer("stamp", mine.stamp!, "My stamp"); closeInsert(); }}>My stamp</button>}
                 {!mine.brand?.logo && !mine.sig && !mine.stamp && <p className="muted" style={{ margin: 0 }}>You have not saved a logo, signature or stamp yet. Studio has a place for them.</p>}
               </div> : <button type="button" className="bt ghost" onClick={pickMine}>Bring in my saved logo, signature and stamp</button>}
               {mineMsg && <p className="muted" role="status" style={{ margin: 0 }}>{mineMsg}</p>}</>}
@@ -390,6 +458,15 @@ export default function Write() {
 
       {flow && <TemplateFlow tpl={flow.tpl} lang={lang} aiFinish={flow.ai} onLayout={flowLayout} onFinish={flowFinish} onClose={() => setFlow(null)} />}
 
+      {layMenu && (() => { const l = layers.find((x) => x.id === layMenu.id); if (!l) return null; const close = () => setLayMenu(null); const act = (fn: () => void) => () => { fn(); close(); };
+        return <><div className="lay-bd" onClick={() => { if (Date.now() - layMenu.t > 450) close(); }} onContextMenu={(e) => { e.preventDefault(); close(); }} />
+          <div className="lay-menu" role="menu" style={{ left: Math.min(layMenu.x, (typeof window !== "undefined" ? window.innerWidth : 400) - 200), top: Math.min(layMenu.y, (typeof window !== "undefined" ? window.innerHeight : 600) - 230) }}>
+            <button type="button" role="menuitem" onClick={act(() => patch(l.id, { z: "back" }))}>Send to back</button>
+            <button type="button" role="menuitem" onClick={act(() => patch(l.id, { z: "front" }))}>Bring to front</button>
+            {l.kind === "logo" && <><button type="button" role="menuitem" onClick={act(() => setShape(l.id, "round"))}>Make it round</button><button type="button" role="menuitem" onClick={act(() => setShape(l.id, "box"))}>Make it a box</button><button type="button" role="menuitem" onClick={act(() => setShape(l.id, "none"))}>Show it as it is</button></>}
+            {l.kind !== "logo" && <button type="button" role="menuitem" onClick={act(fitAuto)}>Fit automatically</button>}
+            <button type="button" role="menuitem" onClick={act(() => tick(l.id, false))}>Take it off the page</button>
+          </div></>; })()}
       {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} onClose={() => setPrev(false)} />}
 
       {who === "ask" && view === "edit" && <div className="sheet" role="dialog" aria-modal="true" aria-label="Who is this for">

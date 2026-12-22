@@ -1,3 +1,4 @@
+import re
 from playwright.sync_api import sync_playwright
 from urllib.parse import urlparse
 import json, sys, subprocess
@@ -33,7 +34,7 @@ with sync_playwright() as p:
     pg.get_by_label("Their name").fill("Mr Bello"); pg.get_by_label("Their phone").fill("0801 111 2222"); pg.get_by_role("button",name="Put these details in").click()
     ck("details of someone else typed in on request", "Mr Bello" in body.inner_text() and "0801 111 2222" in body.inner_text())
     # letterhead from studio
-    pg.get_by_role("button",name="Insert").click(); pg.get_by_role("button",name="From Studio").click(); pg.get_by_role("button",name="Acme letterhead").click(); pg.get_by_role("button",name="Letterhead (the page top)").click(); pg.wait_for_selector(".paper[data-letterhead=yes]",timeout=15000); ck("studio design used as letterhead", True)
+    pg.get_by_role("button",name="Insert").click(); pg.get_by_role("button",name="From Studio").click(); pg.get_by_role("button",name="Acme letterhead").click(); pg.get_by_role("button",name="Letterhead (the page top)").click(); pg.get_by_label(re.compile("^Use the letterhead")).check(); pg.wait_for_selector(".paper[data-letterhead=yes]",timeout=15000); ck("studio design used as letterhead", True)
     # picture from phone
     pg.get_by_role("button",name="Insert").click()
     with pg.expect_file_chooser() as fc: pg.get_by_role("button",name="From my phone").click()

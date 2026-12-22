@@ -525,3 +525,10 @@ html[data-theme=dark] .wherebar b{color:#f5e8bd}
 html[data-theme=dark] .disp-opt.normal,html[data-theme=dark] .disp-opt.dark,html[data-theme=dark] .disp-opt.eye,html[data-theme=dark] .disp-opt.darkeye{border-color:var(--line)}
 html[data-theme=dark] .disp-opt.on{border-color:var(--seal)}
 }
+.lay{position:absolute;touch-action:none;cursor:move;user-select:none}
+.lay.sel{outline:2px dashed var(--seal,#0f6b56);outline-offset:2px}
+.lay-grip{position:absolute;right:-11px;bottom:-11px;width:22px;height:22px;border-radius:50%;background:var(--seal,#0f6b56);border:2px solid #fff;touch-action:none;cursor:nwse-resize}
+.lay-bd{position:fixed;inset:0;z-index:60;background:transparent}
+.lay-menu{position:fixed;z-index:61;background:#fff;color:#14201b;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.28);padding:.25rem;display:grid;min-width:180px}
+.lay-menu button{background:none;border:0;text-align:left;padding:.6rem .7rem;font:inherit;color:inherit;border-radius:6px}
+.lay-menu button:active,.lay-menu button:hover{background:#e8f2ee}
