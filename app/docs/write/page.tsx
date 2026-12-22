@@ -399,6 +399,15 @@ export default function Write() {
     const lay = effRef.current;
     setLayers((prev) => prev.map((l) => { const e = lay.find((z) => z.id === l.id); if (!e) return { ...l, on: false }; return { ...l, ...e, ...(l.id === id ? { x, y, placed: true } : {}) }; })); setHdrOn(!off.has("letterhead") && !!header);
   }
+  async function penDone(r: { src: string; x: number; y: number; w: number }, pg: number) {
+    const l = await makeLayer("pen", r.src, "My handwriting"); const lay = effRef.current;
+    const mine: Layer = { ...l, on: true, placed: true, x: r.x, y: Math.min(r.y, 297 - r.w * (l.nh / l.nw) - 4), w: r.w, pg: Math.min(pg, pagesRef.current.length - 1), z: "front" };
+    setLayers((prev) => [...prev.map((x) => { const e = lay.find((z) => z.id === x.id); return e ? { ...x, ...e } : x; }), mine]);
+  }
+  function resizeFromPreview(id: string, f: number, off: Set<string>) {
+    const lay = effRef.current;
+    setLayers((prev) => prev.map((l) => { const e = lay.find((z) => z.id === l.id); if (!e) return l; const w = l.id === id ? Math.max(8, Math.min(190, e.w * f)) : e.w; return { ...l, ...e, w, ...(l.id === id ? { placed: true } : {}) }; })); setHdrOn(!off.has("letterhead") && !!header);
+  }
   function nudge(key: string, dx: number, dy: number) { if (key === "text") setShift((s0) => ({ x: Math.max(-15, Math.min(60, s0.x + dx)), y: Math.max(-15, Math.min(120, s0.y + dy)) })); else setHeader((h0) => (h0 ? { ...h0, dx: (h0.dx || 0) + dx, dy: (h0.dy || 0) + dy } : h0)); }
   function nudgeReset() { setShift({ x: 0, y: 0 }); setHeader((h0) => (h0 ? { ...h0, dx: 0, dy: 0 } : h0)); }
   async function openPreview() {
@@ -583,33 +592,33 @@ body.wfocus .pwrap{margin:0}
         <label>File name<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} /></label>
         <div className="lay-panel card" style={{ padding: ".6rem", display: "grid", gap: ".4rem", margin: ".4rem 0" }} aria-label="My saved items">
           <h3 style={{ margin: 0 }}>My saved items</h3>
-          <p className="muted" style={{ margin: 0 }}>Things you use again and again. Tick one and it is placed on your letter. Do this when your text is done, then check it in Preview.</p>
+          <p className="muted" style={{ margin: 0 }}>Tick one and it is placed for you.</p>
           {(["letterhead", "logo", "signature", "stamp"] as KeepKind[]).map((k) => { const it = kept[k]; return it ? <div key={k} style={{ display: "flex", gap: ".5rem", alignItems: "center" }}>
             <img src={it.src} alt="" style={{ width: 36, height: k === "letterhead" ? 48 : 36, objectFit: k === "letterhead" ? "cover" : "contain", background: "#f3f6f4", borderRadius: 4 }} />
             <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0, flex: 1 }}><input type="checkbox" style={{ width: "auto" }} checked={isUsed(k)} onChange={(e) => useKept(k, e.target.checked)} />Use my {KEEP_NAME[k]}</label>
             {readKeepers()[k] && <button type="button" className="bt ghost sm" aria-label={`Stop keeping my ${KEEP_NAME[k]}`} onClick={() => forget(k)}>Forget</button>}
-            <button type="button" className="bt ghost sm" aria-label={`Use another ${KEEP_NAME[k]} just now`} onClick={() => askTemp(k)}>Use another just now</button>
-            <a className="bt ghost sm" href={`/studio/scan?kind=${k}`} style={{ margin: 0 }} aria-label={`Replace my saved ${KEEP_NAME[k]}`}>Replace it</a></div>
+            <button type="button" className="bt ghost sm" aria-label={`Use another ${KEEP_NAME[k]} just now`} onClick={() => askTemp(k)}>Just once</button>
+            <a className="bt ghost sm" href={`/studio/scan?kind=${k}`} style={{ margin: 0 }} aria-label={`Replace my saved ${KEEP_NAME[k]}`}>Replace</a></div>
             : <div key={k} style={{ display: "flex", gap: ".4rem", alignItems: "center", flexWrap: "wrap" }}><span className="muted" style={{ flex: 1 }}>No {KEEP_NAME[k]} saved yet.</span><a className="bt ghost sm" href={`/studio/scan?kind=${k}`} style={{ margin: 0 }}>Scan one and save it</a><button type="button" className="bt ghost sm" onClick={() => askTemp(k)}>Use one just now</button></div>; })}
           <input ref={tempFile} type="file" accept="image/*" hidden aria-label="Choose a picture to use just now" onChange={(e) => void useTemp(e.target.files?.[0])} />
           {keptMsg && <p role="status" style={{ margin: 0 }}>{keptMsg}</p>}
         </div>
-        {(header || layers.length > 0) && <div className="lay-panel" style={{ display: "grid", gap: ".5rem", margin: ".4rem 0" }}>
+        {(!!header && !header.name?.startsWith(SAVED) || hdrOn && !!header || layers.some((l) => !l.name.startsWith(SAVED) || l.on)) && <div className="lay-panel" style={{ display: "grid", gap: ".5rem", margin: ".4rem 0" }}>
           <h3 style={{ margin: 0 }}>Attached to this document</h3>
-          <p className="muted" style={{ margin: 0 }}>These are kept aside. Tick one when your letter is done and it appears on the page.</p>
-          {header && <div className="card" style={{ padding: ".5rem", display: "grid", gap: ".3rem" }}>
-            <div style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><img src={header.src} alt="" style={{ width: 36, height: 48, objectFit: "cover", borderRadius: 4 }} />
+          <p className="muted" style={{ margin: 0 }}>Tick to put it on the page. My saved items are above.</p>
+          {header && (!header.name?.startsWith(SAVED) || hdrOn) && <div className="card" style={{ padding: ".5rem", display: "grid", gap: ".3rem" }}>
+            {header.name?.startsWith(SAVED) ? <div className="muted" style={{ margin: 0 }}>My letterhead is on this document.</div> : <div style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><img src={header.src} alt="" style={{ width: 36, height: 48, objectFit: "cover", borderRadius: 4 }} />
               <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0, flex: 1 }}><input type="checkbox" style={{ width: "auto" }} checked={hdrOn} onChange={(e) => setHdrOn(e.target.checked)} />Use the letterhead <span className="muted">({header.name || "picture"}, behind the text)</span></label>
-              <button type="button" className="bt ghost sm" onClick={() => keepForGood("letterhead", header.src, header.w, header.h)}>Save for good</button><button type="button" className="bt ghost sm" onClick={() => { setHeader(null); setHdrOn(false); }}>Remove</button></div>
+              <button type="button" className="bt ghost sm" onClick={() => keepForGood("letterhead", header.src, header.w, header.h)}>Save for good</button><button type="button" className="bt ghost sm" onClick={() => { setHeader(null); setHdrOn(false); }}>Remove</button></div>}
             {hdrOn && <><label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0 }}><input type="checkbox" style={{ width: "auto" }} checked={header.every} onChange={(e) => setHeader({ ...header, every: e.target.checked })} />Repeat it on every page</label>
               <p className="muted" style={{ margin: 0 }}>Your text is kept inside the empty part of the letterhead. I found it for you. Change it if it is not right.</p>
               {([["top", "From the top", 20, 120], ["bottom", "From the bottom", 10, 90], ["left", "From the left", 10, 60], ["right", "From the right", 10, 60]] as [keyof NonNullable<Header>, string, number, number][]).map(([k, lab, lo, hi]) => <label key={k} style={{ margin: 0 }}>{lab} (mm): {Number(header[k] ?? 20)}<input type="range" aria-label={`Text ${lab.toLowerCase()}`} min={lo} max={hi} value={Number(header[k] ?? 20)} onChange={(e) => setHeader({ ...header, [k]: Number(e.target.value) })} /></label>)}
               <button type="button" className="bt ghost sm" onClick={async () => { const a = await detectArea(header.src); setHeader({ ...header, top: Math.max(20, a.top), bottom: a.bottom, left: a.left, right: a.right }); }}>Fit my text to this letterhead again</button></>}
           </div>}
-          {layers.map((l) => <div key={l.id} className="card" style={{ padding: ".5rem", display: "grid", gap: ".3rem" }}>
+          {layers.filter((l) => !l.name.startsWith(SAVED) || l.on).map((l) => <div key={l.id} className="card" style={{ padding: ".5rem", display: "grid", gap: ".3rem" }}>
             <div style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><img src={l.src} alt="" style={{ width: 40, height: 40, objectFit: "contain", background: "#f3f6f4", borderRadius: 4 }} />
-              <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0, flex: 1 }}><input type="checkbox" style={{ width: "auto" }} checked={l.on} onChange={(e) => tick(l.id, e.target.checked)} />Use the {KIND_NAME[l.kind].toLowerCase()} <span className="muted">({l.name})</span></label>
-              {l.kind !== "table" && !l.name.startsWith(SAVED) && !l.name.startsWith("Temporary") && <button type="button" className="bt ghost sm" aria-label={`Save ${KIND_NAME[l.kind]} ${l.name} for good`} onClick={() => keepForGood(l.kind as KeepKind, l.orig)}>Save for good</button>}<button type="button" className="bt ghost sm" aria-label={`Remove ${KIND_NAME[l.kind]} ${l.name}`} onClick={() => setLayers((s) => s.filter((x) => x.id !== l.id))}>Remove</button></div>
+              {l.name.startsWith(SAVED) ? <span style={{ flex: 1 }}>My {KIND_NAME[l.kind].toLowerCase()}: adjust it here</span> : <label style={{ display: "flex", gap: ".4rem", alignItems: "center", margin: 0, flex: 1 }}><input type="checkbox" style={{ width: "auto" }} checked={l.on} onChange={(e) => tick(l.id, e.target.checked)} />Use the {KIND_NAME[l.kind].toLowerCase()} <span className="muted">({l.name})</span></label>}
+              {l.kind !== "table" && l.kind !== "pen" && !l.name.startsWith(SAVED) && !l.name.startsWith("Temporary") && <button type="button" className="bt ghost sm" aria-label={`Save ${KIND_NAME[l.kind]} ${l.name} for good`} onClick={() => keepForGood(l.kind as KeepKind, l.orig)}>Save for good</button>}<button type="button" className="bt ghost sm" aria-label={`Remove ${KIND_NAME[l.kind]} ${l.name}`} onClick={() => setLayers((s) => s.filter((x) => x.id !== l.id))}>Remove</button></div>
             {l.on && <div style={{ display: "flex", flexWrap: "wrap", gap: ".4rem", alignItems: "center" }}>
               {l.kind === "logo" && <select aria-label={`Where the ${l.name} logo goes`} defaultValue="" onChange={(e) => { setSpot(l.id, e.target.value); e.target.value = ""; }} style={{ margin: 0, width: "auto" }}><option value="">Where it goes…</option>{SPOTS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
               {l.kind === "logo" && <select aria-label="Shape of the logo" value={l.shape} onChange={(e) => setShape(l.id, e.target.value as Shape)} style={{ margin: 0, width: "auto" }}><option value="none">As it is</option><option value="round">Round</option><option value="box">Box</option></select>}
@@ -738,7 +747,7 @@ body.wfocus .pwrap{margin:0}
             {l.kind !== "logo" && <button type="button" role="menuitem" onClick={act(fitAuto)}>Fit automatically</button>}
             <button type="button" role="menuitem" onClick={act(() => tick(l.id, false))}>Take it off the page</button>
           </div></>; })()}
-      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onRestructure={() => { setPrev(false); setTimeout(openRestructure, 50); }} onArrange={(o) => void arrange(o)} boxes={previewBoxes} onMoveBox={moveFromPreview} nudges={[{ key: "text", label: "Letter text" }, ...(header ? [{ key: "letterhead", label: "Letterhead" }] : [])]} onNudge={nudge} onNudgeReset={nudgeReset} onCopy={copyPage} onClose={() => setPrev(false)} />}
+      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onRestructure={() => { setPrev(false); setTimeout(openRestructure, 50); }} onArrange={(o) => void arrange(o)} onPen={(r, pg) => void penDone(r, pg)} onResizeBox={resizeFromPreview} boxes={previewBoxes} onMoveBox={moveFromPreview} nudges={[{ key: "text", label: "Letter text" }, ...(header ? [{ key: "letterhead", label: "Letterhead" }] : [])]} onNudge={nudge} onNudgeReset={nudgeReset} onCopy={copyPage} onClose={() => setPrev(false)} />}
 
       {who === "ask" && view === "edit" && <div className="sheet" role="dialog" aria-modal="true" aria-label="Who is this for">
         <div className="sheet-in">

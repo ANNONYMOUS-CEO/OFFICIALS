@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { renderPdf } from "../lib/pdfpreview";
 import { download, makeZip } from "../lib/scan";
+import PenPad, { type PenResult } from "./PenPad";
 
 export type OutItem = { key: string; label: string; off?: boolean };
 export type Box = { id: string; label: string; x: number; y: number; w: number; h: number; pg: number; all?: boolean }; // a picture on the page, in mm
@@ -17,6 +18,8 @@ type Props = {
   nudges?: { key: string; label: string }[];      // whole things moved with small arrows: the letter text, the letterhead
   onNudge?: (key: string, dx: number, dy: number) => void; onNudgeReset?: () => void;
   onCopy?: (src: string, page: number) => Promise<void>; // keeps this page as a picture in My files, to paste somewhere else
+  onPen?: (r: PenResult, page: number) => void;     // handwriting done on the page: placed where it was written
+  onResizeBox?: (id: string, factor: number, off: Set<string>) => void;
   onArrange?: (off: Set<string>) => void;         // closes the preview so things can be moved on the page itself, then comes back
   onRestructure?: () => void;                     // sends the words to the helper to be set out properly (typing page only)
   defaultMode?: "scroll" | "swipe";               // swipe = one page at a time, slide sideways; scroll = rolled out like a PDF
@@ -24,7 +27,7 @@ type Props = {
 const slug = (s: string) => (s || "document").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "document";
 const toBlob = (c: HTMLCanvasElement, type: string, q = 0.92) => new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not save the picture"))), type, q));
 
-export default function OutputSheet({ name, items = [], make, word, excel, onClose, onRestructure, onArrange, onCopy, boxes, onMoveBox, nudges = [], onNudge, onNudgeReset, defaultMode = "scroll" }: Props) {
+export default function OutputSheet({ name, items = [], make, word, excel, onClose, onRestructure, onArrange, onPen, onResizeBox, onCopy, boxes, onMoveBox, nudges = [], onNudge, onNudgeReset, defaultMode = "scroll" }: Props) {
   const [mode, setMode] = useState<"scroll" | "swipe">(defaultMode); const [idx, setIdx] = useState(0); const sw = useRef<HTMLDivElement>(null);
   const [off, setOff] = useState<Set<string>>(() => new Set(items.filter((i) => i.off).map((i) => i.key))); const [pages, setPages] = useState<HTMLCanvasElement[]>([]); const [srcs, setSrcs] = useState<string[]>([]);
   const [busy, setBusy] = useState("Making your preview…"); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
@@ -47,7 +50,7 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const onCloseRef = useRef(onClose); onCloseRef.current = onClose;
 
-  const [adj, setAdj] = useState(false); const [drag, setDrag] = useState<null | { id: string; dx: number; dy: number }>(null);
+  const [penOn, setPenOn] = useState(false); const [adj, setAdj] = useState(false); const [drag, setDrag] = useState<null | { id: string; dx: number; dy: number }>(null);
   const boxNow = boxes ? boxes() : [];
   const Over = (i: number) => boxNow.filter((b) => b.pg === i || b.all).map((b) => { const d = drag?.id === b.id ? drag : { dx: 0, dy: 0 };
     return <div key={b.id} role="button" aria-label={`Move the ${b.label}`} title={`Drag the ${b.label}`} data-box={b.id}
@@ -97,7 +100,7 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
         <button type="button" className="bt sm" onClick={onClose} style={{ margin: 0, minHeight: 40, flex: "1 1 60%" }}>← Close preview, back to my document</button>
         <button type="button" className="bt ghost sm" aria-pressed={topOn} aria-label={topOn ? "Hide the options at the top" : "Show the options at the top"} onClick={() => flip("top")} style={{ margin: 0, minHeight: 40, flex: "0 0 auto" }}>{topOn ? "▲ Hide options" : "▼ Options"}</button>
         {topOn && <span style={{ display: "flex", gap: ".25rem", alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>{G("−", () => zoom(1 / 1.25), "Zoom out")}<span aria-live="polite" style={{ minWidth: 44, textAlign: "center", fontSize: ".85rem" }}>{Math.round(z * 100)}%</span>{G("+", () => zoom(1.25), "Zoom in")}{G("Fit width", () => setZ(1))}{G("Whole page", fitPage)}{G("Real size", actual)}</span>}
-        {topOn && <span style={{ display: "flex", gap: ".25rem", width: "100%", flexWrap: "wrap" }}>{onArrange && <button type="button" className="bt ghost sm" onClick={() => onArrange(off)} style={{ margin: 0, minHeight: 38 }}>✥ Rearrange on the page</button>}{onRestructure && <button type="button" className="bt ghost sm" onClick={onRestructure} style={{ margin: 0, minHeight: 38 }}>✨ Restructure</button>}<button type="button" className={mode === "swipe" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "swipe"} onClick={() => setMode("swipe")} style={{ margin: 0, minHeight: 38 }}>Swipe pages</button><button type="button" className={mode === "scroll" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "scroll"} onClick={() => setMode("scroll")} style={{ margin: 0, minHeight: 38 }}>Scroll like a PDF</button></span>}
+        {topOn && <span style={{ display: "flex", gap: ".25rem", width: "100%", flexWrap: "wrap" }}>{onPen && <button type="button" className="bt ghost sm" aria-label="Write with a pen" onClick={() => setPenOn(true)} style={{ margin: 0, minHeight: 38 }}>✍ Write with a pen</button>}{onArrange && <button type="button" className="bt ghost sm" onClick={() => onArrange(off)} style={{ margin: 0, minHeight: 38 }}>✥ Rearrange on the page</button>}{onRestructure && <button type="button" className="bt ghost sm" onClick={onRestructure} style={{ margin: 0, minHeight: 38 }}>✨ Restructure</button>}<button type="button" className={mode === "swipe" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "swipe"} onClick={() => setMode("swipe")} style={{ margin: 0, minHeight: 38 }}>Swipe pages</button><button type="button" className={mode === "scroll" ? "bt sm" : "bt ghost sm"} aria-pressed={mode === "scroll"} onClick={() => setMode("scroll")} style={{ margin: 0, minHeight: 38 }}>Scroll like a PDF</button></span>}
       </div>
       {topOn && items.length > 0 && <div style={{ padding: ".4rem .6rem", borderBottom: "1px solid #33423c", display: "flex", gap: ".4rem 1rem", flexWrap: "wrap", alignItems: "center" }}>
         <span style={{ fontSize: ".85rem", opacity: .8 }}>Tick what you want on it. I place it for you:</span>
@@ -108,6 +111,7 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
         {boxNow.length > 0 && <p style={{ margin: 0, fontSize: ".85rem", opacity: .85 }}>Drag the logo, signature or stamp on the page to move it. Use the arrows to move the whole letter or the letterhead.</p>}
         {nudges.map((n) => <div key={n.key} style={{ display: "flex", gap: ".3rem", alignItems: "center", flexWrap: "wrap" }}><span style={{ minWidth: 92, fontSize: ".9rem" }}>{n.label}</span>
           {([["▲", 0, -2], ["▼", 0, 2], ["◀", -2, 0], ["▶", 2, 0]] as [string, number, number][]).map(([g, dx, dy]) => <button key={g} type="button" className="bt ghost sm" aria-label={`Move ${n.label} ${g === "▲" ? "up" : g === "▼" ? "down" : g === "◀" ? "left" : "right"}`} onClick={() => onNudge?.(n.key, dx, dy)} style={{ margin: 0, minHeight: 36, minWidth: 40 }}>{g}</button>)}</div>)}
+        {onResizeBox && boxNow.filter((b) => b.label === "handwriting").map((b, i) => <div key={b.id} style={{ display: "flex", gap: ".3rem", alignItems: "center", flexWrap: "wrap" }}><span style={{ minWidth: 92, fontSize: ".9rem" }}>Handwriting {i + 1}</span><button type="button" className="bt ghost sm" aria-label={`Make handwriting ${i + 1} smaller`} onClick={() => onResizeBox(b.id, 0.85, off)} style={{ margin: 0, minHeight: 34 }}>－ Smaller</button><button type="button" className="bt ghost sm" aria-label={`Make handwriting ${i + 1} bigger`} onClick={() => onResizeBox(b.id, 1.18, off)} style={{ margin: 0, minHeight: 34 }}>＋ Bigger</button></div>)}
         {nudges.length > 0 && <div><button type="button" className="bt ghost sm" onClick={() => onNudgeReset?.()} style={{ margin: 0, minHeight: 34 }}>Put the letter and letterhead back</button></div>}
       </div>}
       <div ref={box} aria-label="Pages" style={{ flex: 1, overflow: mode === "swipe" ? "hidden" : "auto", padding: mode === "swipe" ? 0 : 12, background: "#2a3430", WebkitOverflowScrolling: "touch", minHeight: 0 }}>
@@ -134,6 +138,7 @@ export default function OutputSheet({ name, items = [], make, word, excel, onClo
           {B("Print", print)}
         </div></>}
       </div>
+      {penOn && <PenPad page={srcs[idx]} onCancel={() => setPenOn(false)} onDone={(r) => { setPenOn(false); onPen?.(r, idx); }} />}
     </div>
   );
 }

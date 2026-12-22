@@ -1,5 +1,5 @@
 /** Attachments (logo, signature, stamp) kept aside as layers. They sit on the paper only when ticked, at a place measured in mm from the paper's top left. */
-export type LayerKind = "logo" | "signature" | "stamp" | "table";
+export type LayerKind = "logo" | "signature" | "stamp" | "table" | "pen";
 export type Shape = "none" | "round" | "box";
 export type Layer = {
   id: string; kind: LayerKind; name: string;
@@ -9,8 +9,8 @@ export type Layer = {
   pg: number; all: boolean; // which page of the document it is on (0 is the first), or on every page
   placed: boolean; // true once it has been put somewhere (so ticking again keeps the place)
 };
-export const KIND_NAME: Record<LayerKind, string> = { logo: "Logo", signature: "Signature", stamp: "Stamp", table: "Table" };
-export const DEFAULT_W: Record<LayerKind, number> = { logo: 28, signature: 42, stamp: 34, table: 170 };
+export const KIND_NAME: Record<LayerKind, string> = { logo: "Logo", signature: "Signature", stamp: "Stamp", table: "Table", pen: "Handwriting" };
+export const DEFAULT_W: Record<LayerKind, number> = { logo: 28, signature: 42, stamp: 34, table: 170, pen: 60 };
 export const hOf = (l: Layer) => l.w * (l.nh / (l.nw || 1));
 
 export function loadImg(src: string): Promise<HTMLImageElement> {
