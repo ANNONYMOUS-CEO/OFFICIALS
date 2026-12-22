@@ -9,6 +9,7 @@ const KINDS: { icon: string; title: string; text: string; href: string; time: st
   { icon: "doc", title: "Table maker", text: "Choose your columns, fill the rows, totals add up by themselves. Invoices, price lists, tabulations. PDF or Excel.", href: "/docs/table", time: "2 minutes" },
   { icon: "doc", title: "Invoice with your letterhead", text: "A designed invoice page with your logo and brand, edited like a letter.", href: "/studio/editor?space=personal&tpl=invoice", time: "3 minutes" },
   { icon: "doc", title: "Certificate", text: "Awards, training and appreciation on a framed landscape page.", href: "/studio/editor?space=personal&tpl=certificate", time: "2 minutes" },
+  { icon: "doc", title: "Project documentation", text: "Facts, scope and photos before, during and after, with captions and a sign-off page. For tenders and clients.", href: "/docs/project", time: "10 minutes" },
   { icon: "doc", title: "Cover page and report", text: "A front page for a project report or tender. Add the pages behind it with Scan and pack.", href: "/studio/editor?space=personal&tpl=cover", time: "2 minutes" },
   { icon: "doc", title: "CV", text: "Your CV as a picture and PDF you can show on the feed and send to employers.", href: "/cvcard", time: "5 minutes" },
   { icon: "doc", title: "Blank page", text: "Start from nothing: type, speak, add pictures, boxes and a QR code and move everything.", href: "/studio/editor?space=personal&tpl=blank", time: "Your pace" },
