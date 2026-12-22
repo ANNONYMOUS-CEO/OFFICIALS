@@ -1,4 +1,5 @@
 "use client";
+import BackLink from "../../../components/BackLink";
 import VoiceBar from "../../../components/VoiceBar";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
@@ -40,7 +41,7 @@ export default function Listing() {
   const s = d.seller; const wa = s.whatsapp ? `https://wa.me/${s.whatsapp}` : ""; const back = d.type === "service" ? "service" : "business";
   return (
     <div className="wide">
-      <p style={{ margin: 0 }}><a href={`/?mode=${back}`}>← Back to {d.type === "service" ? "services" : "shops"}</a></p>
+      <p style={{ margin: 0 }}><BackLink href={`/?mode=${back}`}>← Back to {d.type === "service" ? "services" : "shops"}</BackLink></p>
       <div className="gal" style={{ marginTop: ".6rem" }}>
         {d.photos.length > 0 ? <img className="big" src={src(d.photos[pic])} alt={d.title} /> : <div className="big" aria-hidden="true" />}
         {d.photos.length > 1 && <div className="thumbs">{d.photos.map((p: string, i: number) => <img key={p} src={src(p)} alt={`Picture ${i + 1}`} className={i === pic ? "on" : ""} onClick={() => setPic(i)} />)}</div>}

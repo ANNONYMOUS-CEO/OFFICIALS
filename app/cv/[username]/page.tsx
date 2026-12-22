@@ -1,4 +1,5 @@
 "use client";
+import BackLink from "../../../components/BackLink";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { api } from "../../../lib/api";
@@ -42,7 +43,7 @@ export default function CvView() {
   return (
     <div className="wide">
       {face && cv.photo && <Lightbox slides={[{ src: cv.photo.startsWith("http") ? cv.photo : (process.env.NEXT_PUBLIC_API_URL || "") + cv.photo, label: cv.name }]} onClose={() => setFace(false)} />}
-      <p style={{ margin: 0 }}><a href="/">← Back to the feed</a></p>
+      <p style={{ margin: 0 }}><BackLink href="/">← Back to the feed</BackLink></p>
       <div className="card" style={{ marginTop: ".6rem" }}>
         <div className="sellerbox">
           {cv.photo ? <button type="button" className="pavatar" onClick={() => setFace(true)} aria-label="Enlarge picture"><img src={cv.photo.startsWith("http") ? cv.photo : process.env.NEXT_PUBLIC_API_URL + cv.photo} alt="" width={84} height={84} style={{ borderRadius: "50%", objectFit: "cover" }} /></button> : null}

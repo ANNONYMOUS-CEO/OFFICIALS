@@ -1,4 +1,5 @@
 "use client";
+import BackLink from "../../../../components/BackLink";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../../../../lib/api";
@@ -46,7 +47,7 @@ export default function CompanyProfile() {
   }
   return (
     <div className="wide">
-      <p style={{ margin: 0 }}><a href={`/company/${id}`}>← {p.name}</a></p>
+      <p style={{ margin: 0 }}><BackLink href={`/company/${id}`}>← {p.name}</BackLink></p>
       <h1>{p.name}<VerifiedBadge on={p.verified} /></h1>
       <div role="tablist" style={{ display: "flex", gap: ".4rem", margin: ".6rem 0" }}>
         {(["profile", "docs", "pack"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "bt sm" : "bt ghost sm"} style={{ margin: 0 }} onClick={() => setTab(t)}>{{ profile: "Company profile", docs: "Documents", pack: "PDF pack" }[t]}</button>)}

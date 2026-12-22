@@ -1,5 +1,6 @@
 "use client";
 import VoiceBar from "./VoiceBar";
+import { useBackLayer } from "../lib/backlayer";
 import { useEffect, useState } from "react";
 import { GROUPS, TEMPLATES, customTpl, type Section, type Tpl } from "../lib/doctemplates";
 import { deleteMine, listMine, planFor, saveMine, type MyTpl } from "../lib/mytemplates";
@@ -17,6 +18,7 @@ const Row = ({ ico, title, sub, onClick, href }: { ico: string; title: string; s
 /** "Type a document" first screen: ready-made documents, my own saved templates, make my own, or ask for a guide. */
 export default function DocLibrary({ hasDraft, onBlank, onContinue, onBack, onPick }: Props) {
   const [view, setView] = useState<"list" | "build" | "askguide">("list"); const [mine, setMine] = useState<MyTpl[]>([]);
+  useBackLayer(view !== "list", () => setView("list"));
   const [name, setName] = useState(""); const [secs, setSecs] = useState<Section[]>([{ label: "", hint: "" }]); const [fromGuide, setFromGuide] = useState(false);
   const [want, setWant] = useState(""); const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [ok, setOk] = useState("");
   useEffect(() => { listMine().then(setMine); }, []);

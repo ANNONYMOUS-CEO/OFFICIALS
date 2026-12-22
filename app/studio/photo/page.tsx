@@ -1,4 +1,5 @@
 "use client";
+import BackLink from "../../../components/BackLink";
 import { useEffect, useRef, useState } from "react";
 import { FILTERS, applyFilter, download, loadScaled, rotate, type Filter } from "../../../lib/scan";
 import { floodFill, hexOf, pixelAt, rgbOf } from "../../../lib/paint";
@@ -51,7 +52,7 @@ export default function PhotoTools() {
 
   return (
     <main className="wrap" style={{ maxWidth: 900 }}>
-      <p style={{ margin: 0 }}><a href="/studio">← Studio</a></p>
+      <p style={{ margin: 0 }}><BackLink href="/studio">← Studio</BackLink></p>
       <h1>Photo tools</h1>
       <p className="muted">Open a photo or scan, then crop it, draw on it, colour an area, copy one spot onto another, or clean it up. Everything stays on your device.</p>
       <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}>

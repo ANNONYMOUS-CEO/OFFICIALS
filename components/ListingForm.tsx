@@ -1,4 +1,5 @@
 "use client";
+import BackLink from "./BackLink";
 import VoiceBar from "./VoiceBar";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
@@ -32,7 +33,7 @@ export default function ListingForm({ id }: { id?: string }) {
   if (!ready) return <div className="wide"><div className="skel" style={{ height: 200 }} /></div>;
   return (
     <form className="wide card" onSubmit={save}>
-      <p style={{ margin: 0 }}><a href="/listings">← My listings</a></p>
+      <p style={{ margin: 0 }}><BackLink href="/listings">← My listings</BackLink></p>
       <h1>{id ? "Edit listing" : "Add a listing"}</h1>
       <div className="seg" style={{ gridTemplateColumns: "1fr 1fr" }} role="tablist" aria-label="What are you listing?">
         <span className="pill" style={{ width: "calc((100% - 8px)/2)", transform: `translateX(${f.type === "product" ? 0 : 100}%)` }} aria-hidden="true" />

@@ -1,4 +1,5 @@
 "use client";
+import BackLink from "../../../components/BackLink";
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
 import { SIZES, TEMPLATES, type Brand, type SizeKey } from "../../../lib/templates";
@@ -40,7 +41,7 @@ export default function EditorPage() {
       <p><button type="button" className="link" onClick={() => setNeedBrand(false)}>Skip for now</button></p></div>);
   return (
     <div className="wide">
-      <p style={{ margin: 0 }}><a href="/studio/designs">← {guest ? "All templates" : "My designs"}</a></p>
+      <p style={{ margin: 0 }}><BackLink href="/studio/designs">← {guest ? "All templates" : "My designs"}</BackLink></p>
       {guest && <p className="safety" role="note"><b>Visitor mode.</b> Download your design free. <a href={"/register?next=" + encodeURIComponent("/studio/designs")}>Create a free account</a> to save it and use your brand.</p>}
       <Editor key={state.brand.name + state.brand.primary + (state.brand.logo ? 1 : 0)} space={state.space} initial={state.loaded} brand={state.brand}
         defaults={{ url: location.origin }} stamp={state.stamp} signature={state.sig} onBrand={() => setNeedBrand(true)} startTemplate={state.tpl} people={state.people} />

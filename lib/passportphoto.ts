@@ -81,28 +81,37 @@ export function renderPhoto(cut: HTMLCanvasElement, plan: Plan, size: Size, bg: 
 
 export type Paper = { id: string; label: string; w: number; h: number };
 export const PAPERS: Paper[] = [{ id: "a4", label: "A4 paper", w: 210, h: 297 }, { id: "4r", label: "Photo paper 4 × 6 inch", w: 102, h: 152 }];
-export type Spacing = { id: string; label: string; gap: number; margin: number };
-export const SPACINGS: Spacing[] = [
-  { id: "roomy", label: "Room to cut (recommended)", gap: 5, margin: 10 },
-  { id: "close", label: "Closer together, more photos", gap: 2, margin: 5 },
-  { id: "tight", label: "No spaces, most photos", gap: 0, margin: 0 },
-];
-export function layoutSheet(paper: { w: number; h: number }, size: { w: number; h: number }, gap: number, margin: number) {
-  const cols = Math.max(0, Math.floor((paper.w - 2 * margin + gap) / (size.w + gap))), rows = Math.max(0, Math.floor((paper.h - 2 * margin + gap) / (size.h + gap)));
-  const gw = cols * size.w + (cols - 1) * gap, gh = rows * size.h + (rows - 1) * gap;
-  return { cols, rows, count: cols * rows, x0: (paper.w - gw) / 2, y0: (paper.h - gh) / 2 };
+export type Grid = { cols: number; rows: number; gap: number; margin: number; x0: number; y0: number };
+/** Most photos that fit across and down with no spaces. */
+export const maxGrid = (paper: { w: number; h: number }, size: { w: number; h: number }) => ({ cols: Math.max(1, Math.floor(paper.w / size.w)), rows: Math.max(1, Math.floor(paper.h / size.h)) });
+/** The photos always keep their exact size. For the chosen number across and down, I leave the biggest gap (up to 5 mm) and the widest page margin that still fit, and centre the block. */
+export function gridFor(paper: { w: number; h: number }, size: { w: number; h: number }, cols: number, rows: number): Grid | null {
+  for (let gap = 5; gap >= 0; gap--) for (let m = 10; m >= 0; m--) {
+    const nw = cols * size.w + (cols - 1) * gap, nh = rows * size.h + (rows - 1) * gap;
+    if (nw <= paper.w - 2 * m + 1e-6 && nh <= paper.h - 2 * m + 1e-6) return { cols, rows, gap, margin: m, x0: (paper.w - nw) / 2, y0: (paper.h - nh) / 2 };
+  }
+  return null;
 }
-/** Which photo goes in which cell: with two photos, the left columns hold the first and the right columns the second. */
-export function cellPhoto(col: number, cols: number, n: number) { return Math.min(n - 1, Math.floor((col * n) / cols)); }
-
-export async function sheetPdf(photos: string[], paper: Paper, size: Size, sp: Spacing, count: number | "all", lines: boolean): Promise<Blob> {
-  const { jsPDF } = await import("jspdf"); const L = layoutSheet(paper, size, sp.gap, sp.margin); const doc = new jsPDF({ unit: "mm", format: [paper.w, paper.h], orientation: paper.w > paper.h ? "l" : "p" }); const max = count === "all" ? L.count : Math.min(count, L.count); let k = 0;
-  for (let r = 0; r < L.rows && k < max; r++) for (let c = 0; c < L.cols && k < max; c++, k++) { const x = L.x0 + c * (size.w + sp.gap), y = L.y0 + r * (size.h + sp.gap); const ph = cellPhoto(c, L.cols, photos.length); doc.addImage(photos[ph], "JPEG", x, y, size.w, size.h, "p" + ph); if (lines) { doc.setDrawColor(190); doc.setLineWidth(0.1); doc.rect(x, y, size.w, size.h); } }
+/** For a wanted number of photos: the arrangement that holds them with the fewest empty places and the most room to cut. */
+export function bestGrid(paper: { w: number; h: number }, size: { w: number; h: number }, n: number): Grid | null {
+  const mx = maxGrid(paper, size); let best: Grid | null = null, bs = [Infinity, 0, 0];
+  for (let c = 1; c <= mx.cols; c++) for (let r = 1; r <= mx.rows; r++) { if (c * r < n) continue; const g = gridFor(paper, size, c, r); if (!g) continue; const sc = [c * r - n, -g.gap, Math.abs(c - r) + (c < r ? 0.5 : 0)]; if (sc[0] < bs[0] || (sc[0] === bs[0] && (sc[1] < bs[1] || (sc[1] === bs[1] && sc[2] < bs[2])))) { best = g; bs = sc; } }
+  return best;
+}
+/** Which photo goes in which place, row by row. With copies given (16 of one, 4 of another) they fill in that order; without, the photos share the sheet in blocks of columns. */
+export function cellOrder(g: Grid, nPhotos: number, fill: number | "all", copies?: number[]): { r: number; c: number; p: number }[] {
+  const cap = g.cols * g.rows; const total = copies ? Math.min(cap, copies.reduce((a, b) => a + b, 0)) : fill === "all" ? cap : Math.min(cap, fill); const out: { r: number; c: number; p: number }[] = []; let k = 0;
+  const seq: number[] = []; if (copies) copies.forEach((n, i) => { for (let j = 0; j < n; j++) seq.push(i); });
+  for (let r = 0; r < g.rows && k < total; r++) for (let c = 0; c < g.cols && k < total; c++, k++) out.push({ r, c, p: copies ? seq[k] : Math.min(nPhotos - 1, Math.floor((c * nPhotos) / g.cols)) });
+  return out;
+}
+export async function sheetPdf(photos: string[], paper: Paper, size: Size, g: Grid, order: { r: number; c: number; p: number }[], lines: boolean): Promise<Blob> {
+  const { jsPDF } = await import("jspdf"); const doc = new jsPDF({ unit: "mm", format: [paper.w, paper.h], orientation: paper.w > paper.h ? "l" : "p" });
+  for (const o of order) { const x = g.x0 + o.c * (size.w + g.gap), y = g.y0 + o.r * (size.h + g.gap); doc.addImage(photos[o.p], "JPEG", x, y, size.w, size.h, "p" + o.p); if (lines) { doc.setDrawColor(190); doc.setLineWidth(0.1); doc.rect(x, y, size.w, size.h); } }
   return doc.output("blob");
 }
-export function sheetPicture(photos: HTMLCanvasElement[], paper: Paper, size: Size, sp: Spacing, count: number | "all", lines: boolean, pxPerMm = 11.81): HTMLCanvasElement {
-  const L = layoutSheet(paper, size, sp.gap, sp.margin); const c = document.createElement("canvas"); c.width = Math.round(paper.w * pxPerMm); c.height = Math.round(paper.h * pxPerMm); const g = c.getContext("2d")!; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = "high";
-  const max = count === "all" ? L.count : Math.min(count, L.count); let k = 0;
-  for (let r = 0; r < L.rows && k < max; r++) for (let q = 0; q < L.cols && k < max; q++, k++) { const x = (L.x0 + q * (size.w + sp.gap)) * pxPerMm, y = (L.y0 + r * (size.h + sp.gap)) * pxPerMm; g.drawImage(photos[cellPhoto(q, L.cols, photos.length)], x, y, size.w * pxPerMm, size.h * pxPerMm); if (lines) { g.strokeStyle = "#bdbdbd"; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, size.w * pxPerMm - 1, size.h * pxPerMm - 1); } }
+export function sheetPicture(photos: HTMLCanvasElement[], paper: Paper, size: Size, g: Grid, order: { r: number; c: number; p: number }[], lines: boolean, pxPerMm = 11.81): HTMLCanvasElement {
+  const c = document.createElement("canvas"); c.width = Math.round(paper.w * pxPerMm); c.height = Math.round(paper.h * pxPerMm); const x = c.getContext("2d")!; x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = "high";
+  for (const o of order) { const px = (g.x0 + o.c * (size.w + g.gap)) * pxPerMm, py = (g.y0 + o.r * (size.h + g.gap)) * pxPerMm; x.drawImage(photos[o.p], px, py, size.w * pxPerMm, size.h * pxPerMm); if (lines) { x.strokeStyle = "#bdbdbd"; x.lineWidth = 1; x.strokeRect(px + 0.5, py + 0.5, size.w * pxPerMm - 1, size.h * pxPerMm - 1); } }
   return c;
 }

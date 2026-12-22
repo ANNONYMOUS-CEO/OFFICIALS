@@ -9,7 +9,7 @@
   --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
 }
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;overscroll-behavior-x:none}body{overscroll-behavior-x:none}
 body{margin:0;font:16px/1.55 var(--font-body);background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased;padding-top:var(--sat)}
 a{color:inherit}
 img{max-width:100%}

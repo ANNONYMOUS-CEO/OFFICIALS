@@ -4,7 +4,7 @@
  *  and a swipe forward opens the layer again. */
 import { useEffect, useRef } from "react";
 type Layer = { id: string; y: number; back: () => void; forward?: () => void; done: boolean };
-const stack: Layer[] = []; const closedByBack: Record<string, Layer> = {}; let ignore = 0; let reuse = ""; let keepY = -1;
+const stack: Layer[] = []; const closedByBack: Record<string, Layer> = {}; let ignore = 0; let pend = 0; let tm: ReturnType<typeof setTimeout> | null = null; let reuse = ""; let keepY = -1;
 const restoreY = (y: number) => { if (y < 0) return; const go = () => { try { window.scrollTo(0, y); } catch { /* fine */ } }; requestAnimationFrame(() => { go(); setTimeout(go, 60); }); }; let wired = false; let n = 0;
 function wire() {
   if (wired || typeof window === "undefined") return; wired = true;
@@ -27,7 +27,7 @@ export function useBackLayer(active: boolean, onBack: () => void, onForward?: ()
     stack.push(l);
     return () => {
       const i = stack.indexOf(l);
-      if (i >= 0) { const wasTop = i === stack.length - 1; stack.splice(i, 1); if (wasTop) { ignore++; keepY = l.y; try { history.back(); } catch { ignore--; } } } // closed by a button: remove the extra step
+      if (i >= 0) { stack.splice(i, 1); pend++; if (!tm) tm = setTimeout(() => { const n = pend; pend = 0; tm = null; ignore++; try { history.go(-n); } catch { ignore--; } }, 0); } // closed by a button (or several at once, as when a whole flow closes): remove the extra steps in one go
       // popped by Back: keep its record so a swipe forward can open it again
     };
   }, [active]);

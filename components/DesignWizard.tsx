@@ -30,6 +30,7 @@ export default function DesignWizard({ kind, onClose }: { kind: DKind; onClose: 
 
   const fields = kind.fields; const n = fields.length;
   const [step, setStep] = useState<"ask" | "result">("ask"); const [i, setI] = useState(0); const [vals, setVals] = useState<Vals>({});
+  useBackLayer(step === "ask" && i > 0, () => go(i - 1)); useBackLayer(step === "result", () => setStep("ask"));
   const [items, setItems] = useState<Item[]>([{ description: "", qty: "1", unitPrice: "" }]);
   const [mine, setMine] = useState<Mine>({ logo: null, sig: null, stamp: null }); const [logoPick, setLogoPick] = useState<"saved" | "other" | "none">("saved");
   const [designI, setDesignI] = useState(0); const [scheme, setScheme] = useState<ColorScheme | undefined>(undefined); const [side, setSide] = useState<"front" | "back">("front");

@@ -1,4 +1,5 @@
 "use client";
+import BackLink from "../../../../components/BackLink";
 import { utc } from "../../../../lib/time";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -23,7 +24,7 @@ export default function Hub() {
   if (!me) return <div className="wide"><div className="skel" style={{ height: 140 }} /></div>;
   return (
     <div className="wide">
-      <p style={{ margin: 0 }}><a href={`/company/${id}`}>← {me.company}</a></p>
+      <p style={{ margin: 0 }}><BackLink href={`/company/${id}`}>← {me.company}</BackLink></p>
       <h1>Company hub</h1>
       <div role="tablist" style={{ display: "flex", gap: ".4rem", margin: ".6rem 0" }}>
         {([["news", "News and memos"], ["chat", "Channels"], ["meet", "Meetings"]] as [Tab, string][]).map(([t, n]) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "bt sm" : "bt ghost sm"} style={{ margin: 0 }} onClick={() => setTab(t)}>{n}</button>)}

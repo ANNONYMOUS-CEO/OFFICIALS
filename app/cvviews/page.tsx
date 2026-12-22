@@ -1,4 +1,5 @@
 "use client";
+import BackLink from "../../components/BackLink";
 import { utc } from "../../lib/time";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
@@ -10,7 +11,7 @@ export default function CvViews() {
   if (!rows) return <div className="wide"><div className="skel" style={{ height: 120 }} /></div>;
   return (
     <div className="wide">
-      <p style={{ margin: 0 }}><a href="/cvcard">← My CV on the feed</a></p>
+      <p style={{ margin: 0 }}><BackLink href="/cvcard">← My CV on the feed</BackLink></p>
       <h1>Who looked at my CV</h1>
       <p className="muted">Every time someone opens or downloads your CV, it is recorded here with their profile, the time and the area they shared. Locations are rounded to about 1 km.</p>
       {err && <p className="err" role="alert">{err}</p>}

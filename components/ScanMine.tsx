@@ -1,4 +1,6 @@
 "use client";
+import BackLink from "./BackLink";
+import CutoutEditor from "./CutoutEditor";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { download } from "../lib/scan";
@@ -22,12 +24,13 @@ const fileUrl = (f: File) => new Promise<string>((res, rej) => { const r = new F
 const CUSTOM_HOW = "Photograph or pick it. I can remove the paper behind it. Then save it under this name.";
 export default function ScanMine({ embedded = false }: { embedded?: boolean }) {
   const [kind, setKind] = useState<KeepKind>("signature"); const [custom, setCustom] = useState<{ id: string; label: string }[]>([]); const [newName, setNewName] = useState(""); const [clean, setClean] = useState(true); const [src, setSrc] = useState<string | null>(null); const [wh, setWh] = useState<[number, number]>([0, 0]);
-  const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState(""); const [mine, setMine] = useState<ReturnType<typeof readKeepers>>({}); const pick = useRef<HTMLInputElement>(null); const cam = useRef<HTMLInputElement>(null);
+  const [origUrl, setOrigUrl] = useState(""); const [cutOpen, setCutOpen] = useState(false); const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState(""); const [mine, setMine] = useState<ReturnType<typeof readKeepers>>({}); const pick = useRef<HTMLInputElement>(null); const cam = useRef<HTMLInputElement>(null);
   useEffect(() => { const k = new URLSearchParams(location.search).get("kind") as KeepKind | null; setCustom(customKinds()); if (k && allKinds().includes(k)) setKind(k); setMine(readKeepers()); }, []);
   const cu = custom.find((c) => c.id === kind); const info: KindInfo = KINDS.find((k) => k.id === kind) || { id: kind, ico: "⭐", label: cu?.label || kind, how: CUSTOM_HOW }; const has = !!mine[kind];
   async function process(f: File | undefined) {
     if (!f) return; setErr(""); setMsg(""); setSrc(null); setBusy("Cleaning the picture…");
     try {
+      try { setOrigUrl(await fileUrl(f)); } catch { setOrigUrl(""); }
       let out: string;
       if (kind === "signature") out = await signatureFromPhoto(f);
       else if (kind === "logo" || kind === "stamp" || (cu && clean)) out = await removePaper(f);
@@ -56,7 +59,7 @@ export default function ScanMine({ embedded = false }: { embedded?: boolean }) {
   }
   return (
     <main className={embedded ? undefined : "wrap"} style={embedded ? undefined : { maxWidth: 640 }}>
-      {!embedded && <p style={{ margin: 0 }}><a href="/studio/scan">← Scan and pick</a></p>}
+      {!embedded && <p style={{ margin: 0 }}><BackLink href="/studio/scan">← Scan and pick</BackLink></p>}
       {!embedded && <h1>My things I use often</h1>}
       <p className="muted">These are saved on this device and show up in every typing page and design, ready to tick. Only one of each is kept. Saving a new one replaces the old one. Need something not listed? Add a name below.</p>
       <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }} role="tablist" aria-label="What is it">{[...KINDS, ...custom.map((c) => ({ id: c.id, ico: "⭐", label: c.label, how: CUSTOM_HOW }))].map((k) => <button key={k.id} type="button" role="tab" aria-selected={kind === k.id} className={kind === k.id ? "bt sm" : "bt ghost sm"} onClick={() => { setKind(k.id); setSrc(null); setMsg(""); setErr(""); }} style={{ margin: 0 }}>{k.ico} {k.label}</button>)}</div>
@@ -75,11 +78,13 @@ export default function ScanMine({ embedded = false }: { embedded?: boolean }) {
         <input ref={cam} type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo" onChange={(e) => void process(e.target.files?.[0])} /><input ref={pick} type="file" accept="image/*" hidden aria-label="Pick a picture" onChange={(e) => void process(e.target.files?.[0])} />
         {busy && <p role="status" className="muted" style={{ margin: 0 }}>{busy}</p>}{err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}{msg && <p role="status" style={{ margin: 0 }}>{msg}</p>}
         {src && <>
+          {kind !== "letterhead" && origUrl && <button type="button" className="bt" onClick={() => setCutOpen(true)} style={{ margin: 0, justifySelf: "start" }}>✂ Fix the edges or remove the background</button>}
           <div style={{ background: "repeating-conic-gradient(#e6ece9 0% 25%, #fff 0% 50%) 0 0/16px 16px", borderRadius: 8, padding: 8, textAlign: "center" }}><img src={src} alt="Cleaned picture" style={{ maxWidth: "100%", maxHeight: 320, objectFit: "contain" }} /></div>
           <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><input aria-label="Whose is this one (shelf name)" value={shelfName} onChange={(e) => setShelfName(e.target.value)} placeholder="Or a name, for example Mr Okoro" maxLength={40} style={{ flex: "1 1 180px", margin: 0 }} /><button type="button" className="bt ghost" onClick={() => void toShelf()}>Put on my shelf under that name</button><button type="button" className="bt" onClick={save}>{has ? `Save as my ${KEEP_NAME[kind]} (replaces the old one)` : `Save as my ${KEEP_NAME[kind]}`}</button>
             <button type="button" className="bt ghost" onClick={async () => { const b = await (await fetch(src)).blob(); download(b, `${KEEP_NAME[kind].replace(/\s+/g, "-")}.${b.type.includes("png") ? "png" : "jpg"}`); }}>Download</button><button type="button" className="bt ghost" onClick={() => setSrc(null)}>Try another</button></div>
           <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>To use a different one just once, for someone else, open Type a document and tap “Use another just now”. That one is not saved.</p></>}
       </section>
+    {cutOpen && origUrl && <CutoutEditor orig={origUrl} auto={kind === "signature" || kind === "stamp" ? "paper" : kind === "passport" ? "person" : "solid"} title={`Fix my ${KEEP_NAME[kind]}`} onClose={() => setCutOpen(false)} onDone={(png, w, h) => { setSrc(png); setWh([w, h]); setCutOpen(false); setMsg("Updated. Save it when you are happy."); }} />}
     </main>
   );
 }

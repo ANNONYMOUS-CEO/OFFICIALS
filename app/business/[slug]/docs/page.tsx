@@ -1,4 +1,5 @@
 "use client";
+import BackLink from "../../../../components/BackLink";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../../../../lib/api";
@@ -32,7 +33,7 @@ export default function Docs() {
   if (!rows) return <div className="wide"><div className="skel" style={{ height: 140 }} /></div>;
   return (
     <div className="wide">
-      <p style={{ margin: 0 }}><a href={`/business/${slug}`}>← Manage page</a></p>
+      <p style={{ margin: 0 }}><BackLink href={`/business/${slug}`}>← Manage page</BackLink></p>
       <h1>Quotes and invoices</h1>
       <p className="muted">Make a quote or invoice in your brand, send it to a customer who asked for work, and download it as a PDF. Officials does not take payments, so mark an invoice paid yourself when you are paid.</p>
       {err && <p className="err" role="alert">{err}</p>}

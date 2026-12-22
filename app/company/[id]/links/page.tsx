@@ -1,4 +1,5 @@
 "use client";
+import BackLink from "../../../../components/BackLink";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../../../../lib/api";
@@ -15,7 +16,7 @@ export default function CompanyLinks() {
   if (!rows) return <div className="wide"><div className="skel" style={{ height: 100 }} /></div>;
   return (
     <div className="wide">
-      <p style={{ margin: 0 }}><a href={`/company/${id}`}>← Company</a></p>
+      <p style={{ margin: 0 }}><BackLink href={`/company/${id}`}>← Company</BackLink></p>
       <h1>Members and partners</h1>
       <p className="muted">Invite people outside your staff. They get their own account that only shows what you share with them: notices (tick the box when you post in the hub) and documents (choose “Members only” or “Partners only” in the Documents tab).</p>
       {err && <p className="err" role="alert">{err}</p>}{ok && <p className="badge" role="status">{ok}</p>}

@@ -12,6 +12,7 @@ import type { Word } from "../lib/packpdf";
 import { docxPages, xlsxPages } from "../lib/officefile";
 import { useBackLayer } from "../lib/backlayer";
 import CameraSheet from "./CameraSheet";
+import ShareSheet, { type ShareOption } from "./ShareSheet";
 import VoiceBar from "./VoiceBar";
 import { OUT_LANGS, getOutLang, setOutLang } from "../lib/outlang";
 import { blocksDocx, blocksHtml, blocksText, tablesXlsx, transcribePage, editPages, type Read } from "../lib/transcribe";
@@ -164,11 +165,17 @@ export default function ScanDocs({ embedded = false, convert = false, signFirst 
   async function doPdf() { if (!need()) return; setBusy("Making your PDF…"); try { const b = await pdfBlob(); download(b.blob, `${base}.pdf`); setNote(b.fits ? `Done: ${b.pages} pages, ${(b.blob.size / 1e6).toFixed(2)} MB.` : `The PDF is ${(b.blob.size / 1e6).toFixed(2)} MB, over your size limit. Take a few pages out or choose a bigger limit.`); } catch (e) { setErr((e as Error).message || "Could not make the PDF"); } finally { setBusy(""); } }
   async function doJpeg() { if (!need() || !page) return; download(await (await fetch(toJpeg(page.canvas, 2000, 0.9))).blob(), `${base}-page-${pi + 1}.jpg`); setNote(`Page ${pi + 1} saved as a picture.`); }
   async function doZip() { if (!need()) return; setBusy("Packing pictures…"); try { download(makeZip(pages.map((p, n) => ({ name: `${String(n + 1).padStart(2, "0")}.jpg`, data: dataUrlBytes(toJpeg(p.canvas, 2000, 0.88)) }))), `${base}-pictures.zip`); setNote(`Done: ${pages.length} pictures in one ZIP.`); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); } }
-  async function doShare() {
-    if (!need()) return; setBusy("Getting it ready to share…");
-    try { const b = await pdfBlob(); const f = new File([b.blob], `${base}.pdf`, { type: "application/pdf" }); const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-      if (nav.share && nav.canShare?.({ files: [f] })) await nav.share({ files: [f], title: doc.name }); else { download(b.blob, `${base}.pdf`); setNote("This device cannot open the share list from here, so the PDF was downloaded. Open it and share from your files."); } }
-    catch (e) { if ((e as Error).name !== "AbortError") setErr((e as Error).message || "Could not share"); } finally { setBusy(""); }
+  const [shareOpen, setShareOpen] = useState(false);
+  function doShare() { if (!need()) return; setShareOpen(true); }
+  const shareOptions = (): ShareOption[] => {
+    const o: ShareOption[] = [{ id: "pdf", label: "PDF", hint: `All ${pages.length} page${pages.length === 1 ? "" : "s"} in one file`, make: async () => ({ blob: (await pdfBlob()).blob, name: `${base}.pdf` }) }];
+    if (page) { o.push({ id: "jpg", label: "Picture (JPEG)", hint: `Page ${pi + 1} only`, make: async () => ({ blob: await (await fetch(toJpeg(page.canvas, 2000, 0.9))).blob(), name: `${base}-page-${pi + 1}.jpg` }) });
+      o.push({ id: "png", label: "Picture (PNG)", hint: `Page ${pi + 1} only, sharpest`, make: async () => ({ blob: await new Promise<Blob>((res, rej) => page.canvas.toBlob((x) => (x ? res(x) : rej(new Error("Could not make the picture"))), "image/png")), name: `${base}-page-${pi + 1}.png` }) }); }
+    if (pages.length > 1) o.push({ id: "zip", label: "All pages as pictures (ZIP)", make: async () => ({ blob: makeZip(pages.map((p, n) => ({ name: `${String(n + 1).padStart(2, "0")}.jpg`, data: dataUrlBytes(toJpeg(p.canvas, 2000, 0.88)) }))), name: `${base}-pictures.zip` }) });
+    o.push({ id: "docx", label: "Word (.docx)", hint: "I read the text from the pages first", make: async () => { const r = await readAll(); if (!r?.blocks.length) throw new Error("I could not read any text on these pages."); return { blob: await blocksDocx(r.pages, r.title), name: `${base}.docx` }; } });
+    o.push({ id: "xlsx", label: "Excel (.xlsx)", hint: "Tables and lists found on the pages", make: async () => { const r = await readAll(); if (!r?.blocks.length) throw new Error("I could not read any text on these pages."); const f = tablesXlsx(r.blocks, r.title); if (!f.length) throw new Error("I found no table or list to put in Excel on these pages."); if (f.length === 1) return { blob: f[0].blob, name: f[0].name }; return { blob: makeZip(await Promise.all(f.map(async (x) => ({ name: x.name, data: new Uint8Array(await x.blob.arrayBuffer()) })))), name: `${base}-excel.zip` }; } });
+    o.push({ id: "txt", label: "Plain text (.txt)", make: async () => { const r = await readAll(); if (!r?.blocks.length) throw new Error("I could not read any text on these pages."); return { blob: new Blob([blocksText(r.blocks)], { type: "text/plain" }), name: `${base}.txt` }; } });
+    return o;
   }
   function doPrint() {
     if (!need()) return; const w = window.open("", "_blank"); if (!w) { setErr("Your browser stopped the print window. Allow pop-ups, or download the PDF and print it."); return; }
@@ -420,6 +427,7 @@ export default function ScanDocs({ embedded = false, convert = false, signFirst 
         <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>Nothing is uploaded and there is no watermark. Your scans are kept on this device while you work, so you can come back to them.</p>
       </section>}
 
+      {shareOpen && <ShareSheet title="Share" options={shareOptions()} onClose={() => setShareOpen(false)} />}
       {cam && <CameraSheet batch={many} onDone={(f) => { setCam(false); const dt = new DataTransfer(); f.forEach((x) => dt.items.add(x)); void add(dt.files); }} onClose={() => setCam(false)} />}
       {prev && <div className="sheet" role="dialog" aria-modal="true" aria-label="Preview of the PDF" style={{ zIndex: 230 }}>
         <div className="sheet-in" style={{ maxWidth: "46rem", display: "grid", gap: ".5rem", maxHeight: "94vh", overflow: "auto" }}>

@@ -18,6 +18,7 @@ export default function TemplateFlow({ tpl, lang, aiFinish, startAt = "how", onL
   useBackLayer(true, onClose);
 
   const [step, setStep] = useState<"how" | "ask" | "done">(startAt); const [i, setI] = useState(0); const [vals, setVals] = useState<Record<string, string>>({});
+  useBackLayer(step === "ask" && i > 0, () => go(i - 1)); useBackLayer(step === "done", () => setStep("ask"));
   const [talk, setTalk] = useState(false); const [err, setErr] = useState(""); const stop = useRef<null | Dictation>(null); const [can, setCan] = useState(false); const valsRef = useRef(vals); valsRef.current = vals;
   useEffect(() => setCan(canDictate()), []); useEffect(() => () => { stop.current?.(); }, []);
   const n = tpl.fields.length;

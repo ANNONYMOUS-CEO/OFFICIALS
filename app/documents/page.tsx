@@ -1,4 +1,5 @@
 "use client";
+import BackLink from "../../components/BackLink";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { fileToDataUrl } from "../../lib/img";
@@ -56,7 +57,7 @@ export default function Documents() {
           </div>
         ))}
       </div>
-      <p style={{ marginTop: "1rem" }}><a href="/cvcard">← My CV on the feed</a></p>
+      <p style={{ marginTop: "1rem" }}><BackLink href="/cvcard">← My CV on the feed</BackLink></p>
       {open !== null && <Lightbox slides={slides} start={open} onClose={() => setOpen(null)} />}
     </div>
   );
