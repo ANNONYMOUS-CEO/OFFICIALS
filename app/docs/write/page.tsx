@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../../lib/api";
 import { activeSpaceId } from "../../../lib/spaces";
-import { LANGS, canDictate, startDictation } from "../../../lib/dictate";
+import { LANGS, canDictate, startDictation, type Dictation } from "../../../lib/dictate";
 import { designPicture, listDesigns, type DesignRow } from "../../../lib/designimg";
 import { loadScaled, download, toJpeg } from "../../../lib/scan";
 import { readText } from "../../../lib/ocr";
@@ -33,7 +33,7 @@ export default function Write() {
   const [header, setHeader] = useState<(Header & { name?: string }) | null>(null); const [numbers, setNumbers] = useState(true); const [title, setTitle] = useState("Document");
   const [sheet, setSheet] = useState(false); const [menu, setMenu] = useState<null | { x: number; y: number; kind: "img" | "text" | "mv" | "mvimg"; el?: HTMLElement }>(null);
   const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [designs, setDesigns] = useState<DesignRow[] | null>(null);
-  const [lang, setLang] = useState("en-NG"); const [talk, setTalk] = useState(false); const [live, setLive] = useState(""); const stopTalk = useRef<null | (() => void)>(null);
+  const [lang, setLang] = useState("en-NG"); const [talk, setTalk] = useState(false); const [live, setLive] = useState(""); const stopTalk = useRef<null | Dictation>(null); const [paused, setPaused] = useState(false); const [tools, setTools] = useState(true);
   const [other, setOther] = useState({ name: "", address: "", phone: "", email: "" }); const [pgPx, setPgPx] = useState(1123); const [bodyH, setBodyH] = useState(0); const [stats, setStats] = useState({ words: 0, saved: "" });
   const [canTalk, setCanTalk] = useState(false); useEffect(() => setCanTalk(canDictate()), []);
   const phoneFile = useRef<HTMLInputElement>(null); const [phoneKind, setPhoneKind] = useState<"logo" | "sig" | "stamp" | "pic" | "head" | "ocr">("pic");
@@ -92,9 +92,12 @@ export default function Write() {
   // ---- voice ----
   function speak() {
     if (stopTalk.current) { stopTalk.current(); return; }
-    let last = ""; setTalk(true); setLive("Listening… tap Stop when you finish. Say full stop, comma or new line for marks.");
-    stopTalk.current = startDictation(lang, (t) => { last = t; setLive(t); }, (why) => { setTalk(false); stopTalk.current = null; setLive(why || ""); if (last) { insertHtml(last.split("\n").map((l) => `<div>${esc(l) || "<br>"}</div>`).join("")); setLive(""); } });
+    let last = ""; setTalk(true); setPaused(false); setLive("Listening… it keeps going while you think. Tap Pause to rest or Stop when you finish. Say full stop, comma or new line for marks.");
+    stopTalk.current = startDictation(lang, (t) => { last = t; setLive(t); }, (why) => { setTalk(false); setPaused(false); stopTalk.current = null; setLive(why || ""); if (last) { insertHtml(last.split("\n").map((l) => `<div>${esc(l) || "<br>"}</div>`).join("")); setLive(""); } });
   }
+
+  function pauseTalk() { stopTalk.current?.pause(); setPaused(true); }
+  function resumeTalk() { stopTalk.current?.resume(); setPaused(false); }
 
   // ---- long press / right click ----
   const pressT = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -149,7 +152,7 @@ export default function Write() {
 .mv{position:absolute;border:1.5px dashed var(--seal);background:rgba(255,255,255,.92);padding:.25rem;min-width:80px;resize:horizontal;overflow:auto;z-index:3}
 .mv .mvh{display:block;font-size:.7rem;color:var(--seal-deep);cursor:grab;touch-action:none;user-select:none;margin-bottom:.15rem}
 .mv img{touch-action:none;cursor:grab;display:block}.ph{display:inline}
-.wtool{background:var(--paper,#fff);border-bottom:1px solid #d6dfdb;padding:.35rem 0;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}.wtool .bt{min-width:40px;min-height:40px;padding:.2rem .55rem}.wtool select{min-height:40px;max-width:46vw}.wsep{display:none}
+.wstick{position:sticky;top:0;z-index:20;background:var(--paper,#fff);border-bottom:1px solid #d6dfdb}.wbar{display:flex;gap:.3rem;align-items:center;padding:.35rem 0}.wbar .bt{min-height:40px}.wtray{overflow-y:auto;overflow-x:hidden;transition:max-height .25s ease,opacity .2s ease}.wtool{padding:.1rem 0 .35rem;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}.wtool .bt{min-width:40px;min-height:40px;padding:.2rem .55rem}.wtool select{min-height:40px;max-width:46vw}.wsep{display:none}
 .wmenu{position:fixed;z-index:90;background:#fff;border:1px solid #d6dfdb;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:.3rem;display:grid;min-width:190px}
 .wmenu button{background:none;border:0;text-align:left;padding:.55rem .7rem;border-radius:8px;font-size:.95rem}.wmenu button:hover{background:var(--seal-soft)}
 .pgl{position:absolute;right:0;font-size:.65rem;color:#a07a1f;pointer-events:none;border-top:2px solid rgba(201,154,46,.8);padding:1px 4px 0 6px;background:rgba(255,255,255,.85);border-radius:0 0 0 6px}`}</style>
@@ -159,7 +162,15 @@ export default function Write() {
       </div>
       <p className="muted" style={{ margin: ".2rem 0" }}>Type like in Word. Hold your finger (or right-click) on a picture or highlighted words to decide if they stay in the text or become a movable box.</p>
 
-      <div className="wtool" role="toolbar" aria-label="Formatting">
+      <div className="wstick">
+      <div className="wbar">
+        <button type="button" className="bt ghost sm" aria-expanded={tools} onMouseDown={(e) => e.preventDefault()} onClick={() => setTools(!tools)} style={{ margin: 0 }}>{tools ? "▲ Hide tools" : "▼ Tools"}</button>
+        {canTalk && (!talk ? <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={speak} style={{ margin: 0 }}>🎤 Speak</button> : <>
+          {paused ? <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={resumeTalk} style={{ margin: 0 }}>▶ Continue</button> : <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={pauseTalk} style={{ margin: 0 }}>⏸ Pause</button>}
+          <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={speak} style={{ margin: 0 }}>■ Stop</button></>)}
+        <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { setSheet(true); openDesigns(); }} style={{ margin: "0 0 0 auto" }}>＋ Insert</button>
+      </div>
+      <div className="wtray" style={{ maxHeight: tools ? "40vh" : 0, opacity: tools ? 1 : 0 }}><div className="wtool" role="toolbar" aria-label="Formatting">
         {tb("↶", () => cmd("undo"), "Undo")}{tb("↷", () => cmd("redo"), "Redo")}<span className="wsep" />
         <select aria-label="Font" defaultValue="Arial" onChange={(e) => cmd("fontName", e.target.value)} style={{ margin: 0, width: "auto" }}>{FONTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         <select aria-label="Size" defaultValue="12" onChange={(e) => setSize(Number(e.target.value))} style={{ margin: 0, width: "auto" }}>{SIZES.map((s) => <option key={s} value={s}>{s}</option>)}</select>
@@ -169,8 +180,7 @@ export default function Write() {
         {tb("• List", () => cmd("insertUnorderedList"), "Bullet list")}{tb("1. List", () => cmd("insertOrderedList"), "Numbered list")}{tb("⇥ Indent", () => cmd("indent"), "Indent")}
         <select aria-label="Heading style" defaultValue="" onChange={(e) => { if (e.target.value) { cmd("formatBlock", e.target.value); e.target.value = ""; } }} style={{ margin: 0, width: "auto" }}><option value="">Style…</option><option value="div">Normal</option><option value="h1">Heading</option><option value="h2">Sub-heading</option></select>
         <select aria-label="Line spacing" defaultValue="" onChange={(e) => { if (e.target.value) { spacing(Number(e.target.value)); e.target.value = ""; } }} style={{ margin: 0, width: "auto" }}><option value="">Spacing…</option><option value="1.15">Tight</option><option value="1.4">Normal</option><option value="1.8">Wide</option><option value="2.2">Double</option></select><span className="wsep" />
-        {canTalk && <button type="button" className="bt ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={speak} style={{ margin: 0 }}>{talk ? "■ Stop" : "🎤 Speak"}</button>}
-        <button type="button" className="bt sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { setSheet(true); openDesigns(); }} style={{ margin: 0 }}>＋ Insert</button>
+      </div></div>
       </div>
       {live && <p role="status" className="muted" style={{ margin: ".3rem 0" }}>{live}</p>}
       {busy && <p role="status" className="muted">{busy}</p>}
