@@ -1,5 +1,6 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { clearDraft, loadDraft, saveDraft, type Draft } from "../lib/scandraft";
 import { FILTERS, applyFilter, download, loadScaled, makeZip, dataUrlBytes, rotate, toJpeg, crop, autoTrim, brighten, NO_TRIM, warpQuad, quadOfTrim, FULL_QUAD, isFullQuad, twoSides, type Trim, type Quad, type Filter } from "../lib/scan";
 import { renderPdf } from "../lib/pdfpreview";
 import { addScanFile, listScanFiles, type ScanFile } from "../lib/myfiles";
@@ -42,6 +43,19 @@ export default function ScanDocs({ embedded = false }: { embedded?: boolean }) {
   const fileRef = useRef<HTMLInputElement>(null); const camRef = useRef<HTMLInputElement>(null); const imgBox = useRef<HTMLDivElement>(null); const dragPg = useRef<string | null>(null);
   const doc = docs[Math.min(cur, docs.length - 1)]; const pages = doc.pages; const page = pages.find((p) => p.id === pgId) || pages[0] || null; const pi = page ? pages.indexOf(page) : -1;
   useBackLayer(prev, () => setPrev(false)); useBackLayer(cropOn, () => setCropOn(false));
+  // keep the work on this phone, so a closed page or a lost signal loses nothing
+  const [draft, setDraft] = useState<Draft | null>(null); const ready = useRef(false);
+  useEffect(() => { void loadDraft().then((d) => { setDraft(d); ready.current = true; }); }, []);
+  useEffect(() => {
+    if (!ready.current || draft) return; if (!docs.some((d) => d.pages.length)) { void clearDraft(); return; }
+    const t = setTimeout(() => { void saveDraft(docs.map((d) => ({ id: d.id, name: d.name, pages: d.pages.map((p) => ({ id: p.id, raw: toJpeg(p.raw, 2000, 0.9), rot: p.rot, trim: p.trim, quad: p.quad, filter: p.filter, bright: p.bright })) })), cur); }, 1500);
+    return () => clearTimeout(t);
+  }, [docs, cur, draft]);
+  async function resume() {
+    if (!draft) return; setBusy("Bringing your pages back…");
+    try { const out: Doc[] = []; for (const d of draft.docs) { const ps: Pg[] = []; for (const p of d.pages) { const raw = await loadScaled(await (await fetch(p.raw)).blob(), 2000); ps.push({ id: p.id, raw, rot: p.rot, trim: p.trim, quad: p.quad, filter: p.filter as Filter, bright: p.bright, ...render(raw, p.rot, p.filter as Filter, p.trim, p.bright, p.quad) }); } out.push({ id: d.id, name: d.name, pages: ps }); }
+      if (out.length) { setDocs(out); setCur(Math.min(draft.cur, out.length - 1)); } setDraft(null); } catch { setErr("I could not bring the pages back."); setDraft(null); } finally { setBusy(""); }
+  }
   const setDoc = (f: (d: Doc) => Doc) => setDocs((l) => l.map((d, i) => (i === Math.min(cur, l.length - 1) ? f(d) : d)));
   const base = (doc.name.trim() || "scan").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "scan";
 
@@ -124,6 +138,11 @@ export default function ScanDocs({ embedded = false }: { embedded?: boolean }) {
       {!embedded && <h1>Scan documents</h1>}
       <p className="muted" style={{ margin: 0 }}>Snap or pick your papers. I trim and clean them. Then save, share or print one PDF. Everything happens on this phone.</p>
 
+      {draft && <section className="card" role="status" aria-label="Unfinished scans" style={{ padding: ".6rem", display: "grid", gap: ".4rem", borderColor: "#0f6b56" }}>
+        <b>You have scans you did not finish</b>
+        <span className="muted">{draft.docs.reduce((n, d) => n + d.pages.length, 0)} page{draft.docs.reduce((n, d) => n + d.pages.length, 0) === 1 ? "" : "s"} in {draft.docs.filter((d) => d.pages.length).length} PDF{draft.docs.filter((d) => d.pages.length).length === 1 ? "" : "s"}, kept on this phone.</span>
+        <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt sm" onClick={() => void resume()} style={{ margin: 0 }}>Continue where I stopped</button><button type="button" className="bt ghost sm" onClick={() => { void clearDraft(); setDraft(null); }} style={{ margin: 0 }}>Start fresh</button></div>
+      </section>}
       <section className="card" aria-label="My PDFs" style={{ padding: ".6rem" }}>
         <b>My PDFs</b> <span className="muted">Tap one to work on it. Tick two or more to join them into one.</span>
         <div className="sc-strip" role="list" style={{ marginTop: ".3rem" }}>
@@ -227,7 +246,7 @@ export default function ScanDocs({ embedded = false }: { embedded?: boolean }) {
           <button type="button" className="bt ghost" onClick={() => void doZip()} disabled={!!busy} style={{ margin: 0 }}>All pages as pictures (ZIP)</button>
         </div>
         <label style={{ margin: 0 }}>PDF size<select aria-label="PDF size" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>{SIZES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</select></label>
-        <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>Nothing is uploaded and there is no watermark. Pages not saved in My files are lost when you close this page.</p>
+        <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>Nothing is uploaded and there is no watermark. Your scans are kept on this phone while you work, so you can come back to them.</p>
       </section>}
 
       {prev && <div className="sheet" role="dialog" aria-modal="true" aria-label="Preview of the PDF" style={{ zIndex: 230 }}>

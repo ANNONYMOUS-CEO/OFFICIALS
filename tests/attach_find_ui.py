@@ -20,7 +20,7 @@ with sync_playwright() as p:
     pg.on("pageerror",lambda e:errs.append(str(e)[:150])); pg.route("http://localhost:8000/**",route)
     pg.goto("http://localhost:3100/files"); pg.evaluate("localStorage.setItem('token','t')"); pg.reload(); pg.wait_for_timeout(1500)
     # a letterhead saved under the name "Usti" only
-    pg.evaluate("""async()=>{const o=indexedDB.open('officials_files',3);await new Promise(r=>{o.onsuccess=r;o.onupgradeneeded=()=>{}});const db=o.result;const tx=db.transaction('shelf','readwrite');tx.objectStore('shelf').put({id:'s1',kind:'letterhead',label:'Usti',src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',w:1,h:1,created:1});await new Promise(r=>tx.oncomplete=r);}""")
+    pg.evaluate("""async()=>{const o=indexedDB.open('officials_files');await new Promise(r=>{o.onsuccess=r;o.onupgradeneeded=()=>{}});const db=o.result;const tx=db.transaction('shelf','readwrite');tx.objectStore('shelf').put({id:'s1',kind:'letterhead',label:'Usti',src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',w:1,h:1,created:1});await new Promise(r=>tx.oncomplete=r);}""")
     pg.goto("http://localhost:3100/docs/write"); pg.get_by_role("button",name="Blank page").click(); pg.get_by_text("Just start typing").click(); pg.wait_for_timeout(800)
     pg.get_by_role("button",name="Open attach to your document").evaluate("e=>e.click()"); pg.get_by_role("button",name="Open My main ones").evaluate("e=>e.click()"); pg.wait_for_timeout(600)
     ck("names with a letterhead are offered in My main ones", pg.get_by_role("button",name="Make Usti my main letterhead").count()==1)

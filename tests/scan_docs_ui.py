@@ -44,4 +44,8 @@ with sync_playwright() as p:
     pg.get_by_text("More: take the paper off").click(); pg.get_by_role("button",name="🧽 Take the paper off this page").click(); pg.wait_for_selector('img[alt="Cleaned picture with no background"]',timeout=30000)
     pg.get_by_label("It is my").select_option("stamp"); pg.get_by_role("button",name="Save as my stamp").click(); pg.wait_for_selector("text=Saved as my main stamp",timeout=10000)
     ck("stamp kept as my main one", pg.evaluate("!!JSON.parse(localStorage.getItem('officials_keepers')).stamp"))
+    # unfinished scans come back after the page is closed
+    pg.wait_for_timeout(2500); pg.goto("http://localhost:3100/studio/scan?tab=docs"); pg.wait_for_selector("text=You have scans you did not finish",timeout=10000)
+    pg.get_by_role("button",name="Continue where I stopped").click(); pg.wait_for_selector('img[alt^="Page 1 of"]',timeout=30000)
+    ck("unfinished scans come back after closing the page", pg.get_by_role("button",name=re.compile("^Page \\d$")).count()>=2)
     ck("no page errors", not errs); print("ALL PASS" if ok else "SOME FAILED",errs)
