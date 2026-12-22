@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { loadMine } from "../lib/mydetails";
 import { download } from "../lib/scan";
 import OutputSheet from "./OutputSheet";
+import TableCalc from "./TableCalc";
 import { tableXlsx } from "../lib/xlsx";
 import { saveTable } from "../lib/mytables";
 import { canDictate, startDictation, type Dictation } from "../lib/dictate";
@@ -51,6 +52,7 @@ export default function TableBuilder({ mode = "page", onUse, onCancel, initial }
 
   const [mounted, setMounted] = useState(false); useEffect(() => setMounted(true), []);
   const [big, setBig] = useState<{ r: number; c: number } | null>(null); const L = tableLook(d); const rgbs = (c: [number, number, number]) => `rgb(${c[0]},${c[1]},${c[2]})`;
+  const [calc, setCalc] = useState(false);
   const [colsOpen, setColsOpen] = useState(false); const [moreOpen, setMoreOpen] = useState(false);
   const money = d.cols.some((c) => c.type !== "text");
   return (
@@ -102,9 +104,9 @@ export default function TableBuilder({ mode = "page", onUse, onCancel, initial }
         </div>
       </details>
       {mode === "doc" ? <div className="row2" style={{ position: "sticky", bottom: 0, background: "#fff", padding: ".4rem 0" }}>
-        <button type="button" className="bt" onClick={() => onUse?.(d)}>{initial ? "✓ Update the table in my document" : "✓ Put the table in my document"}</button>{onCancel && <button type="button" className="bt ghost" onClick={onCancel}>Cancel</button>}</div>
+        <button type="button" className="bt ghost" onClick={() => setCalc(true)}>🧮 Do calculations (Excel)</button><button type="button" className="bt" onClick={() => onUse?.(d)}>{initial ? "✓ Update the table in my document" : "✓ Put the table in my document"}</button>{onCancel && <button type="button" className="bt ghost" onClick={onCancel}>Cancel</button>}</div>
       : <div className="row2">
-        <button type="button" className="bt" onClick={save}>Save this table</button><button type="button" className="bt ghost" onClick={() => setPrev(true)}>Preview and download</button><button type="button" className="bt ghost" onClick={pdf}>Download PDF</button><button type="button" className="bt ghost" onClick={csv}>Download for Excel</button></div>}
+        <button type="button" className="bt ghost" onClick={() => setCalc(true)}>🧮 Do calculations (Excel)</button><button type="button" className="bt" onClick={save}>Save this table</button><button type="button" className="bt ghost" onClick={() => setPrev(true)}>Preview and download</button><button type="button" className="bt ghost" onClick={pdf}>Download PDF</button><button type="button" className="bt ghost" onClick={csv}>Download for Excel</button></div>}
       {big && d.cols[big.c] && <div role="dialog" aria-modal="true" aria-label="Write in this box" onKeyDown={(e) => e.key === "Escape" && setBig(null)} style={{ position: "fixed", inset: 0, zIndex: 160, background: "rgba(10,30,25,.65)", display: "grid", placeItems: "center", padding: ".7rem" }}>
         <div style={{ background: "#fff", color: "#14201b", borderRadius: 16, padding: ".8rem", width: "100%", maxWidth: 560, display: "grid", gap: ".5rem" }}>
           <strong>{d.cols[big.c].name || `Column ${big.c + 1}`} · row {big.r + 1}</strong>
@@ -113,6 +115,7 @@ export default function TableBuilder({ mode = "page", onUse, onCancel, initial }
         </div></div>}
       {msg && <p role="status" style={{ margin: 0 }}>{msg}</p>}
       {prev && <OutputSheet name={d.title} make={() => tablePdf(d)} word={async () => (await import("../lib/tabledocx")).tableDocx(d)} excel={async () => tableXlsx(d)} onClose={() => setPrev(false)} />}
+      {calc && <TableCalc d={d} onClose={() => setCalc(false)} onUse={(rows) => { setD((x) => ({ ...x, rows })); setMsg("The calculated numbers are now in your table."); }} />}
     </div>
   );
 }
