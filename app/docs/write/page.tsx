@@ -289,10 +289,29 @@ export default function Write() {
   const makeWord = useCallback((off: Set<string>) => withOff(off, async (h, n, roots, tops, lay) => (await import("../../../lib/writedocx")).writeDocx(roots, { header: h, numbers: n, title, layers: lay, tops, shift: shiftRef.current })), [header, title, layers, pgPx, shift]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Restructure: the person's rough words, set out properly by the helper (never adds facts) ----
-  function textOfPage(): string {
-    const b = body.current; if (!b) return ""; const out: string[] = [];
+  function textOfPage(el?: HTMLElement | null): string {
+    const b = el || body.current; if (!b) return ""; const out: string[] = [];
     b.childNodes.forEach((n) => { if (n.nodeType === 3) { const t = (n.textContent || "").trim(); if (t) out.push(t); return; } const e = n as HTMLElement; if (e.nodeType !== 1 || e.classList.contains("mv") || e.classList.contains("ph") || e.dataset.off) return; out.push(e.innerText.replace(/\u00a0/g, " ").replace(/\n$/, "")); });
     return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  }
+  // ---- "check the suggested output": a cleaner version of the whole document, to accept or leave ----
+  const [sg, setSg] = useState<null | { busy: boolean; err: string; mine: string; html: string; view: "suggested" | "mine"; pages: number }>(null);
+  async function checkSuggested() {
+    setPrev(false); docPages(); const list = pagesRef.current; const parts: string[] = [];
+    for (const h of list) { const d = document.createElement("div"); d.className = "body"; d.style.cssText = `position:fixed;left:-10000px;top:0;width:${PW}px;opacity:0;pointer-events:none`; d.innerHTML = h; document.body.appendChild(d); parts.push(textOfPage(d)); d.remove(); }
+    const mine = parts.filter(Boolean).join("\n\n"); setSg({ busy: true, err: "", mine, html: "", view: "suggested", pages: list.length });
+    if (mine.replace(/\s/g, "").length < 20) { setSg({ busy: false, err: "Write a little more first, then I can suggest how it should read.", mine, html: "", view: "mine", pages: list.length }); return; }
+    try { const res = await restructure(mine, "auto", ""); setSg({ busy: false, err: "", mine, html: markToHtml(res.text), view: "suggested", pages: list.length }); }
+    catch (e) { setSg({ busy: false, err: (e as Error).message || "Could not make a suggestion just now. Your own words are unchanged.", mine, html: "", view: "mine", pages: list.length }); }
+  }
+  function closeSuggested(accept: boolean) {
+    const cur = sg; setSg(null);
+    if (accept && cur?.html && body.current) {
+      docPages(); const first = document.createElement("div"); first.innerHTML = pagesRef.current[0] || ""; const pics = Array.from(first.querySelectorAll<HTMLImageElement>("img")).filter((i) => !i.closest(".mv")); const logos = pics.filter((i) => i.dataset.kind === "logo"); const rest = pics.filter((i) => i.dataset.kind !== "logo");
+      const nh = (logos.length ? `<div>${logos.map((i) => i.outerHTML).join(" ")}</div>` : "") + cur.html + (rest.length ? `<div>${rest.map((i) => i.outerHTML).join(" ")}</div>` : "");
+      snap(); pagesRef.current = [nh]; curRef.current = 0; setCur(0); setPages([nh]); body.current.innerHTML = nh; saveNow(); setLive("Suggested output is in. Undo (↶) brings back your own words.");
+    }
+    void openPreview();
   }
   function openRestructure() {
     save(); const r = saved.current; const sel = r && !r.collapsed && body.current?.contains(r.commonAncestorContainer) ? r.toString().trim() : "";
@@ -768,6 +787,18 @@ body.wfocus .pwrap{margin:0}
 
       {tblOpen && <div className="sheet" role="dialog" aria-modal="true" aria-label="Make a table" onClick={(e) => e.target === e.currentTarget && (setTblOpen(false), setTblEdit(null))}>
         <div className="sheet-in" style={{ maxWidth: "42rem" }}><h2 style={{ marginTop: 0 }}>{tblEdit ? "Change the table" : "Make a table"}</h2><TableBuilder key={tblEdit || "new"} mode="doc" initial={tblEdit ? (layers.find((l) => l.id === tblEdit)?.tdoc as import("../../../lib/tablepdf").TableDoc | undefined) : undefined} onUse={(d) => void putTable(d)} onCancel={() => { setTblOpen(false); setTblEdit(null); }} /></div></div>}
+      {sg && <div className="sheet" role="dialog" aria-modal="true" aria-label="Suggested output">
+        <div className="sheet-in" style={{ maxWidth: "42rem", display: "grid", gap: ".6rem" }}>
+          <h2 style={{ margin: 0 }}>Suggested output</h2>
+          {sg.busy ? <p role="status" className="muted">Setting your words out properly… (up to 30 seconds)</p> : <>
+            {sg.err && <p className="err" role="alert">{sg.err}</p>}
+            {sg.html && <div style={{ display: "flex", gap: ".4rem" }} role="group" aria-label="What to look at"><button type="button" className={sg.view === "suggested" ? "bt sm" : "bt ghost sm"} aria-pressed={sg.view === "suggested"} onClick={() => setSg({ ...sg, view: "suggested" })} style={{ margin: 0 }}>Suggested</button><button type="button" className={sg.view === "mine" ? "bt sm" : "bt ghost sm"} aria-pressed={sg.view === "mine"} onClick={() => setSg({ ...sg, view: "mine" })} style={{ margin: 0 }}>Mine</button></div>}
+            <div aria-label={sg.view === "suggested" ? "The suggested words" : "My own words"} style={{ maxHeight: "50vh", overflow: "auto", border: "1px solid #d6dfdb", borderRadius: 10, padding: ".6rem", background: "#fff", color: "#14201b" }}>
+              {sg.view === "suggested" && sg.html ? <div dangerouslySetInnerHTML={{ __html: sg.html }} /> : <div style={{ whiteSpace: "pre-wrap" }}>{sg.mine}</div>}</div>
+            {sg.html && sg.pages > 1 && <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>Your {sg.pages} pages will be joined and set out again. Undo brings them back.</p>}
+            <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>{sg.html && <button type="button" className="bt" onClick={() => closeSuggested(true)}>✓ Use the suggested</button>}<button type="button" className={sg.html ? "bt ghost" : "bt"} onClick={() => closeSuggested(false)}>{sg.html ? "No, keep mine" : "Back to my preview"}</button></div>
+          </>}
+        </div></div>}
       {rs && <div className="sheet" role="dialog" aria-modal="true" aria-label="Restructure" onClick={(e) => e.target === e.currentTarget && !rs.busy && setRs(null)}>
         <div className="sheet-in">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h2 style={{ margin: 0 }}>Restructure</h2><button type="button" className="bt ghost sm" disabled={rs.busy} onClick={() => setRs(null)}>Close</button></div>
@@ -792,7 +823,7 @@ body.wfocus .pwrap{margin:0}
             {l.kind !== "logo" && <button type="button" role="menuitem" onClick={act(fitAuto)}>Fit automatically</button>}
             <button type="button" role="menuitem" onClick={act(() => tick(l.id, false))}>Take it off the page</button>
           </div></>; })()}
-      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onRestructure={() => { setPrev(false); setTimeout(openRestructure, 50); }} onArrange={(o) => void arrange(o)} startWithPen={penFirst.current} onPen={(r, pg) => void penDone(r, pg)} onResizeBox={resizeFromPreview} boxes={previewBoxes} onMoveBox={moveFromPreview} nudges={[{ key: "text", label: "Letter text" }, ...(header ? [{ key: "letterhead", label: "Letterhead" }] : [])]} onNudge={nudge} onNudgeReset={nudgeReset} onCopy={copyPage} onClose={() => setPrev(false)} />}
+      {prev && <OutputSheet name={title} items={outItems()} make={makePdf} word={makeWord} defaultMode="swipe" onRestructure={() => { setPrev(false); setTimeout(openRestructure, 50); }} onArrange={(o) => void arrange(o)} startWithPen={penFirst.current} onSuggest={() => void checkSuggested()} onPen={(r, pg) => void penDone(r, pg)} onResizeBox={resizeFromPreview} boxes={previewBoxes} onMoveBox={moveFromPreview} nudges={[{ key: "text", label: "Letter text" }, ...(header ? [{ key: "letterhead", label: "Letterhead" }] : [])]} onNudge={nudge} onNudgeReset={nudgeReset} onCopy={copyPage} onClose={() => setPrev(false)} />}
 
       {who === "ask" && view === "edit" && <div className="sheet" role="dialog" aria-modal="true" aria-label="Who is this for">
         <div className="sheet-in">

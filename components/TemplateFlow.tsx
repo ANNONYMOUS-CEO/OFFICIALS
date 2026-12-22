@@ -28,11 +28,16 @@ export default function TemplateFlow({ tpl, lang, aiFinish, startAt = "how", onL
     }, (why) => { if (!closed) { setTalk(false); if (why) setErr(why); } });
   }
   const [wr, setWr] = useState<null | { text: string; busy: boolean; err: string }>(null); const wStop = useRef<null | Dictation>(null); const [rTalk, setRTalk] = useState(false);
-  function tidy() { const cur = tpl.fields[Math.min(i, n - 1)]; if (!cur || cur.long) return; const c = cleanAnswer(cur.label, valsRef.current[cur.k] || ""); if (c !== (valsRef.current[cur.k] || "")) { valsRef.current = { ...valsRef.current, [cur.k]: c }; setVals(valsRef.current); } }
-  function go(idx: number, withMic = false) {
-    stopTalk(); tidy(); setWr(null); wStop.current?.(); wStop.current = null; if (idx >= n) { if (aiFinish) setStep("done"); else onFinish(valsRef.current, "build"); return; }
+  const [sug, setSug] = useState<null | { k: string; raw: string; value: string; next: number; mic: boolean }>(null); const skipSug = useRef<Record<string, string>>({});
+  /** A short answer that came out as a sentence ("my name is Ada Obi") gets a clean suggestion, which the person accepts or declines. */
+  function suggestion(): string | null { const cur = tpl.fields[Math.min(i, n - 1)]; if (!cur || cur.long) return null; const raw = valsRef.current[cur.k] || ""; const c = cleanAnswer(cur.label, raw); if (!c.trim() || c === raw.trim() || skipSug.current[cur.k] === raw) return null; return c; }
+  function go(idx: number, withMic = false, force = false) {
+    if (!force && idx > i) { const sg = suggestion(); if (sg) { stopTalk(); wStop.current?.(); wStop.current = null; setRTalk(false); const cur = tpl.fields[Math.min(i, n - 1)]; setSug({ k: cur.k, raw: valsRef.current[cur.k] || "", value: sg, next: idx, mic: withMic }); return; } }
+    stopTalk(); setSug(null); setWr(null); wStop.current?.(); wStop.current = null; if (idx >= n) { if (aiFinish) setStep("done"); else onFinish(valsRef.current, "build"); return; }
     setI(Math.max(0, idx)); setStep("ask"); if (withMic) setTimeout(() => startField(idx), 200);
   }
+  function acceptSug() { if (!sug) return; valsRef.current = { ...valsRef.current, [sug.k]: sug.value }; setVals(valsRef.current); const s0 = sug; setSug(null); go(s0.next, s0.mic, true); }
+  function keepMine() { if (!sug) return; skipSug.current[sug.k] = sug.raw; const s0 = sug; setSug(null); go(s0.next, s0.mic, true); }
   const f = tpl.fields[Math.min(i, n - 1)]; const last = i === n - 1;
   function speakRough() {
     if (wStop.current) { wStop.current(); wStop.current = null; setRTalk(false); return; }
@@ -68,11 +73,14 @@ export default function TemplateFlow({ tpl, lang, aiFinish, startAt = "how", onL
             <textarea aria-label="What you want to say" rows={4} value={wr.text} onChange={(e) => setWr({ ...wr, text: e.target.value })} style={{ margin: 0 }} />
             <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>{can && <button type="button" className={rTalk ? "bt" : "bt ghost"} onClick={speakRough}>{rTalk ? "■ Stop speaking" : "🎤 Speak it"}</button>}<button type="button" className="bt" disabled={wr.busy || !wr.text.trim()} onClick={writeIt}>{wr.busy ? "Writing… (up to 30 seconds)" : "Write it for me"}</button><button type="button" className="bt ghost" onClick={() => { wStop.current?.(); wStop.current = null; setWr(null); }}>Cancel</button></div>
             {wr.err && <p className="err" role="alert" style={{ margin: 0 }}>{wr.err}</p>}</div>}
-          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
+          {sug && <div className="card" role="group" aria-label="Suggestion" style={{ padding: ".6rem", display: "grid", gap: ".4rem", borderLeft: "5px solid #0f6b56" }}>
+            <b>Use this?</b><span style={{ fontSize: "1.05rem", overflowWrap: "anywhere" }}>“{sug.value}”</span><span className="muted" style={{ fontSize: ".85rem" }}>You wrote: {sug.raw}</span>
+            <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt" onClick={acceptSug}>✓ Accept</button><button type="button" className="bt ghost" onClick={keepMine}>No, keep mine</button></div></div>}
+          {!sug && <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
             {can && !wr && <button type="button" className={talk ? "bt" : "bt ghost"} onClick={() => (talk ? stopTalk() : startField(i))}>{talk ? "■ Stop speaking" : "🎤 Speak this part"}</button>}
             {i > 0 && <button type="button" className="bt ghost" onClick={() => go(i - 1)}>← Back</button>}
             <button type="button" className="bt" onClick={() => go(i + 1)}>{last ? (aiFinish ? "Next →" : "Finish and preview") : "Next →"}</button>
-          </div>
+          </div>}
           {can && <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>Tip: when you finish a part, say &ldquo;next section&rdquo; and it moves on and keeps listening. Leave a part empty to fill it in later.</p>}
           {talk && <p className="muted" role="status" style={{ margin: 0 }}>Listening…</p>}{err && <p className="err" role="alert">{err}</p>}
         </div>}

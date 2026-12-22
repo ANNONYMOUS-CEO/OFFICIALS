@@ -7,6 +7,7 @@ import { download } from "../lib/scan";
 import { removePaper } from "../lib/layers";
 import { signatureFromPhoto } from "../lib/signature";
 import { readKeepers } from "../lib/keepers";
+import { cleanAnswer } from "../lib/answers";
 import { parseItems, type DKind, type DField, type Vals } from "../lib/studiokinds";
 import { COLOR_SCHEMES, type ColorScheme } from "./design-studio/colorSchemes";
 
@@ -50,7 +51,11 @@ export default function DesignWizard({ kind, onClose }: { kind: DKind; onClose: 
   const f: DField = fields[Math.min(i, n - 1)]; const set = (k: string, v: string) => setVals((x) => ({ ...x, [k]: v }));
   const stopTalk = () => { dict.current?.(); dict.current = null; setTalk(false); };
   function speak() { if (dict.current) { stopTalk(); return; } const base = vals[f.k] ? vals[f.k].replace(/\s*$/, " ") : ""; setTalk(true); dict.current = startDictation("en-NG", (t) => set(f.k, base + t), (why) => { setTalk(false); dict.current = null; if (why) setErr(why); }); }
-  function go(idx: number) { stopTalk(); setErr(""); if (idx >= n) { const ok = fields[i].type === "items" ? true : true; void ok; finish(); return; } setI(Math.max(0, idx)); }
+  const [sug, setSug] = useState<null | { k: string; raw: string; value: string; next: number }>(null); const skipSug = useRef<Record<string, string>>({});
+  function go(idx: number, force = false) {
+    const cur = fields[Math.min(i, fields.length - 1)];
+    if (!force && idx > i && cur && cur.type === "text") { const raw = vals[cur.k] || ""; const c = cleanAnswer(cur.label, raw); if (c.trim() && c !== raw.trim() && skipSug.current[cur.k] !== raw) { stopTalk(); setSug({ k: cur.k, raw, value: c, next: idx }); return; } }
+    setSug(null); stopTalk(); setErr(""); if (idx >= n) { const ok = fields[i].type === "items" ? true : true; void ok; finish(); return; } setI(Math.max(0, idx)); }
   function finish() { set("items", JSON.stringify(items.filter((r) => r.description || r.unitPrice).map((r) => ({ description: r.description, qty: Number(r.qty) || 1, unitPrice: Number(String(r.unitPrice).replace(/[^0-9.]/g, "")) || 0 })))); setStep("result"); }
   async function attach(file: File | undefined, key: string) { if (!file) return; try { set(key, await fileUrl(file)); if (key === "companyLogo") setLogoPick("other"); } catch (e) { setErr((e as Error).message); } }
   const logoChoice = (pick: "saved" | "other" | "none") => { setLogoPick(pick); if (pick === "saved") set("companyLogo", mine.logo || ""); if (pick === "none") set("companyLogo", ""); };
@@ -121,11 +126,13 @@ export default function DesignWizard({ kind, onClose }: { kind: DKind; onClose: 
                 {items.length > 1 && <button type="button" className="bt ghost sm" aria-label={`Remove item ${j + 1}`} onClick={() => setItems((a) => a.filter((_, k) => k !== j))}>✕</button>}</div></div>)}
             <button type="button" className="bt ghost" onClick={() => setItems((a) => [...a, { description: "", qty: "1", unitPrice: "" }])}>＋ Add another item</button></div>}
           {err && <p className="err" role="alert">{err}</p>}
-          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
+          {sug && <div className="card" role="group" aria-label="Suggestion" style={{ padding: ".6rem", display: "grid", gap: ".4rem", borderLeft: "5px solid #0f6b56" }}><b>Use this?</b><span style={{ fontSize: "1.05rem", overflowWrap: "anywhere" }}>“{sug.value}”</span><span className="muted" style={{ fontSize: ".85rem" }}>You wrote: {sug.raw}</span>
+            <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt" onClick={() => { const s0 = sug; setVals((v) => ({ ...v, [s0.k]: s0.value })); setSug(null); go(s0.next, true); }}>✓ Accept</button><button type="button" className="bt ghost" onClick={() => { const s0 = sug; skipSug.current[s0.k] = s0.raw; setSug(null); go(s0.next, true); }}>No, keep mine</button></div></div>}
+          {!sug && <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
             {i > 0 && <button type="button" className="bt ghost" onClick={() => go(i - 1)}>← Back</button>}
             {f.optional && <button type="button" className="bt ghost" onClick={() => go(i + 1)}>Skip</button>}
             <button type="button" className="bt" disabled={needs} onClick={() => go(i + 1)}>{isLast ? "Show my design" : "Next →"}</button>
-          </div>
+          </div>}
         </div>}
 
         {step === "result" && <div style={{ display: "grid", gap: ".6rem", marginTop: ".6rem" }}>

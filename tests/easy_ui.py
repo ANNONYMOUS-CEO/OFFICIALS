@@ -25,13 +25,18 @@ with sync_playwright() as p:
     ans=["I live at number 90 Wuse Zone 2 Abuja","the Managing Director","Yesterday Limited, 15 Apapa road Lagos","Request for leave"]
     for a in ans:
         dlg.locator("textarea").first.fill(a); dlg.get_by_role("button",name="Next →").click()
+        if dlg.get_by_role("group",name="Suggestion").count():
+            ck("suggestion asks 'Use this?' (no AI wording)", dlg.get_by_text("Use this?").count()==1 and "AI" not in dlg.get_by_role("group",name="Suggestion").inner_text())
+            dlg.get_by_role("button",name="✓ Accept").click()
     ck("body question offers Write this for me", dlg.get_by_role("button",name="✨ Write this for me").count()==1)
     dlg.get_by_role("button",name="✨ Write this for me").click(); dlg.get_by_label("What you want to say").fill("i want leave 8 to 20 october sister wedding")
     dlg.get_by_role("button",name="Write it for me").click(); pg.wait_for_timeout(600)
     ck("helper wrote the part into the box", "sister's wedding" in dlg.get_by_label("What do you want to say?").input_value())
     dlg.get_by_role("button",name="Next →").click()
     dlg.locator("textarea").first.fill("my name is mohammed mustafa"); 
-    dlg.get_by_role("button",name=re.compile("Finish and preview|Next →")).click(); pg.wait_for_timeout(1500)
+    dlg.get_by_role("button",name=re.compile("Finish and preview|Next →")).click(); pg.wait_for_timeout(300)
+    ck("name suggestion shown", "Mohammed Mustafa" in dlg.get_by_role("group",name="Suggestion").inner_text())
+    dlg.get_by_role("button",name="✓ Accept").click(); pg.wait_for_timeout(1500)
     if dlg.count() and dlg.get_by_text("That is everything").count(): dlg.get_by_text("Put them in as I wrote them").click(); pg.wait_for_timeout(1500)
     pv=pg.get_by_role("dialog",name="Preview"); pv.wait_for(timeout=20000)
     ck("preview opens by itself after the questions", pv.count()==1)
