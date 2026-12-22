@@ -1,4 +1,5 @@
 "use client";
+import { LANGS, canDictate, startDictation } from "../lib/dictate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { api } from "../lib/api";
@@ -24,6 +25,7 @@ export default function Editor({ space, initial, brand, defaults, stamp, signatu
   const quiet = useRef(false);
   const zoom = useRef(1);
   const [name, setName] = useState(initial.name);
+  const [lang, setLang] = useState("en-NG"); const [talk, setTalk] = useState(false); const [talkMsg, setTalkMsg] = useState(""); const stopTalk = useRef<null | (() => void)>(null); const canTalk = canDictate();
   const [size, setSize] = useState<SizeKey>(initial.size);
   const [dim, setDim] = useState({ w: initial.w, h: initial.h });
   const [pages, setPages] = useState<string[]>(initial.pages);
@@ -149,6 +151,14 @@ export default function Editor({ space, initial, brand, defaults, stamp, signatu
   const c = () => cv.current;
   const act = {
     text: () => { const m = fab.current!; const o = new m.Textbox("Type here", { left: 40, top: 40, width: Math.min(300, dim.w - 80), fontSize: 20, fill: "#1b2b26", fontFamily: ff() }); c().add(o); c().setActiveObject(o); },
+    speak: () => {
+      if (stopTalk.current) { stopTalk.current(); stopTalk.current = null; return; }
+      const m = fab.current!; let o: any = c().getActiveObject(); const reuse = o && (o.type === "textbox" || o.type === "Textbox");
+      const before = reuse ? (o.text as string) : ""; if (!reuse) { o = new m.Textbox("", { left: 40, top: 40, width: Math.min(dim.w - 80, 520), fontSize: 18, fill: "#1b2b26", fontFamily: ff() }); c().add(o); c().setActiveObject(o); }
+      setTalk(true); setTalkMsg("Listening… speak, then tap Stop. Say full stop, comma or new line for marks.");
+      stopTalk.current = startDictation(lang, (t) => { o.set("text", before ? before + (before.endsWith("\n") ? "" : " ") + t : t); o.set("tpl", undefined); c().requestRenderAll(); tick((n) => n + 1); },
+        (why) => { setTalk(false); stopTalk.current = null; setTalkMsg(why || ""); record(); });
+    },
     rect: () => { const m = fab.current!; const o = new m.Rect({ left: 50, top: 50, width: 160, height: 100, fill: brand.primary }); c().add(o); c().setActiveObject(o); },
     circle: () => { const m = fab.current!; const o = new m.Circle({ left: 50, top: 50, radius: 60, fill: brand.secondary }); c().add(o); c().setActiveObject(o); },
     line: () => { const m = fab.current!; const o = new m.Rect({ left: 40, top: 80, width: Math.min(300, dim.w - 80), height: 2, fill: "#1b2b26" }); c().add(o); c().setActiveObject(o); },
@@ -221,7 +231,7 @@ export default function Editor({ space, initial, brand, defaults, stamp, signatu
       {msg && <p className="badge" role="status" style={{ marginTop: ".5rem" }}>{msg}</p>}
       {err && <p className="err" role="alert">{err}</p>}
       <div role="toolbar" aria-label="Add and arrange" style={{ display: "flex", gap: ".4rem", overflowX: "auto", padding: ".6rem 0" }}>
-        <Tool label="Text" icon="pen" onClick={act.text} /><Tool label="Box" onClick={act.rect} /><Tool label="Circle" onClick={act.circle} /><Tool label="Line" onClick={act.line} />
+        <Tool label="Text" icon="pen" onClick={act.text} />{canTalk && <Tool label={talk ? "■ Stop" : "🎤 Speak"} onClick={act.speak} />}<Tool label="Box" onClick={act.rect} /><Tool label="Circle" onClick={act.circle} /><Tool label="Line" onClick={act.line} />
         <label className="bt ghost sm" style={{ margin: 0, cursor: "pointer" }}><Icon name="camera" className="" />Picture<input type="file" accept="image/*" hidden onChange={(e) => { upload(e.target.files?.[0], "image"); e.target.value = ""; }} /></label>
         <Tool label="QR" icon="qr" onClick={act.qr} />
         <Tool label="Logo" onClick={() => useAsset(brand.logo, "logo", 120)} /><Tool label="Stamp" onClick={() => useAsset(stamp, "stamp")} /><Tool label="Signature" onClick={() => useAsset(signature, "signature", 140)} />
@@ -236,6 +246,9 @@ export default function Editor({ space, initial, brand, defaults, stamp, signatu
       <div role="tablist" style={{ display: "flex", gap: ".4rem", margin: ".6rem 0" }}>
         {(["design", "pages", "fields", "templates"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "bt sm" : "bt ghost sm"} style={{ margin: 0 }} onClick={() => setTab(t)}>{{ design: "Edit", pages: "Pages", fields: "Fields", templates: "Templates" }[t]}</button>)}
       </div>
+
+      {canTalk && (talk || talkMsg) && <p role="status" className="muted" style={{ margin: ".3rem 0" }}>{talkMsg} {!talk && null}</p>}
+      {canTalk && <label style={{ margin: ".2rem 0", fontSize: ".85rem" }}>Voice language<select value={lang} onChange={(e) => setLang(e.target.value)} disabled={talk}>{LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
 
       {tab === "design" && (
         <div className="card" role="tabpanel">
