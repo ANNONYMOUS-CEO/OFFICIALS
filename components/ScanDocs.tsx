@@ -10,15 +10,16 @@ import { keep, allKinds, KEEP_NAME } from "../lib/keepers";
 import { readText } from "../lib/ocr";
 import { useBackLayer } from "../lib/backlayer";
 import CameraSheet from "./CameraSheet";
+import VoiceBar from "./VoiceBar";
 import { OUT_LANGS, getOutLang, setOutLang } from "../lib/outlang";
-import { blocksDocx, blocksHtml, blocksText, tablesXlsx, transcribePage, type Read } from "../lib/transcribe";
+import { blocksDocx, blocksHtml, blocksText, tablesXlsx, transcribePage, editPages, type Read } from "../lib/transcribe";
 
-type Pg = { id: string; raw: HTMLCanvasElement; rot: number; trim: Trim; quad: Quad | null; filter: Filter; bright: number; canvas: HTMLCanvasElement; thumb: string };
+type Pg = { id: string; raw: HTMLCanvasElement; rot: number; trim: Trim; quad: Quad | null; filter: Filter; bright: number; init: { rot: number; trim: Trim; quad: Quad | null; filter: Filter; bright: number }; canvas: HTMLCanvasElement; thumb: string };
 type Doc = { id: string; name: string; pages: Pg[] };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const SIZES = [{ v: 0, l: "Best quality" }, { v: 2, l: "Under 2 MB" }, { v: 1, l: "Under 1 MB" }, { v: 0.5, l: "Under 500 KB" }];
 const render = (raw: HTMLCanvasElement, rot: number, f: Filter, tr: Trim, br: number, q: Quad | null = null) => { const r = rotate(raw, rot); const c = brighten(applyFilter(q && !isFullQuad(q) ? warpQuad(r, q) : crop(r, tr), f), br); return { canvas: c, thumb: toJpeg(c, 220, 0.6) }; };
-const mk = (raw: HTMLCanvasElement, filter: Filter, trim: Trim): Pg => ({ id: uid(), raw, rot: 0, trim, quad: null, filter, bright: 0, ...render(raw, 0, filter, trim, 0) });
+const mk = (raw: HTMLCanvasElement, filter: Filter, trim: Trim): Pg => ({ id: uid(), raw, rot: 0, trim, quad: null, filter, bright: 0, init: { rot: 0, trim, quad: null, filter, bright: 0 }, ...render(raw, 0, filter, trim, 0) });
 const CSS = `.sc-lay{display:grid;gap:.6rem;grid-template-columns:minmax(0,1fr)}
 .sc-strip{display:flex;gap:.45rem;overflow-x:auto;padding:.2rem;-webkit-overflow-scrolling:touch}
 .sc-th{flex:0 0 auto;width:64px;border:2px solid #cfd9d5;border-radius:6px;padding:0;background:#fff;position:relative;cursor:pointer}
@@ -44,7 +45,9 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
   const [mine, setMine] = useState(false); const [mineKind, setMineKind] = useState("signature"); const [mineOut, setMineOut] = useState<string>("");
   const [ocr, setOcr] = useState<{ text: string; conf: number } | null>(null); const [ocrBusy, setOcrBusy] = useState("");
   const [many, setMany] = useState(true); const [cam, setCam] = useState(false);
-  const [lang, setLang] = useState("Same as I speak"); const [reading, setReading] = useState(""); const [done, setDone] = useState<{ title: string; blocks: Read["blocks"]; how: string } | null>(null);
+  const [lang, setLang] = useState("Same as I speak"); const [reading, setReading] = useState(""); const [done, setDone] = useState<{ title: string; pages: Read["blocks"][]; how: string; sig: string } | null>(null);
+  const [ask, setAsk] = useState(""); const [asking, setAsking] = useState(false); const prevDone = useRef<Read["blocks"][][]>([]);
+  const sigOf = () => pages.map((p) => p.id + ":" + p.thumb.length).join("|") + "@" + lang;
   useEffect(() => { setLang(getOutLang() === "English" ? "Same as I speak" : getOutLang()); }, []);
   const cache = useRef(new WeakMap<HTMLCanvasElement, Record<string, Read>>());
   const fileRef = useRef<HTMLInputElement>(null); const camRef = useRef<HTMLInputElement>(null); const imgBox = useRef<HTMLDivElement>(null); const dragPg = useRef<string | null>(null);
@@ -60,10 +63,20 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
   }, [docs, cur, draft]);
   async function resume() {
     if (!draft) return; setBusy("Bringing your pages back…");
-    try { const out: Doc[] = []; for (const d of draft.docs) { const ps: Pg[] = []; for (const p of d.pages) { const raw = await loadScaled(await (await fetch(p.raw)).blob(), 2000); ps.push({ id: p.id, raw, rot: p.rot, trim: p.trim, quad: p.quad, filter: p.filter as Filter, bright: p.bright, ...render(raw, p.rot, p.filter as Filter, p.trim, p.bright, p.quad) }); } out.push({ id: d.id, name: d.name, pages: ps }); }
+    try { const out: Doc[] = []; for (const d of draft.docs) { const ps: Pg[] = []; for (const p of d.pages) { const raw = await loadScaled(await (await fetch(p.raw)).blob(), 2000); ps.push({ id: p.id, raw, rot: p.rot, trim: p.trim, quad: p.quad, filter: p.filter as Filter, bright: p.bright, init: { rot: 0, trim: NO_TRIM, quad: null, filter: "original", bright: 0 }, ...render(raw, p.rot, p.filter as Filter, p.trim, p.bright, p.quad) }); } out.push({ id: d.id, name: d.name, pages: ps }); }
       if (out.length) { setDocs(out); setCur(Math.min(draft.cur, out.length - 1)); } setDraft(null); } catch { setErr("I could not bring the pages back."); setDraft(null); } finally { setBusy(""); }
   }
   const setDoc = (f: (d: Doc) => Doc) => setDocs((l) => l.map((d, i) => (i === Math.min(cur, l.length - 1) ? f(d) : d)));
+  // ---- undo and redo for everything done to the pages ----
+  type Snap = { docs: Doc[]; cur: number; pgId: string | null };
+  const now = useRef<Snap>({ docs, cur, pgId }); now.current = { docs, cur, pgId };
+  const past = useRef<Snap[]>([]); const future = useRef<Snap[]>([]); const [, tick] = useState(0);
+  const push = () => { past.current.push(now.current); if (past.current.length > 30) past.current.shift(); future.current = []; tick((n) => n + 1); };
+  const restore = (x: Snap) => { setDocs(x.docs); setCur(x.cur); setPgId(x.pgId); setCropOn(false); tick((n) => n + 1); };
+  const undo = () => { const x = past.current.pop(); if (!x) return; future.current.push(now.current); restore(x); setNote("Undone."); };
+  const undoAll = () => { const first = past.current[0]; if (!first) return; future.current = [now.current, ...past.current.slice(1).reverse(), ...future.current]; past.current = []; restore(first); setNote("Everything is back to how it was when you started."); };
+  const redo = () => { const x = future.current.pop(); if (!x) return; past.current.push(now.current); restore(x); setNote("Done again."); };
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (!(e.ctrlKey || e.metaKey) || (e.target as HTMLElement)?.closest?.("input,textarea,select")) return; if (e.key === "z" && !e.shiftKey) { e.preventDefault(); undo(); } else if (e.key === "y" || (e.key === "z" && e.shiftKey)) { e.preventDefault(); redo(); } }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }); // eslint-disable-line react-hooks/exhaustive-deps
   const base = (doc.name.trim() || "scan").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "scan";
 
   async function add(files: FileList | null) {
@@ -76,49 +89,56 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
         const raw = await loadScaled(f); made.push(mk(raw, defFilter, auto ? autoTrim(raw) : NO_TRIM));
       } catch { setErr(`"${f.name}" is not a picture or a PDF. Use a photo, a JPG/PNG file or a PDF.`); }
     }
-    if (made.length) { setDoc((d) => ({ ...d, pages: [...d.pages, ...made] })); setPgId(made[0].id); }
+    if (made.length) { push(); setDoc((d) => ({ ...d, pages: [...d.pages, ...made] })); setPgId(made[0].id); }
     setBusy(""); if (fileRef.current) fileRef.current.value = ""; if (camRef.current) camRef.current.value = "";
   }
   type Up = { rot?: number; filter?: Filter; trim?: Trim; bright?: number; quad?: Quad | null };
   const apply = (x: Pg, up: Up): Pg => { const rot = up.rot ?? x.rot; const filter = up.filter ?? x.filter; const bright = up.bright ?? x.bright; const reset = up.rot !== undefined; const trim = up.trim ?? (reset ? NO_TRIM : x.trim); const quad = up.quad !== undefined ? up.quad : up.trim ? null : reset ? null : x.quad; return { ...x, rot, filter, trim, bright, quad, ...render(x.raw, rot, filter, trim, bright, quad) }; };
-  function change(id: string, up: Up) { setBusy("Updating…"); setTimeout(() => { setDoc((d) => ({ ...d, pages: d.pages.map((x) => (x.id === id ? apply(x, up) : x)) })); setBusy(""); }, 20); }
-  const allPages = (fn: (p: Pg) => Up) => { setBusy("Updating all pages…"); setTimeout(() => { setDoc((d) => ({ ...d, pages: d.pages.map((x) => apply(x, fn(x))) })); setBusy(""); }, 20); };
-  const move = (id: string, d: number) => setDoc((x) => { const i = x.pages.findIndex((p) => p.id === id), j = i + d; if (i < 0 || j < 0 || j >= x.pages.length) return x; const c = [...x.pages]; [c[i], c[j]] = [c[j], c[i]]; return { ...x, pages: c }; });
-  const dropOn = (target: string) => { const from = dragPg.current; dragPg.current = null; if (!from || from === target) return; setDoc((x) => { const c = [...x.pages]; const a = c.findIndex((p) => p.id === from), b = c.findIndex((p) => p.id === target); if (a < 0 || b < 0) return x; const [m] = c.splice(a, 1); c.splice(b, 0, m); return { ...x, pages: c }; }); };
+  function change(id: string, up: Up) { push(); setBusy("Updating…"); setTimeout(() => { setDoc((d) => ({ ...d, pages: d.pages.map((x) => (x.id === id ? apply(x, up) : x)) })); setBusy(""); }, 20); }
+  const allPages = (fn: (p: Pg) => Up) => { push(); setBusy("Updating all pages…"); setTimeout(() => { setDoc((d) => ({ ...d, pages: d.pages.map((x) => apply(x, fn(x))) })); setBusy(""); }, 20); };
+  const move = (id: string, d: number) => { push(); setDoc((x) => { const i = x.pages.findIndex((p) => p.id === id), j = i + d; if (i < 0 || j < 0 || j >= x.pages.length) return x; const c = [...x.pages]; [c[i], c[j]] = [c[j], c[i]]; return { ...x, pages: c }; }); };
+  const dropOn = (target: string) => { const from = dragPg.current; dragPg.current = null; if (!from || from === target) return; push(); setDoc((x) => { const c = [...x.pages]; const a = c.findIndex((p) => p.id === from), b = c.findIndex((p) => p.id === target); if (a < 0 || b < 0) return x; const [m] = c.splice(a, 1); c.splice(b, 0, m); return { ...x, pages: c }; }); };
   /** An ID or card has two sides: this page and the next one go on one sheet, one above the other. */
-  function sheet2() { if (!page || pi >= pages.length - 1) return; const nx = pages[pi + 1]; const raw = twoSides(page.canvas, nx.canvas); const n = mk(raw, "original", NO_TRIM); setDoc((d) => ({ ...d, pages: d.pages.flatMap((x) => (x.id === page.id ? [n] : x.id === nx.id ? [] : [x])) })); setPgId(n.id); setNote("Both sides are now on one page."); }
-  const remove = (id: string) => { setDoc((x) => ({ ...x, pages: x.pages.filter((p) => p.id !== id) })); setPgId(null); setCropOn(false); };
+  function sheet2() { if (!page || pi >= pages.length - 1) return; push(); const nx = pages[pi + 1]; const raw = twoSides(page.canvas, nx.canvas); const n = mk(raw, "original", NO_TRIM); setDoc((d) => ({ ...d, pages: d.pages.flatMap((x) => (x.id === page.id ? [n] : x.id === nx.id ? [] : [x])) })); setPgId(n.id); setNote("Both sides are now on one page."); }
+  const remove = (id: string) => { push(); setDoc((x) => ({ ...x, pages: x.pages.filter((p) => p.id !== id) })); setPgId(null); setCropOn(false); };
 
   // ---- PDFs on the shelf: new, open from My files, join ----
-  const newDoc = () => { setDocs((l) => [...l, { id: uid(), name: `Scan ${l.length + 1}`, pages: [] }]); setCur(docs.length); setPgId(null); setTicked({}); };
-  const removeDoc = (id: string) => { if (!confirm("Take this PDF away from the shelf? It is not saved anywhere unless you saved it in My files.")) return; setDocs((l) => (l.length > 1 ? l.filter((d) => d.id !== id) : [{ id: uid(), name: "My scan", pages: [] }])); setCur(0); setPgId(null); setTicked({}); };
+  const newDoc = () => { push(); setDocs((l) => [...l, { id: uid(), name: `Scan ${l.length + 1}`, pages: [] }]); setCur(docs.length); setPgId(null); setTicked({}); };
+  const removeDoc = (id: string) => { if (!confirm("Take this PDF away from the shelf? You can bring it back with Undo.")) return; push(); setDocs((l) => (l.length > 1 ? l.filter((d) => d.id !== id) : [{ id: uid(), name: "My scan", pages: [] }])); setCur(0); setPgId(null); setTicked({}); };
   function join(ids: string[], into?: string) {
     const list = docs.filter((d) => ids.includes(d.id)); if (list.length < 2) { setErr("Tick two or more PDFs on the shelf, then join them."); return; }
-    const first = into ? list.find((d) => d.id === into) || list[0] : list[0]; const ordered = [first, ...list.filter((d) => d !== first)];
+    push(); const first = into ? list.find((d) => d.id === into) || list[0] : list[0]; const ordered = [first, ...list.filter((d) => d !== first)];
     const merged: Doc = { id: first.id, name: first.name, pages: ordered.flatMap((d) => d.pages) };
     setDocs((l) => l.filter((d) => !ids.includes(d.id) || d.id === first.id).map((d) => (d.id === first.id ? merged : d)));
     setCur(Math.max(0, docs.filter((d) => !ids.includes(d.id) || d.id === first.id).findIndex((d) => d.id === first.id))); setTicked({}); setNote(`Joined ${list.length} PDFs into “${merged.name}”: ${merged.pages.length} pages.`); setErr(""); setPgId(null);
   }
 
   // ---- convert: read every page with the helper, then make Word, Excel, text, or open it in the typing page ----
-  async function readAll(): Promise<{ title: string; blocks: Read["blocks"]; how: string } | null> {
-    if (!pages.length) { setErr("Add at least one page first."); return null; } setErr(""); setOutLang(lang === "Same as I speak" ? "English" : lang);
-    const blocks: Read["blocks"] = []; let title = ""; let how = "helper";
+  async function readAll(): Promise<{ title: string; pages: Read["blocks"][]; blocks: Read["blocks"]; how: string } | null> {
+    if (!pages.length) { setErr("Add at least one page first."); return null; } setErr("");
+    if (done && done.sig === sigOf() && done.pages.some((p) => p.length)) return { title: done.title, pages: done.pages, blocks: done.pages.flat(), how: done.how };
+    setOutLang(lang === "Same as I speak" ? "English" : lang);
+    const pgs: Read["blocks"][] = []; let title = ""; let how = "helper";
     try {
       for (let i = 0; i < pages.length; i++) {
         setReading(`Reading page ${i + 1} of ${pages.length}…`); const m = cache.current.get(pages[i].canvas) || {}; let r = m[lang];
         if (!r) { r = await transcribePage(pages[i].canvas, lang); m[lang] = r; cache.current.set(pages[i].canvas, m); }
-        if (r.how === "offline") how = "offline"; if (!title && r.title) title = r.title; blocks.push(...r.blocks);
+        if (r.how === "offline") how = "offline"; if (!title && r.title) title = r.title; pgs.push(r.blocks);
       }
     } catch (e) { setErr((e as Error).message || "Could not read the pages"); setReading(""); return null; }
-    setReading(""); const out = { title: title || doc.name, blocks, how }; setDone(out);
+    setReading(""); const blocks = pgs.flat(); const out = { title: title || doc.name, pages: pgs, blocks, how }; setDone({ title: out.title, pages: pgs, how, sig: sigOf() }); prevDone.current = [];
     if (!blocks.length) setNote("I could not find any writing on these pages."); else if (how === "offline") setNote("The page reader is busy, so I used the offline reader. Typed pages come out well; handwriting may need checking."); else setNote(`Read ${pages.length} page${pages.length === 1 ? "" : "s"}. Check the words before you use them.`);
     return out;
   }
-  async function toWord() { const r = await readAll(); if (r?.blocks.length) { download(await blocksDocx(r.blocks, r.title), `${base}.docx`); } }
+  async function askChange() {
+    if (!done || !ask.trim()) { setErr("Say or type what you want changed first."); return; } setErr(""); setAsking(true);
+    try { const np = await editPages(done.pages, ask.trim()); prevDone.current.push(done.pages); setDone({ ...done, pages: np }); setNote("Changed. Check it below, then make your Word file, PDF or open it in the typing page."); setAsk(""); }
+    catch (e) { setErr((e as Error).message || "Could not change it"); } finally { setAsking(false); }
+  }
+  async function toWord() { const r = await readAll(); if (r?.blocks.length) { download(await blocksDocx(r.pages, r.title), `${base}.docx`); } }
   async function toExcel() { const r = await readAll(); if (!r?.blocks.length) return; const f = tablesXlsx(r.blocks, r.title); if (!f.length) { setErr("I found no table or list to put in Excel on these pages."); return; } if (f.length === 1) download(f[0].blob, f[0].name); else { download(makeZip(await Promise.all(f.map(async (x) => ({ name: x.name, data: new Uint8Array(await x.blob.arrayBuffer()) })))), `${base}-excel.zip`); } }
   async function toText() { await readAll(); }
-  async function toTyping() { const r = await readAll(); if (!r?.blocks.length) return; try { sessionStorage.setItem("officials_import_html", blocksHtml(r.blocks)); } catch { setErr("This is too long to carry across. Download it as Word instead."); return; } location.href = "/docs/write?from=scan"; }
+  async function toTyping() { const r = await readAll(); if (!r?.blocks.length) return; try { sessionStorage.setItem("officials_import_pages", JSON.stringify(r.pages.filter((p) => p.length).map((p) => blocksHtml(p)))); } catch { setErr("This is too long to carry across. Download it as Word instead."); return; } location.href = "/docs/write?from=scan"; }
   async function toStudio() { const r = await readAll(); if (!r?.blocks.length) return; try { sessionStorage.setItem("officials_import_text", blocksText(r.blocks)); } catch { /* fine */ } location.href = "/studio/editor?space=personal&tpl=letterhead"; }
   const items = (): PackItem[] => pages.map((p) => ({ kind: "page" as const, id: p.id, canvas: p.canvas }));
   const opts = (): PackOpts => ({ title: doc.name || "Scan", subtitle: "", cover: "none", numbers: false, contents: false, paper: "white", accent: "#0f6b56", maxMB: limit });
@@ -139,7 +159,7 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
   }
   async function doSave() { if (!need()) return; setBusy("Saving in My files…"); try { const b = await pdfBlob(); await addScanFile(doc.name.trim() || "Scanned document", b.pages, b.blob); setNote(`Saved in My files: ${b.pages} pages, ${(b.blob.size / 1e6).toFixed(2)} MB. You can find it again on the Files page.`); } catch (e) { setErr((e as Error).message || "Could not save"); } finally { setBusy(""); } }
   async function openSaved() { setSaved(await listScanFiles()); }
-  async function takeSaved(s: ScanFile) { setBusy(`Opening ${s.name}…`); setSaved(null); try { const cs = await renderPdf(s.pdf, 1500); const d: Doc = { id: uid(), name: s.name, pages: cs.map((raw) => mk(raw, "original", NO_TRIM)) }; setDocs((l) => [...l, d]); setCur(docs.length); setPgId(null); } catch (e) { setErr((e as Error).message || "Could not open that PDF"); } finally { setBusy(""); } }
+  async function takeSaved(s: ScanFile) { setBusy(`Opening ${s.name}…`); setSaved(null); try { const cs = await renderPdf(s.pdf, 1500); push(); const d: Doc = { id: uid(), name: s.name, pages: cs.map((raw) => mk(raw, "original", NO_TRIM)) }; setDocs((l) => [...l, d]); setCur(docs.length); setPgId(null); } catch (e) { setErr((e as Error).message || "Could not open that PDF"); } finally { setBusy(""); } }
 
   // ---- crop by hand: four corners that you can put anywhere, so a page photographed at an angle comes out straight ----
   function startCrop() { if (!page) return; setBox(page.quad ? page.quad.map((c) => [...c] as [number, number]) : quadOfTrim(page.trim.l || page.trim.t || page.trim.r || page.trim.b ? page.trim : { l: 4, t: 4, r: 4, b: 4 })); setCropOn(true); }
@@ -148,6 +168,7 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
     const mv = (m: PointerEvent) => { const x = Math.max(0, Math.min(100, start[i][0] + ((m.clientX - e.clientX) / r.width) * 100)), y = Math.max(0, Math.min(100, start[i][1] + ((m.clientY - e.clientY) / r.height) * 100)); setBox(start.map((c, k) => (k === i ? [x, y] : c)) as Quad); };
     const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); }; window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
   }
+  const edited = !!page && (page.rot !== page.init.rot || page.filter !== page.init.filter || page.bright !== page.init.bright || JSON.stringify(page.trim) !== JSON.stringify(page.init.trim) || JSON.stringify(page.quad) !== JSON.stringify(page.init.quad));
   const rotated = page ? toJpeg(rotate(page.raw, page.rot), 1100, 0.8) : "";
 
   // ---- paper off a stamp, signature or logo ----
@@ -221,6 +242,12 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
                 </div>}
             </div>
             <p className="muted" style={{ margin: 0, textAlign: "center" }}>Page {pi + 1} of {pages.length}</p>
+            <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }} role="group" aria-label="Undo">
+              <button type="button" className="bt ghost sm" disabled={!past.current.length} onClick={undo} style={{ margin: 0 }}>↶ Undo</button>
+              <button type="button" className="bt ghost sm" disabled={!future.current.length} onClick={redo} style={{ margin: 0 }}>↷ Redo</button>
+              <button type="button" className="bt ghost sm" disabled={!edited} onClick={() => { if (confirm("Undo every change on this page and go back to how it was when you added it?")) change(page.id, { ...page.init }); }} style={{ margin: 0 }}>⟲ Undo all edits on this page</button>
+              <button type="button" className="bt ghost sm" disabled={!past.current.length} onClick={() => { if (confirm("Undo everything you did in this scan, all pages and all PDFs, and go back to the start?")) undoAll(); }} style={{ margin: 0 }}>⟲ Undo everything</button>
+            </div>
             {cropOn ? <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
               <p className="muted" style={{ margin: 0, flex: "1 1 100%" }}>Drag each round corner onto a corner of the paper. If the photo was taken at an angle, the page is straightened for you. Then tap Apply.</p>
               <button type="button" className="bt" onClick={() => { change(page.id, { quad: box, trim: NO_TRIM }); setCropOn(false); }}>✓ Apply the crop</button>
@@ -243,7 +270,7 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
               <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
                 <button type="button" className="bt ghost sm" onClick={() => allPages((p) => ({ filter: page.filter, bright: page.bright }))} style={{ margin: 0 }}>Same look on every page</button>
                 <button type="button" className="bt ghost sm" onClick={() => allPages((p) => ({ trim: autoTrim(rotate(p.raw, p.rot)) }))} style={{ margin: 0 }}>Auto-crop every page</button>
-                <button type="button" className="bt ghost sm" onClick={() => change(page.id, { rot: 0, filter: "original", trim: NO_TRIM, bright: 0, quad: null })} style={{ margin: 0 }}>↺ Back to how I snapped it</button>
+                <button type="button" className="bt ghost sm" onClick={() => change(page.id, { rot: 0, filter: "original", trim: NO_TRIM, bright: 0, quad: null })} style={{ margin: 0 }}>🖼 Plain photo (no crop, no look)</button>
               </div>
               <details><summary style={{ cursor: "pointer", minHeight: 36, display: "flex", alignItems: "center", fontWeight: 600 }}>More: take the paper off a stamp, signature or logo · read the text</summary>
                 <div style={{ display: "grid", gap: ".4rem", padding: ".4rem 0" }}>
@@ -278,10 +305,18 @@ export default function ScanDocs({ embedded = false, convert = false }: { embedd
           <button type="button" className="bt ghost" disabled={!!reading} onClick={() => void toStudio()} style={{ margin: 0 }}>🎨 Open in Studio</button>
         </div>
         {reading && <p role="status" className="muted" style={{ margin: 0 }}>{reading}</p>}
-        {done && done.blocks.length > 0 && <div style={{ display: "grid", gap: ".4rem" }}>
+        {done && done.pages.some((p) => p.length) && <div style={{ display: "grid", gap: ".4rem" }}>
           <b>What I read</b>
-          <textarea aria-label="The text I read" rows={8} value={blocksText(done.blocks)} readOnly />
-          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt ghost sm" onClick={() => navigator.clipboard?.writeText(blocksText(done.blocks))} style={{ margin: 0 }}>Copy</button><button type="button" className="bt ghost sm" onClick={() => download(new Blob([blocksText(done.blocks)], { type: "text/plain" }), `${base}.txt`)} style={{ margin: 0 }}>Download .txt</button></div>
+          <textarea aria-label="The text I read" rows={8} value={done.pages.map((p) => blocksText(p)).join("\n\n— — —\n\n")} readOnly />
+          <label style={{ margin: 0 }}>Tell me what to change<textarea aria-label="Tell me what to change" rows={2} value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="For example: change Mr Bello to Mr Musa, and make the date 12 January 2027" maxLength={600} /></label>
+          <VoiceBar value={ask} onChange={setAsk} showResult={false} />
+          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
+            <button type="button" className="bt sm" disabled={asking || !ask.trim()} onClick={() => void askChange()} style={{ margin: 0 }}>{asking ? "Changing…" : "✎ Make this change"}</button>
+            <button type="button" className="bt ghost sm" disabled={!prevDone.current.length} onClick={() => { const b = prevDone.current.pop(); if (b && done) setDone({ ...done, pages: b }); }} style={{ margin: 0 }}>↶ Undo that change</button>
+            <button type="button" className="bt ghost sm" onClick={() => { setDone(null); prevDone.current = []; }} style={{ margin: 0 }}>Read the pages again</button>
+          </div>
+          <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>For many changes or fine work, tap “Open in the typing page” above: it keeps the page as it was and you can edit it there like any document.</p>
+          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}><button type="button" className="bt ghost sm" onClick={() => navigator.clipboard?.writeText(done.pages.map((p) => blocksText(p)).join("\n\n"))} style={{ margin: 0 }}>Copy</button><button type="button" className="bt ghost sm" onClick={() => download(new Blob([done.pages.map((p) => blocksText(p)).join("\n\n")], { type: "text/plain" }), `${base}.txt`)} style={{ margin: 0 }}>Download .txt</button></div>
         </div>}
       </section>}
       {!convert && pages.length > 0 && <section className="card" style={{ padding: ".6rem", display: "grid", gap: ".5rem" }} aria-label="Finish">
