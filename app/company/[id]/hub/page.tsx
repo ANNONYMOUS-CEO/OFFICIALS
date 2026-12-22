@@ -1,4 +1,5 @@
 "use client";
+import { utc } from "../../../../lib/time";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../../lib/api";
@@ -60,11 +61,11 @@ function News({ id, manager, setErr, pdf, company }: { id: string; manager: bool
       {rows.map((p) => (
         <div className="card" key={p.id} style={{ marginTop: ".7rem", borderLeft: !p.read ? "4px solid #c99a2e" : undefined }}>
           <p style={{ margin: 0 }}><b>{p.title}</b> <span className="badge">{p.kind === "memo" ? "Memo" : "Announcement"}</span>{p.department && <span className="badge">{p.department}</span>}</p>
-          <p className="muted" style={{ margin: ".2rem 0" }}>{p.by} · {new Date(p.created).toLocaleDateString()}</p>
+          <p className="muted" style={{ margin: ".2rem 0" }}>{p.by} · {utc(p.created).toLocaleDateString()}</p>
           <p style={{ whiteSpace: "pre-wrap" }}>{p.body}</p>
           <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap", alignItems: "center" }}>
             {!p.read ? <button type="button" className="bt sm" onClick={() => read(p)}>{p.requires_ack ? "I have read this" : "Mark as read"}</button> : <span className="badge">Read</span>}
-            <button type="button" className="bt ghost sm" onClick={() => pdf({ heading: p.kind === "memo" ? "Memo" : "Notice", title: p.title, meta: [`From: ${p.by}`, `Date: ${new Date(p.created).toLocaleDateString("en-GB")}`, p.department ? `To: ${p.department} department` : `To: All staff of ${company}`], body: p.body }, p.title)}>Download PDF</button>
+            <button type="button" className="bt ghost sm" onClick={() => pdf({ heading: p.kind === "memo" ? "Memo" : "Notice", title: p.title, meta: [`From: ${p.by}`, `Date: ${utc(p.created).toLocaleDateString("en-GB")}`, p.department ? `To: ${p.department} department` : `To: All staff of ${company}`], body: p.body }, p.title)}>Download PDF</button>
             {manager && <button type="button" className="bt ghost sm" onClick={() => del(p)}>Delete</button>}
           </div>
           {manager && <p className="muted" style={{ margin: ".5rem 0 0" }}>Read by {p.read_count} of {p.audience}{p.unread_names?.length ? `. Not yet: ${p.unread_names.join(", ")}` : ""}</p>}
@@ -89,7 +90,7 @@ function Chat({ id, manager, setErr }: { id: string; manager: boolean; setErr: (
       {manager && <div style={{ display: "flex", gap: ".4rem", margin: ".6rem 0" }}><input aria-label="New channel name" placeholder="New channel, like site-visits" value={name} onChange={(e) => setName(e.target.value)} style={{ margin: 0 }} /><button type="button" className="bt ghost sm" onClick={add} disabled={name.trim().length < 2}>Add channel</button></div>}
       <div className="card" style={{ marginTop: ".6rem", maxHeight: 360, overflowY: "auto" }} aria-live="polite">
         {!msgs.length && <p className="muted">No messages yet. Say hello.</p>}
-        {msgs.map((m) => <p key={m.id} style={{ margin: ".4rem 0", textAlign: m.mine ? "right" : "left" }}><span className="muted">{m.mine ? "You" : m.name} · {new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span><br />{m.text} {(m.mine || manager) && <button type="button" className="link" onClick={() => del(m)}>Delete</button>}</p>)}
+        {msgs.map((m) => <p key={m.id} style={{ margin: ".4rem 0", textAlign: m.mine ? "right" : "left" }}><span className="muted">{m.mine ? "You" : m.name} · {utc(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span><br />{m.text} {(m.mine || manager) && <button type="button" className="link" onClick={() => del(m)}>Delete</button>}</p>)}
         <div ref={end} />
       </div>
       <div style={{ display: "flex", gap: ".4rem", marginTop: ".6rem" }}><input aria-label="Message" placeholder="Write a message" value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} style={{ margin: 0 }} /><button type="button" className="bt sm" onClick={send} disabled={!text.trim()}>Send</button></div>

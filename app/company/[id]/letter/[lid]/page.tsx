@@ -1,4 +1,5 @@
 "use client";
+import { utc } from "../../../../../lib/time";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
@@ -34,7 +35,7 @@ export default function LetterPage() {
       </div>
       <div className="paper" style={{ position: "relative" }}>
         <h2 style={{ margin: 0 }}>{l.company_name}</h2>
-        <p className="muted">Ref {l.ref} | {new Date(l.created).toLocaleDateString()}</p>
+        <p className="muted">Ref {l.ref} | {utc(l.created).toLocaleDateString()}</p>
         <p>To: {l.to_name}<br />From: {l.from_name}</p>
         <p><strong>{l.subject}</strong></p>
         <div>{l.body}</div>
@@ -42,7 +43,7 @@ export default function LetterPage() {
           <div style={{ marginTop: 40, display: "flex", alignItems: "flex-end", gap: 24, flexWrap: "wrap", whiteSpace: "normal" }}>
             <div>
               {l.signature && <img src={l.signature} alt="Signature" style={{ maxHeight: 90, maxWidth: 260, display: "block" }} />}
-              <div style={{ borderTop: "1px solid #111", paddingTop: 4 }}>Approved by {l.decided_by}<br />{new Date(l.decided_at).toLocaleString()}</div>
+              <div style={{ borderTop: "1px solid #111", paddingTop: 4 }}>Approved by {l.decided_by}<br />{utc(l.decided_at).toLocaleString()}</div>
               {l.comment && <div className="muted">Note: {l.comment}</div>}
             </div>
             {l.stamp && <img src={l.stamp} alt="Company stamp" style={{ width: 150, transform: "rotate(-8deg)", opacity: 0.9 }} />}

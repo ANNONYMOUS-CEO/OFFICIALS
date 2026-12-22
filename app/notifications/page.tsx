@@ -1,4 +1,5 @@
 "use client";
+import { utc } from "../../lib/time";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 
@@ -16,7 +17,7 @@ export default function Alerts() {
         <a key={n.id} href={n.link} style={{ textDecoration: "none", color: "inherit" }}>
           <div className="row" style={n.read ? undefined : { borderColor: "var(--seal)", borderWidth: 2 }}>
             {!n.read && <span className="badge">New</span>} {n.text}<br />
-            <span className="muted">{new Date(n.created).toLocaleString()}</span>
+            <span className="muted">{utc(n.created).toLocaleString()}</span>
           </div>
         </a>
       ))}

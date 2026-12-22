@@ -1,4 +1,5 @@
 "use client";
+import { utc } from "../../../lib/time";
 import VoiceBar from "../../../components/VoiceBar";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -52,7 +53,7 @@ export default function Chat() {
         {msgs.map((m) => (
           <div key={m.id} style={{ display: "flex", justifyContent: m.mine ? "flex-end" : "flex-start", margin: "6px 0" }}>
             <div style={{ maxWidth: "80%", padding: "8px 12px", borderRadius: 12, whiteSpace: "pre-wrap", background: m.mine ? "var(--seal)" : "#fff", color: m.mine ? "#fff" : "var(--ink)", border: m.mine ? "none" : "1px solid #b8c8c2" }}>
-              {m.text}<div style={{ fontSize: 11, opacity: 0.7 }}>{new Date(m.created).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>
+              {m.text}<div style={{ fontSize: 11, opacity: 0.7 }}>{utc(m.created).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>
             </div>
           </div>
         ))}

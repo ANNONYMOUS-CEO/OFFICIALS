@@ -1,4 +1,5 @@
 "use client";
+import { utc } from "../../../lib/time";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
@@ -34,7 +35,7 @@ export default function LinkHome() {
       {!h.posts.length && <p className="muted">No notices yet.</p>}
       {h.posts.map((p: any) => (
         <div className="card" key={p.id} style={{ marginTop: ".6rem", borderLeft: !p.read ? "4px solid #c99a2e" : undefined }}>
-          <p style={{ margin: 0 }}><b>{p.title}</b> <span className="muted">{new Date(p.created).toLocaleDateString()}</span></p>
+          <p style={{ margin: 0 }}><b>{p.title}</b> <span className="muted">{utc(p.created).toLocaleDateString()}</span></p>
           <p style={{ whiteSpace: "pre-wrap" }}>{p.body}</p>
           {!p.read ? <button type="button" className="bt sm" onClick={() => read(p)}>Mark as read</button> : <span className="badge">Read</span>}
         </div>))}

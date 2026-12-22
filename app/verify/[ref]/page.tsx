@@ -1,4 +1,5 @@
 "use client";
+import { utc } from "../../../lib/time";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
@@ -16,7 +17,7 @@ export default function Verify() {
       <p>Reference <strong>{v.ref}</strong></p>
       <p>Company: {v.company_name}</p>
       <p>Status: <strong>{{ pending: "Waiting for approval", approved: "Approved", rejected: "Rejected", withdrawn: "Withdrawn" }[v.status as string]}</strong></p>
-      {v.decided_by && <p>Decided by {v.decided_by} on {new Date(v.decided_at).toLocaleString()}</p>}
+      {v.decided_by && <p>Decided by {v.decided_by} on {utc(v.decided_at).toLocaleString()}</p>}
       <p className="muted">Compare this with the printed letter. If the status or the name differs, the letter may have been changed.</p>
     </div>
   );

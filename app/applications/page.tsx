@@ -1,4 +1,5 @@
 "use client";
+import { utc } from "../../lib/time";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { APP_STATUS } from "../../lib/jobs";
@@ -21,7 +22,7 @@ export default function Applications() {
       {rows.map((a) => (
         <div className="row" key={a.id}>
           <a href={`/jobs/${a.job_id}`}><strong>{a.job_title}</strong></a> at {a.company_name}<br />
-          <span className="badge">{APP_STATUS[a.status]}</span> <span className="muted">{new Date(a.created).toLocaleDateString()}</span>
+          <span className="badge">{APP_STATUS[a.status]}</span> <span className="muted">{utc(a.created).toLocaleDateString()}</span>
           {a.status !== "hired" && <button className="link" onClick={() => withdraw(a.id)}>Withdraw</button>}
           {a.status === "hired" && <p>Check <a href="/company">Company</a> for your invitation.</p>}
         </div>

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import VoiceBar from "../../components/VoiceBar";
+import { utc } from "../../lib/time";
 import { api } from "../../lib/api";
 
 export default function Messages() {
@@ -55,7 +56,7 @@ export default function Messages() {
       {rows.map((c) => (
         <a key={c.id} href={`/messages/${c.id}`} style={{ textDecoration: "none", color: "inherit" }}>
           <div className="row">
-            <strong>{c.title}</strong> {c.unread > 0 && <span className="badge">{c.unread} new</span>}<br />
+            <strong>{c.title}</strong> <span className="muted" style={{ float: "right", fontSize: ".8rem" }}>{(() => { const d = utc(c.last_at); const t = new Date(); return d.toDateString() === t.toDateString() ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString([], { day: "numeric", month: "short" }); })()}</span> {c.unread > 0 && <span className="badge">{c.unread} new</span>}<br />
             <span className="muted">{c.last_message}</span>
           </div>
         </a>

@@ -1,4 +1,5 @@
 "use client";
+import { utc } from "../lib/time";
 import VoiceBar from "./VoiceBar";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
@@ -73,7 +74,7 @@ export default function Reviews({ slug, onChange }: { slug: string; onChange?: (
 
       {d.items.map((r) => (
         <article className="card" key={r.id} style={{ marginBottom: ".7rem" }}>
-          <p style={{ margin: 0 }}><Stars value={r.rating} size={15} /> <span className="muted">{r.mine ? "You" : r.name} · {new Date(r.at).toLocaleDateString()}{r.edited ? " · edited" : ""}</span>{r.verified_job && <span className="badge" style={{ marginLeft: ".4rem" }}>Verified job</span>}</p>
+          <p style={{ margin: 0 }}><Stars value={r.rating} size={15} /> <span className="muted">{r.mine ? "You" : r.name} · {utc(r.at).toLocaleDateString()}{r.edited ? " · edited" : ""}</span>{r.verified_job && <span className="badge" style={{ marginLeft: ".4rem" }}>Verified job</span>}</p>
           {r.text && <p style={{ whiteSpace: "pre-wrap", margin: ".4rem 0 0" }}>{r.text}</p>}
           {!r.mine && <ReportButton kind="r" id={r.id} label="Report this review" />}
         </article>

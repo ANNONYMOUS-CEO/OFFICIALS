@@ -1,4 +1,5 @@
 "use client";
+import { utc } from "../../../lib/time";
 import VoiceBar from "../../../components/VoiceBar";
 import { useParams } from "next/navigation";
 import GetVerified from "../../../components/GetVerified";
@@ -59,7 +60,7 @@ export default function CompanyPage() {
       {letters?.map((l) => (
         <a key={l.id} href={`/company/${id}/letter/${l.id}`} style={{ textDecoration: "none", color: "inherit" }}>
           <div className="row"><strong>{l.subject}</strong> <span className="badge">{STATUS[l.status]}</span><br />
-            <span className="muted">{box === "inbox" ? `From ${l.from_name}` : `To ${l.to_name}`} | {new Date(l.created).toLocaleDateString()}</span></div>
+            <span className="muted">{box === "inbox" ? `From ${l.from_name}` : `To ${l.to_name}`} | {utc(l.created).toLocaleDateString()}</span></div>
         </a>
       ))}
 

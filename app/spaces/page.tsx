@@ -1,4 +1,5 @@
 "use client";
+import { utc } from "../../lib/time";
 import VoiceBar from "../../components/VoiceBar";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
@@ -84,7 +85,7 @@ export default function Spaces() {
       <section className="card" style={{ marginTop: "1rem" }}>
         <h2 style={{ marginTop: 0 }}>Recent security activity</h2>
         {log.length === 0 ? <p className="muted">Nothing yet.</p> : (
-          <ul style={{ paddingLeft: "1.1rem" }}>{log.map((l, i) => <li key={i}>{ACTION[l.action] || l.action}, {new Date(l.at).toLocaleString()}</li>)}</ul>
+          <ul style={{ paddingLeft: "1.1rem" }}>{log.map((l, i) => <li key={i}>{ACTION[l.action] || l.action}, {utc(l.at).toLocaleString()}</li>)}</ul>
         )}
       </section>
     </div>

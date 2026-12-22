@@ -1,3 +1,4 @@
+import { utc } from "./time";
 // Quote or invoice as a branded PDF (jsPDF). Amounts are written as "NGN 1,234.50" because the standard PDF fonts have no naira sign.
 export type DocData = {
   kind: "quote" | "invoice"; number: string; created: string; due?: string | null; status: string; customer_name: string; customer_contact?: string; items: { desc: string; qty: number; price: number }[];
@@ -28,8 +29,8 @@ export async function buildDoc(d: DocData) {
   [d.seller.address, d.seller.phone, d.seller.email].filter(Boolean).forEach((t, i) => doc.text(String(t), x0, y + 8 + i * 4.5));
   doc.setFont(font, "bold"); doc.setFontSize(22); doc.setTextColor(...P); doc.text(title, W - M, y + 2, { align: "right" });
   doc.setFont(font, "normal"); doc.setFontSize(10); doc.setTextColor(30, 43, 38);
-  doc.text(`No. ${d.number}`, W - M, y + 9, { align: "right" }); doc.text(`Date: ${new Date(d.created).toLocaleDateString("en-GB")}`, W - M, y + 14, { align: "right" });
-  if (d.due) doc.text(`Due: ${new Date(d.due).toLocaleDateString("en-GB")}`, W - M, y + 19, { align: "right" });
+  doc.text(`No. ${d.number}`, W - M, y + 9, { align: "right" }); doc.text(`Date: ${utc(d.created).toLocaleDateString("en-GB")}`, W - M, y + 14, { align: "right" });
+  if (d.due) doc.text(`Due: ${utc(d.due).toLocaleDateString("en-GB")}`, W - M, y + 19, { align: "right" });
   if (d.from_quote) doc.text(`From quote ${d.from_quote}`, W - M, y + (d.due ? 24 : 19), { align: "right" });
   y = 62; doc.setDrawColor(...S); doc.setLineWidth(0.6); doc.line(M, y - 6, W - M, y - 6);
   doc.setFont(font, "bold"); doc.setFontSize(9); doc.setTextColor(90, 107, 101); doc.text(d.kind === "quote" ? "PREPARED FOR" : "BILL TO", M, y);
