@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "../../components/VoiceBar";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { fileToDataUrl } from "../../lib/img";
@@ -28,7 +29,7 @@ export default function Portfolio() {
       {f && (
         <div className="card" style={{ margin: ".8rem 0" }}>
           <label>Title<input value={f.title} maxLength={100} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
-          <label>About this work<textarea rows={4} maxLength={800} value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} /></label>
+          <label>About this work<textarea rows={4} maxLength={800} value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} /><VoiceBar value={f.text} onChange={(v) => { setF({ ...f, text: v }); }} showResult={false} /></label>
           <label>Year<input value={f.year} maxLength={4} onChange={(e) => setF({ ...f, year: e.target.value })} /></label>
           <label>Link (https, optional)<input value={f.link} maxLength={300} onChange={(e) => setF({ ...f, link: e.target.value })} /></label>
           <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap", margin: ".5rem 0" }}>{f.images.map((s, i) => <span key={i}><img src={s} alt={`Picture ${i + 1}`} height={70} style={{ borderRadius: 8 }} /><br /><button type="button" className="link" onClick={() => setF({ ...f, images: f.images.filter((_, j) => j !== i) })}>Remove</button></span>)}</div>

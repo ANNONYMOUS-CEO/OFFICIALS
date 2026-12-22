@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "../../../components/VoiceBar";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../lib/api";
@@ -59,7 +60,7 @@ export default function Chat() {
       </div>
       {blocked.blocked ? <p>{blocked.i_blocked ? "You blocked this person." : "You cannot send messages in this chat."}</p> : (
         <form onSubmit={send}>
-          <label>Write a message<textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} /></label>
+          <label>Write a message<textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} /><VoiceBar value={text} onChange={(v) => { setText(v); }} showResult={false} /></label>
           <button>Send</button>
         </form>
       )}

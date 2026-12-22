@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "../../../components/VoiceBar";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../lib/api";
 import StudioAssets from "../../../components/StudioAssets";
@@ -83,7 +84,7 @@ export default function StudioQuick() {
 
   const text = (k: keyof Info, label: string, area = false) => (
     <label key={k}>{label}
-      {area ? <textarea rows={4} value={info[k] as string} onChange={(e) => setInfo({ ...info, [k]: e.target.value })} />
+      {area ? <><textarea rows={4} value={info[k] as string} onChange={(e) => setInfo({ ...info, [k]: e.target.value })} /><VoiceBar value={info[k] as string} onChange={(v) => { setInfo({ ...info, [k]: v }); }} showResult={false} /></>
         : <input value={info[k] as string} onChange={(e) => setInfo({ ...info, [k]: e.target.value })} />}
     </label>
   );

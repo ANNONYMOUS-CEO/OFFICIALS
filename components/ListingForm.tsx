@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "./VoiceBar";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { fileToDataUrl } from "../lib/img";
@@ -41,7 +42,7 @@ export default function ListingForm({ id }: { id?: string }) {
       <label>Title<input required minLength={2} maxLength={100} value={f.title} onChange={(e) => set("title", e.target.value)} placeholder={f.type === "product" ? "Rice 50kg bag" : "Plumber, I come to your house"} /></label>
       <label>Price (write it as you like)<input maxLength={40} value={f.price} onChange={(e) => set("price", e.target.value)} placeholder="NGN 85,000, or from NGN 5,000" /></label>
       <label>Category<input maxLength={40} value={f.category} onChange={(e) => set("category", e.target.value)} placeholder={f.type === "product" ? "Foodstuff, Electronics…" : "Plumbing, Mechanic, Therapy…"} /></label>
-      <label>Describe it<textarea rows={5} maxLength={2000} value={f.description} onChange={(e) => set("description", e.target.value)} /></label>
+      <label>Describe it<textarea rows={5} maxLength={2000} value={f.description} onChange={(e) => set("description", e.target.value)} /><VoiceBar value={f.description} onChange={(v) => { set("description", v); }} showResult={false} /></label>
       {f.type === "service" && <fieldset style={{ border: 0, padding: 0 }}><legend style={{ fontWeight: 600 }}>How do people get this service?</legend>
         {HOW.map(([k, label]) => <label key={k} style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><input type="checkbox" style={{ width: "auto", margin: 0 }} checked={f.modes.includes(k)} onChange={(e) => set("modes", e.target.checked ? [...f.modes, k] : f.modes.filter((m) => m !== k))} />{label}</label>)}</fieldset>}
       <label>Where are you based?<select value={f.city} onChange={(e) => set("city", e.target.value)}><option value="">Pick a city (so people see how far you are)</option>{CITIES.map((c) => <option key={c.city} value={`${c.city}|${c.state}`}>{c.city}, {c.state}</option>)}</select></label>

@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "../../../components/VoiceBar";
 import { useParams } from "next/navigation";
 import VerifiedBadge from "../../../components/VerifiedBadge";
 import { useEffect, useState } from "react";
@@ -46,7 +47,7 @@ export default function JobPage() {
               <h2 style={{ marginTop: 0 }}>Apply for this job</h2>
               {j.has_cv ? <p className="muted">They will see your name, photo, headline, skills and your CV as it is now. <a href="/cv">Check your CV</a></p>
                 : <p className="err" style={{ margin: 0 }}>You have no CV yet. Applications with a CV are chosen far more often. <a href="/cv">Build your CV first</a> (it takes a few minutes), or apply without one.</p>}
-              <label>Message (optional)<textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Say why you are a good fit" /></label>
+              <label>Message (optional)<textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Say why you are a good fit" /><VoiceBar value={message} onChange={(v) => { setMessage(v); }} showResult={false} /></label>
               <label><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />Share my phone number and email</label>
               <button className="bt">Send application</button>
             </form>

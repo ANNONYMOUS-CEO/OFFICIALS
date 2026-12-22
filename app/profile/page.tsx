@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "../../components/VoiceBar";
 import GetVerified from "../../components/GetVerified";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
@@ -51,7 +52,7 @@ export default function ProfilePage() {
       {FIELDS.map((f) => (
         <label key={f}>{f.replace("_", " ")}{HINT[f] && <small className="muted" style={{ display: "block", fontWeight: 400 }}>{HINT[f]}</small>}
           {f === "bio"
-            ? <textarea rows={4} value={p[f] || ""} onChange={(e) => set(f, e.target.value)} />
+            ? <><textarea rows={4} value={p[f] || ""} onChange={(e) => set(f, e.target.value)} /><VoiceBar value={p[f] || ""} onChange={(v) => { set(f, v); }} showResult={false} /></>
             : <input value={p[f] || ""} onChange={(e) => set(f, e.target.value)} />}
         </label>
       ))}

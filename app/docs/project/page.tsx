@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "../../../components/VoiceBar";
 import { useState } from "react";
 import { loadMine } from "../../../lib/mydetails";
 import { download, loadScaled } from "../../../lib/scan";
@@ -27,9 +28,9 @@ export default function ProjectDoc() {
         {T("name", "Project name", "For example: Wuse bridge repair", 100)}{T("client", "Client", "Who it was for")}{T("place", "Location", "Town and state")}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: ".6rem" }}>{T("start", "Started", "March 2024", 30)}{T("end", "Finished", "June 2024", 30)}</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: ".6rem" }}>{T("value", "Contract value (optional)", "₦ or NGN 12,500,000", 40)}{T("status", "Status", "Completed", 30)}</div>
-        <label>Summary<textarea rows={3} value={p.summary} onChange={(e) => set({ summary: e.target.value })} placeholder="What was the job, in a few sentences?" maxLength={1200} /></label>
-        <label>Scope of work (one item per line)<textarea rows={4} value={p.scope} onChange={(e) => set({ scope: e.target.value })} placeholder={"Site clearing\nDrainage\nTarring 2 km"} maxLength={1500} /></label>
-        <label>Result and handover<textarea rows={3} value={p.result} onChange={(e) => set({ result: e.target.value })} placeholder="How it ended, what the client received" maxLength={1200} /></label>
+        <label>Summary<textarea rows={3} value={p.summary} onChange={(e) => set({ summary: e.target.value })} placeholder="What was the job, in a few sentences?" maxLength={1200} /><VoiceBar value={p.summary} onChange={(v) => { set({ summary: v }); }} showResult={false} /></label>
+        <label>Scope of work (one item per line)<textarea rows={4} value={p.scope} onChange={(e) => set({ scope: e.target.value })} placeholder={"Site clearing\nDrainage\nTarring 2 km"} maxLength={1500} /><VoiceBar value={p.scope} onChange={(v) => { set({ scope: v }); }} showResult={false} /></label>
+        <label>Result and handover<textarea rows={3} value={p.result} onChange={(e) => set({ result: e.target.value })} placeholder="How it ended, what the client received" maxLength={1200} /><VoiceBar value={p.result} onChange={(v) => { set({ result: v }); }} showResult={false} /></label>
       </section>
       <section className="card" style={{ marginTop: ".8rem" }}>
         <h2 style={{ marginTop: 0 }}>Photos ({p.photos.length})</h2>

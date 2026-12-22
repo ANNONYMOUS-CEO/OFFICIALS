@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "../../../components/VoiceBar";
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
 
@@ -33,7 +34,7 @@ export default function NewLetter() {
       {FIELDS.map(([k, label]) => (
         <label key={k}>{label}<input value={v[k] || ""} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></label>
       ))}
-      <label>Edit your letter<textarea rows={14} value={body} onChange={(e) => setBody(e.target.value)} /></label>
+      <label>Edit your letter<textarea rows={14} value={body} onChange={(e) => setBody(e.target.value)} /><VoiceBar value={body} onChange={(v) => { setBody(v); }} showResult={false} /></label>
       <button onClick={save}>Save letter</button>
       <p role="alert">{error}</p>
     </>

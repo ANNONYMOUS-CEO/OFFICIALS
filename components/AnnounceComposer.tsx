@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "./VoiceBar";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 
@@ -15,7 +16,7 @@ export default function AnnounceComposer({ slug }: { slug: string }) {
   return (
     <section className="card" style={{ marginTop: "1rem" }} aria-label="Announcements">
       <h2 style={{ marginTop: 0 }}>News for your followers</h2>
-      <label>Post an announcement<textarea rows={3} maxLength={600} value={text} onChange={(e) => setText(e.target.value)} placeholder="An offer, new opening hours, a new item" /></label>
+      <label>Post an announcement<textarea rows={3} maxLength={600} value={text} onChange={(e) => setText(e.target.value)} placeholder="An offer, new opening hours, a new item" /><VoiceBar value={text} onChange={(v) => { setText(v); }} showResult={false} /></label>
       {err && <p className="err" role="alert">{err}</p>}{msg && <p className="badge" role="status">{msg}</p>}
       <button type="button" className="bt" style={{ marginTop: ".6rem" }} disabled={text.trim().length < 3} onClick={post}>Post and notify followers</button>
       {list.map((a) => <p key={a.id} style={{ margin: ".6rem 0 0" }}>{a.text} <button type="button" className="link" onClick={() => del(a.id)}>Delete</button></p>)}

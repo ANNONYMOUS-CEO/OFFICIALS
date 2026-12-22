@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "../../../components/VoiceBar";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { api } from "../../../lib/api";
@@ -77,7 +78,7 @@ export default function Listing() {
 
       <div className="card" id="comments" style={{ marginTop: ".8rem" }}>
         <h2 style={{ marginTop: 0 }}>Comments ({d.comments})</h2>
-        <form onSubmit={send}><label>Ask a question or leave a comment<textarea rows={2} maxLength={500} required value={text} onChange={(e) => setText(e.target.value)} /></label><button className="bt sm" disabled={!text.trim()}>{signedIn ? "Post comment" : "Sign in to comment"}</button></form>
+        <form onSubmit={send}><label>Ask a question or leave a comment<textarea rows={2} maxLength={500} required value={text} onChange={(e) => setText(e.target.value)} /><VoiceBar value={text} onChange={(v) => { setText(v); }} showResult={false} /></label><button className="bt sm" disabled={!text.trim()}>{signedIn ? "Post comment" : "Sign in to comment"}</button></form>
         {cm.map((c) => <div className="cmt" key={c.id}><b><a href={`/u/${c.username}`}>{c.name}</a></b> <span className="muted">{timeAgo(c.at)}</span><p style={{ margin: ".2rem 0", whiteSpace: "pre-wrap" }}>{c.text}</p>{(c.mine || d.mine) && <button type="button" className="link" onClick={() => del(c)}>Delete</button>}</div>)}
       </div>
 

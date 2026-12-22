@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "./VoiceBar";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 
@@ -21,7 +22,7 @@ export default function MessageBox({ path, extra, label }: { path: string; extra
   return (
     <form onSubmit={send}>
       <p className="safety" role="note"><b>Stay careful.</b> Do not pay before you have seen the work or met the person, and never share your password or codes.</p>
-      <label>Your message<textarea rows={3} required value={text} onChange={(e) => setText(e.target.value)} /></label>
+      <label>Your message<textarea rows={3} required value={text} onChange={(e) => setText(e.target.value)} /><VoiceBar value={text} onChange={(v) => { setText(v); }} showResult={false} /></label>
       <button>Send message</button>
       <p role="alert">{error}</p>
     </form>
@@ -46,7 +47,7 @@ function GuestEnquiry({ target, label }: { target: object; label: string }) {
       <p className="safety" role="note"><b>Stay careful.</b> Do not pay before you have seen the work or met the person, and never share your password or codes.</p>
       <label>Your name<input required minLength={2} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoComplete="name" /></label>
       <label>Your phone number or email<input required value={f.contact} onChange={(e) => setF({ ...f, contact: e.target.value })} autoComplete="tel" /></label>
-      <label>Your message<textarea rows={3} required minLength={3} value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} /></label>
+      <label>Your message<textarea rows={3} required minLength={3} value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} /><VoiceBar value={f.text} onChange={(v) => { setF({ ...f, text: v }); }} showResult={false} /></label>
       <input tabIndex={-1} autoComplete="off" aria-hidden="true" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} style={{ position: "absolute", left: "-9999px", width: 1, height: 1 }} />
       <button disabled={busy}>{busy ? "Sending" : "Send message"}</button>
       <p role="alert">{error}</p>

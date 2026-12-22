@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "../../../components/VoiceBar";
 import { useParams } from "next/navigation";
 import BusinessRequests from "../../../components/BusinessRequests";
 import AnnounceComposer from "../../../components/AnnounceComposer";
@@ -66,7 +67,7 @@ export default function EditBusiness() {
         <label style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><input type="radio" style={{ width: "auto", margin: 0 }} name="offer" checked={b.offer === "services"} onChange={() => set("offer", "services")} />We do work for people (shows under “Hire a service”)</label></fieldset>
       {b.offer === "services" && <fieldset style={{ border: 0, padding: 0 }}><legend style={{ fontWeight: 600 }}>How do people get the service?</legend>
         {[["walk_in", "They walk in to our place"], ["comes_to_you", "We go to them"], ["online", "Online or by phone"]].map(([k, label]) => <label key={k} style={{ display: "flex", gap: ".5rem", alignItems: "center" }}><input type="checkbox" style={{ width: "auto", margin: 0 }} checked={(b.service_modes || []).includes(k)} onChange={(e) => set("service_modes", e.target.checked ? [...(b.service_modes || []), k] : (b.service_modes || []).filter((m: string) => m !== k))} />{label}</label>)}</fieldset>}
-      <label>About your business<textarea rows={5} value={b.description || ""} onChange={(e) => set("description", e.target.value)} /></label>
+      <label>About your business<textarea rows={5} value={b.description || ""} onChange={(e) => set("description", e.target.value)} /><VoiceBar value={b.description || ""} onChange={(v) => { set("description", v); }} showResult={false} /></label>
       <p className="muted">WhatsApp: type your number, for example 08012345678.</p>
 
       <h2>Location on the map</h2>
@@ -79,7 +80,7 @@ export default function EditBusiness() {
         <div className="row" key={i}>
           <label>Name<input value={it.title} onChange={(e) => setItem(i, "title", e.target.value)} /></label>
           <label>Price<input value={it.price} onChange={(e) => setItem(i, "price", e.target.value)} /></label>
-          <label>Details<textarea rows={2} value={it.description} onChange={(e) => setItem(i, "description", e.target.value)} /></label>
+          <label>Details<textarea rows={2} value={it.description} onChange={(e) => setItem(i, "description", e.target.value)} /><VoiceBar value={it.description} onChange={(v) => { setItem(i, "description", v); }} showResult={false} /></label>
           {it.photo && <img className="thumb" style={{ maxWidth: 160 }} src={it.photo} alt="" />}
           <label>Photo<input type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setItem(i, "photo", await resizeJpeg(f)); }} /></label>
           <button type="button" className="link" onClick={() => set("items", b.items.filter((_: any, n: number) => n !== i))}>Remove this item</button>

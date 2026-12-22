@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "../../components/VoiceBar";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import Icon from "../../components/Icon";
@@ -32,7 +33,7 @@ function Card({ s, refresh }: { s: Space; refresh: () => void }) {
         <label>Title or position<input value={d.title} maxLength={80} onChange={(e) => set("title", e.target.value)} /></label>
         <label>Phone<input value={d.phone} maxLength={30} onChange={(e) => set("phone", e.target.value)} /></label>
         <label>Email<input value={d.email} maxLength={120} onChange={(e) => set("email", e.target.value)} /></label>
-        <label>Short bio<textarea rows={3} value={d.bio} maxLength={500} onChange={(e) => set("bio", e.target.value)} /></label>
+        <label>Short bio<textarea rows={3} value={d.bio} maxLength={500} onChange={(e) => set("bio", e.target.value)} /><VoiceBar value={d.bio} onChange={(v) => { set("bio", v); }} showResult={false} /></label>
         <button type="button" className="bt" style={{ marginTop: ".8rem" }} onClick={() => run(() => api(`/spaces/${id}/details`, "PUT", d), "Saved")}>Save details</button>
       </div>
       {s.kind !== "personal" && !s.no_pin && (

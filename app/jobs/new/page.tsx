@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "../../../components/VoiceBar";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
@@ -29,7 +30,7 @@ export default function NewJob() {
       <form onSubmit={post} className="card">
         {biz.length > 0 && <label>Post as<select value={f.business} onChange={(e) => set("business", e.target.value)}><option value="">Myself</option>{biz.map((b) => <option key={b.slug} value={b.slug}>{b.name}</option>)}</select></label>}
         <label>Job title<input value={f.title} required minLength={3} maxLength={100} onChange={(e) => set("title", e.target.value)} placeholder="Driver, cleaner, shop assistant" /></label>
-        <label>What is the work, and what do you need?<textarea rows={6} value={f.description} required minLength={10} maxLength={5000} onChange={(e) => set("description", e.target.value)} /></label>
+        <label>What is the work, and what do you need?<textarea rows={6} value={f.description} required minLength={10} maxLength={5000} onChange={(e) => set("description", e.target.value)} /><VoiceBar value={f.description} onChange={(v) => { set("description", v); }} showResult={false} /></label>
         <label>City<select value={f.city ? `${f.city}|${f.state}` : ""} onChange={(e) => { const [c, s] = e.target.value.split("|"); setF((o) => ({ ...o, city: c || "", state: s || "" })); }}><option value="">Pick a city</option>{CITIES.map((c) => <option key={c.city} value={`${c.city}|${c.state}`}>{c.city}, {c.state}</option>)}</select></label>
         <label>Type of work<select value={f.type} onChange={(e) => set("type", e.target.value)}>{JOB_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         <label>Pay (optional)<input value={f.pay} maxLength={60} onChange={(e) => set("pay", e.target.value)} placeholder="N150,000 monthly" /></label>

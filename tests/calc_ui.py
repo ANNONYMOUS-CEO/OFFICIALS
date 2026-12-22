@@ -14,7 +14,7 @@ with sync_playwright() as p:
     pg.get_by_role("button",name="Blank page").click(); pg.get_by_text("Just start typing").click(); pg.wait_for_timeout(400)
     # select all + delete
     ed=pg.locator(".paper .body"); ed.click(); pg.keyboard.type("Hello world text")
-    pg.get_by_role("button",name="Select all the text").click(); pg.get_by_role("button",name="Delete the selected text").click(); pg.wait_for_timeout(300)
+    pg.get_by_role("button",name="Select all the text").click(); pg.get_by_role("button",name="Remove the selected text").click(); pg.wait_for_timeout(300)
     ck("select all then delete clears the text", ed.inner_text().strip()=="")
     # table in the preview
     pg.keyboard.type("Some text for the preview page to show")

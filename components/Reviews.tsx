@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "./VoiceBar";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
 import Stars from "./Stars";
@@ -62,7 +63,7 @@ export default function Reviews({ slug, onChange }: { slug: string; onChange?: (
             </div>
           </fieldset>
           <label>Tell others about your experience (optional)
-            <textarea rows={3} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
+            <textarea rows={3} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} /><VoiceBar value={text} onChange={(v) => { setText(v); }} showResult={false} />
           </label>
           <button>{d.mine ? "Update review" : "Post review"}</button>{" "}
           {editing && <button type="button" className="link" onClick={() => { setEditing(false); setRating(d.mine!.rating); setText(d.mine!.text); }}>Cancel</button>}

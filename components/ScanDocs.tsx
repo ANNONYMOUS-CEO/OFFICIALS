@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "./VoiceBar";
 import { useEffect, useRef, useState } from "react";
 import { FILTERS, applyFilter, download, loadScaled, makeZip, dataUrlBytes, rotate, toJpeg, crop, autoTrim, brighten, NO_TRIM, type Trim, type Filter } from "../lib/scan";
 import { renderPdf } from "../lib/pdfpreview";
@@ -167,7 +168,7 @@ export default function ScanDocs({ embedded = false }: { embedded?: boolean }) {
             {ocr && <div style={{ marginTop: ".5rem" }}>
               {ocr.text ? <>
                 <p className="muted" style={{ margin: ".2rem 0" }}>{ocr.conf >= 75 ? "Looks clear." : "Not very sure about this one. Check it before you use it."} Handwriting is read poorly; typed or printed pages work best.</p>
-                <textarea aria-label="Text read from the page" rows={6} value={ocr.text} onChange={(e) => setOcr({ ...ocr, text: e.target.value })} />
+                <textarea aria-label="Text read from the page" rows={6} value={ocr.text} onChange={(e) => setOcr({ ...ocr, text: e.target.value })} /><VoiceBar value={ocr.text} onChange={(v) => { setOcr({ ...ocr, text: v }); }} showResult={false} />
                 <div style={{ display: "flex", gap: ".4rem", marginTop: ".3rem" }}>
                   <button type="button" className="bt ghost sm" onClick={() => navigator.clipboard?.writeText(ocr.text)}>Copy</button>
                   <a className="bt ghost sm" href="/studio/editor?space=personal&tpl=letterhead" onClick={() => { try { sessionStorage.setItem("officials_import_text", ocr.text); } catch {} }}>Put in a letter</a>

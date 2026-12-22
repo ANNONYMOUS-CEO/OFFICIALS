@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "./VoiceBar";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { resizeJpeg } from "../lib/photo";
@@ -42,7 +43,7 @@ export default function GetVerified({ kind, refId, verified }: { kind: "b" | "c"
           {last?.status === "rejected" && <p className="err" role="status">Not approved{last.note ? `: ${last.note}` : ""}. You can send a new request.</p>}
           {kind !== "u" && <label>CAC number{kind === "c" ? "" : " (if registered)"}<input value={rc} placeholder="RC 1234567" onChange={(e) => setRc(e.target.value)} maxLength={20} /></label>}
           {kind !== "u" && <label>Photo of your certificate (optional)<input type="file" accept="image/jpeg,image/png" onChange={(e) => pick(e.target.files?.[0])} /></label>}
-          <label>{kind === "u" ? "Who you are and where we can check it" : "Anything else we should know"}<textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === "u" ? "Example: Licensed plumber, COREN number and page link" : ""} /></label>
+          <label>{kind === "u" ? "Who you are and where we can check it" : "Anything else we should know"}<textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === "u" ? "Example: Licensed plumber, COREN number and page link" : ""} /><VoiceBar value={note} onChange={(v) => { setNote(v); }} showResult={false} /></label>
           <button type="button" className="bt" style={{ marginTop: ".8rem" }} disabled={kind === "c" ? !rc.trim() : kind === "u" ? note.trim().length < 10 : false} onClick={send}>Send for review</button>
         </>
       )}

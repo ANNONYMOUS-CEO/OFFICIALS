@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "../../../components/VoiceBar";
 import { useParams } from "next/navigation";
 import GetVerified from "../../../components/GetVerified";
 import { useEffect, useRef, useState } from "react";
@@ -98,7 +99,7 @@ export default function CompanyPage() {
           <h2>Company stamp</h2>
           <p className="muted">A digital stamp made from your company name. It is not a registered seal.</p>
           <canvas ref={stamp} style={{ width: 180, height: 180 }} />
-          <label>Text in the middle (for example RC number or city)<textarea rows={2} value={centre} onChange={(e) => setCentre(e.target.value)} /></label>
+          <label>Text in the middle (for example RC number or city)<textarea rows={2} value={centre} onChange={(e) => setCentre(e.target.value)} /><VoiceBar value={centre} onChange={(v) => { setCentre(v); }} showResult={false} /></label>
           <button onClick={saveStamp}>Save stamp</button>
           {c.stamp && <p>A stamp is saved. Saving again replaces it.</p>}
         </>

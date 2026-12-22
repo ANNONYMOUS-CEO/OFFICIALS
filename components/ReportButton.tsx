@@ -1,4 +1,5 @@
 "use client";
+import VoiceBar from "./VoiceBar";
 import { useState } from "react";
 import { api } from "../lib/api";
 
@@ -24,7 +25,7 @@ export default function ReportButton({ kind, id, label = "Report this page" }: {
   return open ? (
     <form onSubmit={send} className="card" style={{ marginTop: ".8rem" }}>
       <label>What is wrong?
-        <textarea rows={3} maxLength={500} required minLength={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="For example: scam, fake, rude, wrong information" />
+        <textarea rows={3} maxLength={500} required minLength={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="For example: scam, fake, rude, wrong information" /><VoiceBar value={reason} onChange={(v) => { setReason(v); }} showResult={false} />
       </label>
       <button>Send report</button> <button type="button" className="link" onClick={() => setOpen(false)}>Cancel</button>
       <p role="alert">{note}</p>
